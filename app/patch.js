@@ -1,0 +1,146 @@
+// Writes a lineup into a copy of the game's roster file. Works in the browser and in Node (tests).
+(function (g) {
+  const S = 9443, NB = 1869 * 8;                       // bits per player record, bit position of record 0
+  const F = { last: 0, first: 320, team: 752, face: 792, jersey: 836, pos: 1360, pos2: 1363, weight: 696, badge: 9159, attr: 7883, hands: 8315, vision: 8299 };
+  const get = (d, o, n) => { let v = 0; for (let i = 0; i < n; i++) { const b = o + i; v = v * 2 + ((d[b >> 3] >> (7 - (b & 7))) & 1); } return v; };
+  const put = (d, o, n, v) => { for (let i = n - 1; i >= 0; i--) { const b = o + i, m = 1 << (7 - (b & 7)); if (v & 1) d[b >> 3] |= m; else d[b >> 3] &= ~m; v = Math.floor(v / 2); } };
+  const str = (d, o) => { let s = ''; for (let i = 0; i < 20; i++) { const c = get(d, o + i * 16, 8) | (get(d, o + i * 16 + 8, 8) << 8); if (!c) break; s += String.fromCharCode(c); } return s; };
+  const putStr = (d, o, s) => { for (let i = 0; i < 20; i++) { const c = i < 19 && i < s.length ? s.charCodeAt(i) : 0; put(d, o + i * 16, 8, c & 255); put(d, o + i * 16 + 8, 8, c >> 8); } };
+  const at = i => NB + i * S;
+  const COUNT = 4274;
+  // ---- real positions below count from the true start of a record, 8 bits before at(i) ----
+  const rec = i => 1868 * 8 + i * S, NONE = 0xffffffff;
+  const R = { team: [736, 32], face: [800, 16], voice: [1232, 32], portrait: [1296, 16], portrait2: [1312, 16] };
+  const val = (d, i, f) => get(d, rec(i) + R[f][0], R[f][1]);
+  // Belongs to the roster spot, not the person: team, record type, active flag, home team, contract.
+  const SPOT = [[736, 768], [837, 841], [896, 928], [2707, 2931], [5753, 5755], [5788, 5793], [5934, 5939], [6094, 6096]];
+  // Must stay one per record: signature, head, appearance, unique ID, source ID. Only skipped when a person is copied instead of moved.
+  const UNIQUE = [[672, 704], [928, 960], [960, 992], [1328, 1344], [5256, 5288]];
+  function move(dst, j, src, i, skip) { const a = rec(i), b = rec(j); for (let o = 0; o < S; o++) { if (skip.some(([x, y]) => o >= x && o < y)) continue; const e = a + o, t = b + o, m = 1 << (7 - (t & 7)); if (src[e >> 3] >> (7 - (e & 7)) & 1) dst[t >> 3] |= m; else dst[t >> 3] &= ~m; } }
+  // A team's 13 active players in rotation order, from the team table (section 9: 33,325 bits per team, active list at bit 832).
+  function slots(d, team) {
+    let p = 40; while (u32(d, p + 8) !== 0xe34fad55) p += 60 + u32(d, p + 4);
+    const r = []; for (let i = 0; i < 13; i++) { const v = get(d, (p + 60) * 8 + team * 33325 + 832 + i * 32, 32); if (v !== NONE && v < COUNT) r.push(v); } return r;
+  }
+  const plain = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, ''), copy = (d, o, B, p, n, skip) => { for (let z = 0; z < n; z++) if (!skip.some(([x, y]) => z >= x && z < y)) put(d, o + z, 1, B[(p + z) >> 3] >> (7 - ((p + z) & 7)) & 1); };
+  const key = s => plain(s).toLowerCase().replace(/[^a-z0-9 -]/g, '').replace(/[- ]+/g, ' ').trim();
+  const nameOf = (d, i) => (str(d, at(i) + F.first) + ' ' + str(d, at(i) + F.last)).trim();
+
+  const u32 = (z, o) => (z[o] | z[o + 1] << 8 | z[o + 2] << 16 | z[o + 3] << 24) >>> 0;
+  const w32 = (z, o, v) => { z[o] = v & 255; z[o + 1] = v >>> 8 & 255; z[o + 2] = v >>> 16 & 255; z[o + 3] = v >>> 24; };
+  let T; const crc = d => { if (!T) { T = new Uint32Array(256); for (let i = 0; i < 256; i++) { let c = i; for (let k = 0; k < 8; k++) c = c & 1 ? c >>> 1 ^ 0xEDB88320 : c >>> 1; T[i] = c; } } let c = ~0; for (let i = 0; i < d.length; i++) c = T[(c ^ d[i]) & 255] ^ c >>> 8; return ~c >>> 0; };
+
+  // The roster is 76 sections: "BNDL", size, type, ..., data length at +32, checksum at +36, data from +60. The checksum is the
+  // CRC-32 of the data followed by 22 fixed bytes. The game drops the whole roster, then crashes, if one is stale.
+  // CRC is linear, so those bytes are folded into one constant instead of being stored.
+  const adv = c => { for (let i = 0; i < 22; i++) c = T[c & 255] ^ c >>> 8; return c >>> 0; };
+  const sum = (d, p) => { const st = ~crc(d.subarray(p + 60, p + 60 + u32(d, p + 32))) >>> 0; return (adv(st) ^ adv(0xffffffff) ^ 0xb3005d98) >>> 0; };
+  const sections = d => { const r = []; for (let p = 40; p + 60 <= d.length && u32(d, p) === 0x4c444e42; p += 60 + u32(d, p + 4)) r.push(p); return r; };
+  const stale = d => sections(d).filter(p => sum(d, p) !== u32(d, p + 36));
+  function open(iff, pako) {
+    const o = 30 + (iff[26] | iff[27] << 8) + (iff[28] | iff[29] << 8), cs = u32(iff, 18);
+    const raw = pako.inflateRaw(iff.subarray(o, o + cs));
+    if (crc(raw) !== u32(iff, 14)) throw new Error('The original roster copy is damaged.');
+    if (sections(raw).length !== 76 || stale(raw).length) throw new Error('The roster checksums do not add up, so nothing was changed.');
+    return { raw, o, cs };
+  }
+  // Re-compress to exactly the same size. The game's own files contain only dynamic and fixed Huffman
+  // blocks, no extra fields and no slack. So the spare room is used up by storing the last stretch of the
+  // roster as one plain fixed block, plus a few empty fixed blocks (10 bits each) to land on the exact byte.
+  function close(iff, h, raw, pako) {
+    const df = new pako.Deflate({ level: 9, raw: true, chunkSize: 1 << 20 }), N = raw.length, TAIL = 90000, STEP = 256, end = (h.o + h.cs) * 8;
+    df.strm.state.max_chain_length = 6000;               // search a little harder than level 9 to gain room
+    const cost = b => b < 144 ? 8 : 9, marks = []; let used = 0, seen = 0, rest = 0; for (let i = N - TAIL; i < N; i++) rest += cost(raw[i]);
+    const mark = i => { for (; seen < df.chunks.length; seen++) used += df.chunks[seen].length; marks.push({ i, n: seen, bits: used * 8 + df.strm.state.bi_valid, buf: df.strm.state.bi_buf, v: df.strm.state.bi_valid, lit: rest }); };
+    df.push(raw.subarray(0, N - TAIL), 5); mark(N - TAIL);  // 5 = Z_BLOCK: end the block without a stored marker
+    for (let i = N - TAIL; i + STEP < N; i += STEP) { df.push(raw.subarray(i, i + STEP), 5); for (let k = i; k < i + STEP; k++) rest -= cost(raw[k]); mark(i + STEP); }
+    for (const m of marks) {                                // earliest mark that fits = least padding
+      const room = end - h.o * 8 - m.bits - m.lit, x = Math.floor(room / 10), left = room - x * 10;
+      if (x < 1 || left > 7) continue;
+      const out = iff.slice(); out.fill(0, h.o, h.o + h.cs); let p = h.o;
+      for (let c = 0; c < m.n; c++) { out.set(df.chunks[c], p); p += df.chunks[c].length; } p *= 8;
+      const bit = v => { if (v) out[p >> 3] |= 1 << (p & 7); p++; }, lsb = (v, n) => { for (let i = 0; i < n; i++) bit(v >> i & 1); }, msb = (v, n) => { for (let i = n - 1; i >= 0; i--) bit(v >> i & 1); };
+      lsb(m.buf, m.v); for (let i = 1; i < x; i++) { lsb(2, 3); msb(0, 7); }
+      lsb(3, 3); for (let i = m.i; i < N; i++) { const b = raw[i]; b < 144 ? msb(0x30 + b, 8) : msb(0x190 + b - 144, 9); } msb(0, 7);
+      const c = crc(raw), cd = h.o + h.cs; w32(out, 14, c);
+      if (u32(out, cd) !== 0x02014b50) throw new Error('Unexpected roster container layout.');
+      w32(out, cd + 16, c); close.info = { empty: x - 1, plain: N - m.i }; return out;
+    }
+    throw new Error('The edited roster does not fit back into the game file.');
+  }
+  // jobs: [{team: 0-29, cards: [...]}] - card order becomes the rotation order.
+  // Every player has a complete record: voice name, portraits, head, body, gear, stat history, plus his own head, appearance and ID entries.
+  // So a card's player is traded in: his record and the one in the roster spot change places, and then the card's ratings go on top.
+  // NBA teams keep their own players, only copies on classic teams or without a team are moved. Without such a copy, everything
+  // except the one-per-record entries is copied from him. Without any record, the old player's voice and portraits are blanked.
+  function build(iff, jobs, pako, opt) {
+    const M = (opt && opt.meta) || (typeof META !== 'undefined' ? META : { HZ: [], F: {}, DK: [] });
+    const h = open(iff, pako), d = h.raw, src = d.slice(), fb = new DataView(new ArrayBuffer(4)), by = {}, log = [];
+    for (let i = 0; i < COUNT; i++) { const n = key(nameOf(src, i)); if (n) (by[n] = by[n] || []).push(i); }
+    const X = (opt && opt.extra) || { FACES: typeof FACES !== 'undefined' ? FACES : {}, DONOR: typeof DONOR !== 'undefined' ? DONOR : {} };
+    const SO = {}, sect = t => SO[t] || (SO[t] = sect0(t)), sect0 = t => { for (const p of sections(src)) if (u32(src, p + 8) === t) return (p + 60) * 8; throw new Error('Unexpected roster layout.'); };
+    let BD; const bodies = () => BD || (BD = Array.from({ length: COUNT }, (_, i) => i).filter(i => val(src, i, 'team') === NONE && str(src, at(i) + F.last) && !get(src, rec(i) + 672, 32) && get(src, rec(i) + 837, 3) !== 6).map(i => { fb.setUint32(0, get(src, rec(i) + 704, 32)); return { i, w: fb.getFloat32(0), f: val(src, i, 'face'), p: get(src, rec(i) + 1368, 3), h: get(src, sect(0x66bfbd42) + get(src, rec(i) + 960, 32) * 483, 15) / 254 }; }));
+    const spots = jobs.map(j => slots(src, j.team)), used = new Set(spots.flat());
+    // Who lives where after the swaps made so far. A spot's player can be one a later card needs, so every swap goes through here.
+    const liv = {}, pos = {}, at0 = i => i in liv ? liv[i] : i, where = p => p in pos ? pos[p] : p;
+    const trade = (slot, p) => { const w = where(p), o = at0(slot); if (w === slot) return; move(d, slot, src, p, SPOT); move(d, w, src, o, SPOT); liv[slot] = p; pos[p] = slot; liv[w] = o; pos[o] = w; };
+    const far = (x, c) => { let t = 0; for (let z = 0; z < 33; z++) t += Math.abs(get(src, at(x) + F.attr + z * 8, 8) / 3 + 25 - c.a[z]); return t / 33 + (c.f && val(src, x, 'face') !== c.f ? 1000 : 0) + (val(src, x, 'portrait') ? 0 : 100) + (val(src, x, 'voice') ? 0 : 200); };
+    const best = (L, c) => L.map(x => [far(x, c), x]).sort((x, y) => x[0] - y[0]).map(x => x[1])[0], same = c => by[key(c.r >= 0 ? nameOf(src, c.r) : c.n)] || [];
+    // Players who already belong to the team keep their own record, they only change seats. They sit down first, so nobody takes their place.
+    const home = jobs.map((job, q) => { const s = spots[q], taken = new Set(), H = {}; job.cards.slice(0, s.length).forEach((c, i) => { const p = best(same(c).filter(x => !taken.has(x) && (s.includes(x) || !used.has(x) && !(val(src, x, 'team') < 30))), c); if (p !== undefined && s.includes(p)) { taken.add(p); H[i] = p; } }); Object.entries(H).forEach(([i, p]) => trade(s[i], p)); return H; });
+    jobs.forEach((job, q) => {
+      const s = spots[q], k = Math.min(s.length, job.cards.length);
+      for (let i = 0; i < k; i++) {
+        let made = false; const b = at(s[i]), c = job.cards[i], sp = c.n.indexOf(' '), all = same(c);
+        // Not in this roster at all: take an obscure spare player of the same size as a body, then make it this person.
+        const k0 = key(c.n), who = !all.length && X.FACES[k0], don = !all.length && X.DONOR[k0], tall = c.h ? Math.round(parseInt(c.h) * 12 + +/'(\d+)/.exec(c.h)[1]) : 0;
+        if (!all.length && tall) {
+          const base = bodies().filter(b => !used.has(b.i)).sort((x, y) => cost(x) - cost(y))[0]; function cost(b) { return Math.abs(b.h - tall) * 12 + Math.abs(b.w - (c.w || 220)) + (b.p === c.p ? 0 : 8) + (who || don || b.f === 1 ? 0 : 400); }
+          if (base) {
+            used.add(base.i); trade(s[i], base.i); const o = rec(s[i]), uid = get(d, o + 1328, 16), ap = sect(0x66bfbd42) + get(d, o + 960, 32) * 483, hd = sect(0xc54beb40) + get(d, o + 928, 32) * 361;
+            if (don) { const B = don.map(t => Uint8Array.from(atob(t), x => x.charCodeAt(0))); copy(d, o, B[0], 0, S, SPOT.concat(UNIQUE)); copy(d, hd, B[1], 0, 361, []); copy(d, ap, B[2], 0, 483, []); }
+            else {
+              put(d, o + 1232, 32, 0); put(d, o + 1264, 32, 0); put(d, o + 3828, 16, 0); for (const [a, n] of [[2996, 256], [3252, 256]]) for (let z = 0; z < n; z += 16) put(d, o + a + z, 16, 0);
+              put(d, o + 1296, 16, 0); put(d, o + 1312, 16, 0);
+              if (who) { put(d, o + 1232, 32, crc(new TextEncoder().encode(plain(c.n).toUpperCase().replace(/[.'-]/g, '').replace(/ /g, '_')))); put(d, o + 3828, 16, who[2]); put(d, o + 800, 16, who[0]); put(d, ap + 308, 4, who[1]); }
+            }
+            put(d, o + 672, 32, 0); put(d, o + 1344, 16, uid); put(d, o + 6494, 22, uid); for (let z = 0; z < 25; z++) put(d, o + 1392 + z * 16, 16, 0xffff);   // no old career stats
+            put(d, ap, 15, Math.round(tall * 254)); put(d, ap + 15, 15, Math.round((who && who[3] || (don ? get(d, ap + 15, 15) / 254 : tall + 3.75)) * 254));
+            log.push({ n: c.n, spot: s[i], from: base.i, how: don ? 'other roster' : who ? 'built from scan' : 'body only' }); made = true;
+          }
+        }
+        const seat = home[q][i], own = made ? undefined : seat !== undefined ? seat : best(all.filter(x => !used.has(x) && !(val(src, x, 'team') < 30)), c), from = made || own !== undefined ? own : best(all, c);
+        if (own !== undefined) { used.add(own); trade(s[i], own); }
+        else if (from !== undefined) move(d, s[i], src, from, SPOT.concat(UNIQUE));
+        else if (!made) for (const f of ['voice', 'portrait', 'portrait2']) put(d, rec(s[i]) + R[f][0], R[f][1], 0);
+        if (from !== undefined) for (const f of ['voice', 'portrait', 'portrait2']) if (!val(d, s[i], f)) { const o = all.find(x => val(src, x, f) && val(src, x, 'face') === val(src, from, 'face')); if (o !== undefined) put(d, rec(s[i]) + R[f][0], R[f][1], val(src, o, f)); }
+        if (!made) log.push({ n: c.n, spot: s[i], from: from === undefined ? -1 : from, how: seat !== undefined ? 'own player' : own !== undefined ? 'moved' : from !== undefined ? 'copied' : 'none' });
+        putStr(d, b + F.first, sp < 0 ? '' : c.n.slice(0, sp)); putStr(d, b + F.last, sp < 0 ? c.n : c.n.slice(sp + 1));
+        if (c.f) put(d, b + F.face, 16, c.f);
+        put(d, b + F.jersey, 8, c.j); put(d, b + F.pos, 3, c.p); put(d, b + F.pos2, 3, c.q === undefined ? 5 : c.q);
+        if (c.w > 100) { fb.setFloat32(0, c.w); put(d, b + F.weight, 32, fb.getUint32(0)); }
+        if (c.td) c.td.forEach((v, q) => put(d, b + 8339 + q * 8, 8, v));
+        if (c.hz) M.HZ.forEach((o, q) => put(d, b + o, 2, +c.hz[q]));
+        if (c.sg) Object.values(M.F).forEach(([o, n], q) => put(d, b + o, n, c.sg[q]));
+        if (c.dk) M.DK.forEach((o, q) => put(d, b + o, 8, c.dk[q] || 0));
+        if (c.b) for (let q = 0; q < 64; q++) put(d, b + F.badge + q * 3, 3, +c.b[q]);
+        c.a.forEach((v, q) => put(d, b + (q < 35 ? F.attr + q * 8 : q === 35 ? F.hands : F.vision), 8, (Math.max(25, Math.min(99, v)) - 25) * 3));
+      }
+    });
+    // Jersey and arena of a team are row numbers in the team table. Every jersey the team owns is pointed at the chosen one
+    // (the two practice ones stay), so whatever the game preselects is the right one.
+    if (opt && opt.look) {
+      const L = opt.look, o = sect(0xe34fad55) + L.team * 33325; if (get(src, o + 23472, 16) > 31 || L.team > 29) throw new Error('Unexpected team table.');
+      if (L.uni !== undefined) for (let i = 0; i < 30; i++) if (i < 2 || get(src, o + 22224 + i * 32, 32) !== 0xffffffff) put(d, o + 22224 + i * 32, 32, L.uni);
+      if (L.arena !== undefined) put(d, o + 23248, 32, L.arena);
+    }
+    stale(d).forEach(p => w32(d, p + 36, sum(d, p))); build.log = log;
+    const out = close(iff, h, d, pako); open(out, pako);   // reads the finished file back and checks every checksum
+    return out;
+  }
+  function read(d, i) { const b = at(i); return { n: (str(d, b + F.first) + ' ' + str(d, b + F.last)).trim(), t: get(d, b + F.team, 8), f: get(d, b + F.face, 16), q: get(d, b + F.pos2, 3), b: Array.from({ length: 64 }, (_, q) => get(d, b + F.badge + q * 3, 3)).join(''), w: (() => { const v = new DataView(new ArrayBuffer(4)); v.setUint32(0, get(d, b + F.weight, 32)); return v.getFloat32(0); })(), uid: get(d, b + 968, 16), tend: Array.from({ length: 102 }, (_, q) => get(d, b + 8339 + q * 8, 8)), j: get(d, b + F.jersey, 8), p: get(d, b + F.pos, 3), a: Array.from({ length: 35 }, (_, q) => get(d, b + F.attr + q * 8, 8) / 3 + 25) }; }
+  const extras = (d, i, M) => { const b = at(i); return { td: Array.from({ length: 99 }, (_, q) => get(d, b + 8339 + q * 8, 8)), hz: M.HZ.map(o => get(d, b + o, 2)).join(''), sg: Object.values(M.F).map(([o, n]) => get(d, b + o, n)), dk: M.DK.map(o => get(d, b + o, 8)) }; };
+  // the one-per-player entries: signature, head, appearance, unique ID, source ID
+  const ids = (d, i) => { const o = rec(i); return [[672, 32], [928, 32], [960, 32], [1328, 16], [5256, 32]].map(([a, n]) => get(d, o + a, n)); };
+  g.Patch = { extras, build, open, read, slots, close, ids };
+})(typeof window === 'undefined' ? module.exports : window);

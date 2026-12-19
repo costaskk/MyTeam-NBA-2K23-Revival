@@ -1,0 +1,347 @@
+# Opens the chosen matchup in NBA 2K23 and reads the result from the screen.
+# It only looks at the game's window and presses keys a player would press. It never touches the game's files, memory or code.
+# Started by launcher.ps1 as its own hidden process. Job: save\auto_job.json. Progress: save\auto_status.json. Pictures of unknown screens: save\auto\.
+param([string]$Root, [string]$Game = '', [switch]$Lib)
+$ErrorActionPreference = 'Stop'
+$Save = Join-Path $Root 'save'; $Pics = Join-Path $Save 'auto'
+Add-Type -TypeDefinition @'
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using System.Text;
+// One picture of the game, with every position given as a fraction of its width and height.
+public class Eye {
+  public byte[] P; public int W, H;                      // 4 bytes per pixel: blue, green, red, alpha
+  public Eye(byte[] p, int w, int h) { P = p; W = w; H = h; }
+  public int G(int x, int y) { int i = (y * W + x) * 4; return (P[i] + P[i + 1] * 2 + P[i + 2]) >> 2; }
+  public double Bright(double x0, double y0, double x1, double y1, int min) {
+    int n = 0, k = 0; for (int y = (int)(y0 * H); y < (int)(y1 * H); y += 2) for (int x = (int)(x0 * W); x < (int)(x1 * W); x += 2) { n++; if (G(x, y) >= min) k++; }
+    return n == 0 ? 0 : (double)k / n;
+  }
+  public static int Edit(string a, string b) {
+    int[] p = new int[b.Length + 1], c = new int[b.Length + 1]; for (int j = 0; j <= b.Length; j++) p[j] = j;
+    for (int i = 1; i <= a.Length; i++) { c[0] = i; for (int j = 1; j <= b.Length; j++) c[j] = Math.Min(Math.Min(p[j] + 1, c[j - 1] + 1), p[j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1)); int[] t = p; p = c; c = t; }
+    return p[b.Length];
+  }
+  public double Mean() { long s = 0; int n = 0; for (int y = 0; y < H; y += 16) for (int x = 0; x < W; x += 16) { s += G(x, y); n++; } return (double)s / n; }
+  // Middles of the text lines in a column, leaving out lines that are cut off by the edge of the list.
+  public double[] Lines(double x0, double x1, double y0, double y1, int min) {
+    List<int[]> r = new List<int[]>(); int X0 = (int)(x0 * W), X1 = (int)(x1 * W), start = -1, Y1 = (int)(y1 * H), tall = 0;
+    for (int y = (int)(y0 * H); y <= Y1; y++) { bool ink = false; if (y < Y1) for (int x = X0; x < X1 && !ink; x++) ink = G(x, y) >= min; if (ink && start < 0) start = y; if (!ink && start >= 0) { if (r.Count > 0 && start - r[r.Count - 1][1] < H * .004) { start = r[r.Count - 1][0]; r.RemoveAt(r.Count - 1); } r.Add(new int[] { start, y }); tall = Math.Max(tall, y - start); start = -1; } }
+    List<double> o = new List<double>(); foreach (int[] b in r) if (b[1] - b[0] >= tall * .85 && b[1] - b[0] > H * .011 && b[1] - b[0] < H * .03) o.Add((b[0] + b[1]) / 2.0 / H); return o.ToArray();
+  }
+  // Reads light digits (and - / +) in a box. Every glyph is compared with shapes from the game's own font.
+  public const int GW = 8, GH = 12; public static Dictionary<char, List<float[]>> Shapes = new Dictionary<char, List<float[]>>();
+  public static void Learn(char c, string hex) { float[] f = new float[GW * GH + 1]; for (int i = 0; i < f.Length; i++) f[i] = Convert.ToInt32(hex.Substring(i * 2, 2), 16) / 255f; if (!Shapes.ContainsKey(c)) Shapes[c] = new List<float[]>(); Shapes[c].Add(f); }
+  public List<int[]> Glyphs(double x0, double y0, double x1, double y1, out int lo, out int hi) {
+    int X0 = (int)(x0 * W), X1 = Math.Min(W, (int)(x1 * W)), Y0 = (int)(y0 * H), Y1 = Math.Min(H, (int)(y1 * H)); int[] hist = new int[256]; int tot = 0; hi = 0;
+    for (int y = Y0; y < Y1; y++) for (int x = X0; x < X1; x++) { int g = G(x, y); hist[g]++; tot++; if (g > hi) hi = g; }
+    int c = 0; lo = 0; while (c < tot / 2 && lo < 255) c += hist[lo++]; List<int[]> r = new List<int[]>(); if (hi - lo < 60) return r;
+    int t = (lo + hi) / 2, start = -1;
+    for (int x = X0; x <= X1; x++) {
+      bool ink = false; if (x < X1) for (int y = Y0; y < Y1 && !ink; y++) ink = G(x, y) > t;
+      if (ink && start < 0) start = x;
+      if (!ink && start >= 0) { int a = Y1, b = Y0; for (int y = Y0; y < Y1; y++) for (int q = start; q < x; q++) if (G(q, y) > t) { if (y < a) a = y; if (y > b) b = y; } r.Add(new int[] { start, a, x, b + 1 }); start = -1; }
+    }
+    return r;
+  }
+  public float[] Shape(int[] b, int lo, int hi) {
+    float[] f = new float[GW * GH + 1]; double w = b[2] - b[0], h = b[3] - b[1];
+    for (int j = 0; j < GH; j++) for (int i = 0; i < GW; i++) { double s = 0; for (int v = 0; v < 4; v++) for (int u = 0; u < 4; u++) { int x = b[0] + (int)((i + (u + .5) / 4) / GW * w), y = b[1] + (int)((j + (v + .5) / 4) / GH * h); s += Math.Max(0, Math.Min(1, (G(x, y) - lo) / (double)Math.Max(1, hi - lo))); } f[j * GW + i] = (float)(s / 16); }
+    f[GW * GH] = (float)Math.Min(1, w / h / 2); return f;
+  }
+  public string Number(double x0, double y0, double x1, double y1) {
+    int lo, hi; List<int[]> L = Glyphs(x0, y0, x1, y1, out lo, out hi); StringBuilder o = new StringBuilder(); int tall = 0; foreach (int[] b in L) tall = Math.Max(tall, b[3] - b[1]);
+    if (tall < H * .010 || tall > H * .055) return "";
+    foreach (int[] b in L) {
+      int h = b[3] - b[1], w = b[2] - b[0]; if (h < tall * .35) { if (w > h) o.Append('-'); continue; }
+      float[] f = Shape(b, lo, hi); char best = '?'; double bd = 1e9;
+      foreach (KeyValuePair<char, List<float[]>> k in Shapes) foreach (float[] s in k.Value) { double d = 0; for (int i = 0; i < GW * GH; i++) { double e = f[i] - s[i]; d += e * e; } double a = f[GW * GH] - s[GW * GH]; d = d / (GW * GH) + a * a * 2; if (d < bd) { bd = d; best = k.Key; } }
+      o.Append(bd < .12 ? best : '?');
+    }
+    return o.ToString();
+  }
+}
+'@
+
+# ---------- reading: plain functions over words, each word is @{ t; x; y; w; h } with the middle of the word in x and y ----------
+$Teams = @('Philadelphia 76ers','Milwaukee Bucks','Chicago Bulls','Cleveland Cavaliers','Boston Celtics','Los Angeles Clippers','Memphis Grizzlies','Atlanta Hawks','Miami Heat','Charlotte Hornets','Utah Jazz','Sacramento Kings','New York Knicks','Los Angeles Lakers','Orlando Magic','Dallas Mavericks','Brooklyn Nets','Denver Nuggets','Indiana Pacers','New Orleans Pelicans','Detroit Pistons','Toronto Raptors','Houston Rockets','San Antonio Spurs','Phoenix Suns','Oklahoma City Thunder','Minnesota Timberwolves','Portland Trail Blazers','Golden State Warriors','Washington Wizards')
+function Get-Plain([string]$s) { ($s.ToUpperInvariant() -replace '[^A-Z0-9]', '') }
+function Get-Text($W, $x0, $y0, $x1, $y1) { $k = @($W | Where-Object { $_.x -ge $x0 -and $_.x -le $x1 -and $_.y -ge $y0 -and $_.y -le $y1 } | Sort-Object { [math]::Round($_.y / 0.02) }, { $_.x }); (($k | ForEach-Object { $_.t }) -join ' ').ToUpperInvariant() }
+function Get-Edit([string]$a, [string]$b) { [Eye]::Edit($a, $b) }
+function Find-Team([string]$s) { $q = Get-Plain $s; if ($q.Length -lt 6) { return -1 }; $best = -1; $bd = 99; for ($i = 0; $i -lt 30; $i++) { $n = Get-Plain $Teams[$i]; $d = (Get-Edit $q $n) / $n.Length; if ($d -lt $bd) { $bd = $d; $best = $i } }; if ($bd -le .34) { $best } else { -1 } }
+function Find-Screen($W) {
+  $all = Get-Text $W 0 0 1 1; $left = Get-Text $W 0 .2 .32 1
+  if ($all -match 'RANDOM ?TEAM|START ?GAME' -and (Get-Text $W 0 .9 .5 1) -match 'RANDOM|START') { return 'teams' }
+  if ($all -match 'ARE YOU SURE|WILL BE LOST|CONTINUE\?' -or ($all -match '\bNO\b' -and $all -match '\bYES\b')) { return 'ask' }
+  if ($all -match 'CHOOSE ?SIDES' -and $all -match 'AWAY' -and $all -match 'HOME') { return 'sides' }
+  if ($all -match 'TOTAL ?GAME|VIEW ?PLAYER ?CARD' -and $all -match 'INJURY|REB|AST') { return 'box' }
+  $bar = Get-Text $W 0 .245 1 .295   # the row of menu items
+  if ($bar -match 'QUIT|GAME ?STATS|GAMEPLAN|REPLAY|TIMEOUT|CAMERA|CHOOSE' -and ((Get-Text $W .28 0 .45 .12) -match 'QTR|TIME' -or $bar -match 'STATS|REPLAY')) { return 'pause' }
+  if ($left -match 'MYCAREER|MYTEAM|MYLEAGUE' -and $left -match 'FEATURES|CONNECT|EXIT') { return 'main' }
+  if ((Get-Text $W 0 .8 .3 1) -match 'MAIN ?MENU' -or ($all -match 'QUICK' -and $all -match 'WNBA|BLACKTOP|2KU')) { return 'playnow' }
+  if ($all -match 'TERMS|LICENSE|AGREE|PRIVACY|PURCHASE|\bVC\b') { return 'legal' }
+  if ($all -match 'PRESS ANY|PRESS START|PRESS .{0,12}TO (START|CONTINUE|BEGIN)|ANY (KEY|BUTTON)') { return 'title' }
+  if ($all -match '\bOK\b|CONTINUE') { return 'notice' }
+  'other'
+}
+function Get-Fix([string]$s) { $s -creplace '[OQD]', '0' -creplace '[IL|]', '1' -creplace 'S', '5' -creplace 'B', '8' -creplace 'Z', '2' -replace '[^0-9]', '' }
+# The scoreboard in the corner: two lines "CLE 5" and "LAL 11" (away on top), then "1st 27.1 09".
+function Read-Bug($W) {
+  # After the buzzer a board shows both scores side by side over the word FINAL.
+  if ((Get-Text $W .80 .90 .97 .96) -match 'F.?NAL|FIN') { $two = @($W | Where-Object { $_.x -gt .80 -and $_.x -lt .95 -and $_.y -gt .765 -and $_.y -lt .815 } | Sort-Object { $_.x } | ForEach-Object { Get-Fix $_.t } | Where-Object { $_ }); if ($two.Count -eq 2) { return @{ away = [int]$two[0]; home = [int]$two[1]; per = 'FINAL'; clk = '' } } }
+  $k = @($W | Where-Object { $_.x -gt .8 -and $_.y -gt .78 -and $_.y -lt .96 } | Sort-Object { $_.y }); if ($k.Count -lt 3) { return $null }
+  $rows = @(); foreach ($q in $k) { if ($rows.Count -and [math]::Abs($rows[-1].y - $q.y) -lt .016) { $rows[-1].w += $q } else { $rows += @{ y = $q.y; w = @($q) } } }
+  $sc = @(); $per = ''; $clk = ''
+  foreach ($r in $rows) {
+    $l = (($r.w | Sort-Object { $_.x } | ForEach-Object { $_.t }) -join ' ').ToUpperInvariant().Trim()
+    if ($l -match '(1ST|2ND|3RD|4TH|\dOT|\bOT\b|FINAL|HALF)') { $per = $Matches[1]; if ($l -match '(\d{1,2}[:.]\d{1,2})') { $clk = $Matches[1] -replace '\.(\d\d)$', ':$1' }; continue }
+    if ($l -match '(?:^|\s)([A-Z0-9]{2,4})\s+([0-9OQIL|SBZ]{1,3})$') { $n = Get-Fix $Matches[2]; if ($n) { $sc += [int]$n } }
+  }
+  if ($sc.Count -eq 2) { @{ away = $sc[0]; home = $sc[1]; per = $per; clk = $clk } } else { $null }
+}
+# The box score shows four rows at a time. Names come from text recognition, numbers from the digit shapes.
+$Cols = [ordered]@{ min = .1967; pts = .2380; reb = .2795; ast = .3209; stl = .3625; blk = .4040; to = .4453; fg = .4869; tp = .5282; ft = .5698 }
+function Read-Box($W, $E) {
+  foreach ($y in $E.Lines(.222, .256, .686, .900, 158)) {
+    $c = [ordered]@{ n = (@($W | Where-Object { $_.x -lt .178 -and [math]::Abs($_.y - $y) -lt .02 } | Sort-Object { $_.x } | ForEach-Object { $_.t }) -join ' '); big = '' }
+    if ($E.Bright(.900, $y - .02, .935, $y - .012, 90) -gt .8) { $c.big = Get-Text $W .07 .14 .30 .24 }
+    foreach ($k in $Cols.Keys) { $c[$k] = $E.Number($Cols[$k] - .0200, $y - .0215, $Cols[$k] + .0200, $y + .0215) }; if ($c.pts -match '^\d+$') { $c }
+  }
+}
+function Find-Name([string]$s, $Names) { $q = Get-Plain $s; $best = ''; $bd = 9; foreach ($n in $Names) { $i = $n.IndexOf(' '); $a = $n; if ($i -gt 0) { $a = $n.Substring(0, 1) + $n.Substring($i) }; $a = Get-Plain $a; $d = (Get-Edit $q $a) / [math]::Max(1, $a.Length); if ($d -lt $bd) { $bd = $d; $best = $n } }; if ($bd -le .4) { $best } else { '' } }
+$Shapes = Join-Path (Split-Path -Parent $MyInvocation.MyCommand.Path) 'app\digits.txt'; if (-not (Test-Path $Shapes)) { $Shapes = $Shapes -replace '\\', '/' }
+if (Test-Path $Shapes) { foreach ($l in [IO.File]::ReadAllLines($Shapes)) { if ($l.Length -gt 4) { [Eye]::Learn($l[0], $l.Substring(2)) } } }
+
+function Save-Beat {}
+function Show-Launcher {}
+function Write-Seen([string]$t) {}
+# ---------- steps: they only use Look, Press, Wait-Ms and Say, so they can be tested without the game ----------
+$script:Over = $false
+$script:St = [ordered]@{ id = ''; state = 'start'; msg = ''; away = $null; home = $null; per = ''; clk = ''; box = $null; done = $false }
+function Say([string]$state, [string]$msg) { $script:St.state = $state; $script:St.msg = $msg; Save-Status }
+function Get-Side($E) { if ($E.Bright(.56, .824, .73, .857, 215) -gt .03) { 'right' } elseif ($E.Bright(.27, .824, .43, .857, 215) -gt .03) { 'left' } else { 'middle' } }
+function Set-Matchup($Job) {
+  for ($n = 0; $n -lt 60; $n++) {
+    $v = Look; if (-not $v) { Wait-Ms 500; continue }
+    if ((Find-Screen $v.W) -ne 'teams') { if ($n -gt 3 -and $bad -gt 4) { return 'lost' }; $bad++; Wait-Ms 500; continue }; $bad = 0
+    $side = Get-Side $v.E; $todo = $null
+    foreach ($s in 'left', 'right') {
+      if ($s -eq 'left') { $x0 = .10; $x1 = .37; $want = $Job.left } else { $x0 = .63; $x1 = .90; $want = $Job.right }
+      $cat = Get-Text $v.W $x0 .25 $x1 .2785; $t = Find-Team (Get-Text $v.W $x0 .2785 $x1 .312)
+      if ($t -ne $want -or ($cat -and $cat -notmatch 'CURRENT|NBA TEAMS')) { $todo = @{ s = $s; t = $t; want = $want; cat = $cat }; break }
+    }
+    if (-not $todo) { if ($side -eq 'right') { return 'ok' }; Press 'right'; Wait-Ms 700; continue }
+    if ($side -ne $todo.s) { if ($todo.s -eq 'left') { Press 'left' } else { Press 'right' }; Wait-Ms 700; continue }
+    if ($todo.cat -and $todo.cat -notmatch 'CURRENT') { Press 'prevcat'; Wait-Ms 900; continue }
+    if ($todo.t -lt 0) { $blind++; if ($blind -gt 3) { Press 'next' }; Wait-Ms 900; continue }; $blind = 0
+    $d = ($todo.want - $todo.t + 30) % 30; $k = 'next'; if ($d -gt 15) { $d = 30 - $d; $k = 'prev' }
+    for ($i = 0; $i -lt $d; $i++) { Press $k; Wait-Ms 260 }; Wait-Ms 900
+  }
+  'lost'
+}
+function Test-Lineup($W, $Names) { $hit = 0; $seen = @($W | Where-Object { $_.x -gt .60 -and $_.x -lt .78 -and $_.y -gt .41 -and $_.y -lt .80 } | ForEach-Object { Get-Plain $_.t }); foreach ($n in @($Names)[0..4]) { $l = Get-Plain ($n -split ' ', 2)[-1]; foreach ($q in $seen) { if ($q.Length -gt 2 -and (Get-Edit $q $l) -le [math]::Floor($l.Length * .34)) { $hit++; break } } }; $hit }
+function Open-Match($Job) {
+  $other = 0; $down = 0; $tell = 0; $t0 = Get-Ms; $same = 0; $last = ''
+  while ((Get-Ms) - $t0 -lt 420000) {
+    if (Test-Stop) { return 'stopped' }; if (-not (Test-Game)) { return 'closed' }
+    $v = Look; if (-not $v) { Say 'boot' 'Waiting for the NBA 2K23 window.'; Wait-Ms 1000; continue }
+    $s = Find-Screen $v.W; if ($s -eq $last) { $same++ } else { $same = 0; $last = $s }
+    switch ($s) {
+      'main' { Say 'menu' 'Opening Play Now.'; $other = 0; if ((Get-Text $v.W .05 .14 .36 .215) -match 'EXHIBITION|BLACKTOP|TUTORIAL') { Press 'go'; Wait-Ms 3000 } elseif ($down -lt 24) { Press 'down'; $down++; Wait-Ms 700 } else { return 'lost' } }
+      'playnow' { Say 'menu' 'Opening Quick Play.'; $other = 0; if ($same -ge 3) { Press 'left'; Wait-Ms 500; Press 'left'; Wait-Ms 500; Press 'left'; Wait-Ms 500 }; Press 'go'; Wait-Ms 3500 }
+      'teams' {
+        Say 'teams' 'Choosing the teams.'; if ((Set-Matchup $Job) -ne 'ok') { return 'lost' }
+        $hit = 0; for ($i = 0; $i -lt 4 -and $hit -lt 2; $i++) { $v = Look; if ($v) { $hit = [math]::Max($hit, (Test-Lineup $v.W $Job.me)) }; if ($hit -lt 2) { Wait-Ms 700 } }
+        if ($hit -lt 2) { return 'roster' }
+        Say 'loading' 'Both teams are set. Starting the game.'; Press 'go'; return 'ok'
+      }
+      'legal' { Say 'you' 'NBA 2K23 is showing a notice only you can answer. I carry on afterwards.'; Wait-Ms 2500 }
+      'ask' { Say 'you' 'NBA 2K23 is asking a question. Answer it and I carry on.'; Wait-Ms 2500 }
+      'pause' { return 'ingame' }
+      'box' { return 'ingame' }
+      'title' { Press 'go'; Wait-Ms 2500 }
+      'notice' { $other++; if ($same -ge 2) { Press 'go'; $same = 0; Wait-Ms 2500 } else { Wait-Ms 900 } }
+      default {
+        $other++; Say 'boot' 'NBA 2K23 is starting.'; if ($other % 5 -eq 0) { Save-Picture 'start' }
+        # Intro films show next to no text. Only then is a key pressed, so nothing in a menu is chosen by accident.
+        if ($same -ge 4 -and (Get-Plain (Get-Text $v.W 0 0 1 1)).Length -lt 60) { Press 'go'; $same = 0 }; Wait-Ms 1200
+      }
+    }
+  }
+  'lost'
+}
+function Skip-Intro { $t0 = Get-Ms; Wait-Ms 15000; while ((Get-Ms) - $t0 -lt 150000) { if (-not (Test-Game)) { return }; $b = Look-Bug; if ($b) { return }; $v = Look; if ($v -and (Find-Screen $v.W) -in 'other', 'teams') { Press 'go' }; Wait-Ms 4000 } }
+function Read-Head($W, $E) { $a = $E.Number(.135, .030, .200, .085); $h = $E.Number(.236, .030, .294, .085); $q = Get-Text $W .30 .045 .345 .09; $t = Get-Text $W .345 .045 .42 .09; @{ away = $a; home = $h; q = $q; t = $t; qn = $E.Number(.308, .050, .336, .082) } }
+$script:Votes = @()   # final score as read from the FINAL board, the menu header and the box score
+function Set-Score($b, [string]$from = '') { $script:St.away = $b.away; $script:St.home = $b.home; if ($b.per) { $script:St.per = $b.per }; if ($b.clk) { $script:St.clk = $b.clk }; if ($from) { $script:Votes += @{ from = $from; k = "$($b.away)-$($b.home)" } } }
+# Two sources that agree win. Otherwise the menu header, then the board, then the box score.
+function Get-Verdict { $g = @($script:Votes | Group-Object { $_.k } | Where-Object { @($_.Group | ForEach-Object { $_.from } | Sort-Object -Unique).Count -ge 2 }); if ($g.Count) { return $g[0].Name }; foreach ($f in 'head', 'board', 'box') { $v = @($script:Votes | Where-Object { $_.from -eq $f }); if ($v.Count) { return $v[-1].k } }; '' }
+
+# From the pause or after-game menu: find Game Stats, open the box score and read both teams. Returns @{ left = rows; right = rows } or $null.
+function Open-Box {
+  for ($i = 0; $i -lt 26; $i++) {
+    $v = Look; if (-not $v) { Wait-Ms 500; continue }; $s = Find-Screen $v.W
+    if ($s -eq 'box') { return $true }
+    if ($s -notin 'pause', 'final', 'other') { return $false }
+    # The highlighted item is always in the same place. Under Game Stats, Box Score is the first choice and already selected.
+    if ((Get-Text $v.W .345 .245 .445 .288) -match 'STATS|GAME ?ST') { Press 'go'; Wait-Ms 2500; continue }
+    if ($i -lt 9) { Press 'right' } else { Press 'left' }; Wait-Ms 700
+  }
+  $false
+}
+function Read-Side($Names) {
+  $got = [ordered]@{}; $idle = 0
+  for ($k = 0; $k -lt 15; $k++) { Press 'up'; Wait-Ms 120 }; Wait-Ms 700   # the list keeps its place when the team changes
+  for ($p = 0; $p -lt 9 -and $idle -lt 2; $p++) {
+    Save-Beat; $v = Look; if (-not $v) { Wait-Ms 500; continue }; $new = 0
+    foreach ($r in @(Read-Box $v.W $v.E)) {
+      $n = Find-Name $r.n $Names; if (-not $n -and $r.big) { $q = Get-Plain $r.big; foreach ($x in $Names) { $l = Get-Plain $x; if ($l -eq $q -or ($q.Length -gt 3 -and $l.EndsWith($q)) -or (Get-Edit $l $q) -le 2) { $n = $x; break } } }
+      if (-not $n) { $n = $r.n; if (-not $n) { continue } }
+      if (-not $got.Contains($n)) { $r.Remove('big'); $r.n = $n; $got[$n] = $r; $new++ }
+    }
+    if ($new) { $idle = 0 } else { $idle++ }
+    if ($idle -lt 2) { for ($k = 0; $k -lt 3; $k++) { Press 'down'; Wait-Ms 220 }; Wait-Ms 700 }
+  }
+  @($got.Values)
+}
+function Read-Game($Job) {
+  if (-not (Open-Box)) { return $null }; Say 'reading' 'Reading the box score.'; $o = @{ left = @(); right = @() }
+  for ($side = 0; $side -lt 2; $side++) {
+    $v = $null; for ($i = 0; $i -lt 6 -and -not $v; $i++) { $v = Look; Wait-Ms 300 }; if (-not $v) { break }
+    $nick = Get-Plain (Get-Text $v.W .13 .565 .32 .60); $at = @{ left = 9; right = 9 }
+    foreach ($k in 'left', 'right') { $full = Get-Plain $Teams[$Job.$k]; if ($nick.Length -gt 2) { $tail = $full.Substring([math]::Max(0, $full.Length - $nick.Length)); $at[$k] = (Get-Edit $tail $nick) / $nick.Length } }
+    $who = 'right'; if ($at.left -lt $at.right) { $who = 'left' }; if ($o[$who].Count) { if ($who -eq 'left') { $who = 'right' } else { $who = 'left' } }
+    $names = $Job.me; if ($who -eq 'left') { $names = $Job.opp }; $o[$who] = @(Read-Side $names); if ($side -eq 0) { Press 'next'; Wait-Ms 1800 }
+  }
+  Press 'back'; Wait-Ms 800; $o
+}
+function Get-Points($rows) { $t = 0; foreach ($r in @($rows)) { $t += [int]$r.pts }; $t }
+# Follows the score until the final buzzer, then reads the box score. Pausing or leaving the window does not disturb it.
+function Watch-Match($Job) {
+  $miss = 0; $prev = ''; $gone = 0; $endSeen = 0
+  while ($true) {
+    if (Test-Stop) { return 'stopped' }; if (-not (Test-Game)) { return 'closed' }
+    $b = Look-Bug; Save-Beat
+    if ($b) { $miss = 0; $gone = 0; $k = "$($b.away)-$($b.home)"; if ($k -eq $prev) { if ($b.per -eq 'FINAL' -and $b.away -ne $b.home) { $script:Over = $true; Set-Score $b 'board' } else { Set-Score $b }; Say 'playing' '' }; $prev = $k; Wait-Ms 2000; continue }
+    $miss++; if ($miss % 2) { Wait-Ms 1500; continue }
+    $v = Look; if (-not $v) { Write-Seen 'window not in front'; Wait-Ms 2000; continue }; $s = Find-Screen $v.W; Write-Seen "screen $s"
+    if ($s -eq 'box') { $script:Over = $true; return 'final' }
+    if ($s -in 'main', 'playnow', 'teams') { $gone++; if ($gone -ge 2) { return 'left' }; Wait-Ms 1500; continue }; $gone = 0
+    if ($s -in 'pause', 'final') {
+      $h = Read-Head $v.W $v.E; Write-Seen "menu away=$($h.away) home=$($h.home) quarter=$($h.q)/$($h.qn) clock=$($h.t) items=$(Get-Text $v.W 0 .245 1 .295)"; if ($h.away -match '^\d+$' -and $h.home -match '^\d+$') { Set-Score @{ away = [int]$h.away; home = [int]$h.home; per = ''; clk = '' } }
+      if (Test-Final $v.W $h) { $script:Over = $true; $endSeen++; if ($h.away -match '^\d+$' -and $h.home -match '^\d+$') { Set-Score @{ away = [int]$h.away; home = [int]$h.home } 'head' }; if ($endSeen -ge 2) { return 'final' }; Wait-Ms 1200; continue }
+    }
+    $endSeen = 0; Wait-Ms 1500
+  }
+}
+# The menu that opens by itself after the buzzer: no more clock, a decided score.
+function Test-Final($W, $h) {
+  if ($h.away -and "$($h.away)" -eq "$($h.home)") { return $false }; $all = Get-Text $W 0 0 1 1; if ($all -match '\bFINAL\b|SCORE ?SUMMARY') { return $true }
+  $q = 0; if ("$($h.q) $($h.qn)" -match '([1-9])') { $q = [int]$Matches[1] }; if ($h.q -match 'OT') { $q = 5 }; $t = Get-Fix "$($h.t)"; if ($q -ge 4 -and $t -match '^0+$') { return $true }
+  # After a finished game the menu holds only Quit and Game Stats. During a game there is always more to the right.
+  ((Get-Text $W .345 .245 .445 .288) -match 'STATS' -and (Get-Text $W .24 .262 .33 .295) -match 'QUIT' -and -not (Get-Text $W .455 .262 1 .292))
+}
+function Invoke-Job($Job) {
+  $script:St.id = $Job.id; $r = 'ingame'; if (-not $Job.read) { $r = Open-Match $Job } elseif ($null -ne $Job.away) { $script:St.away = $Job.away; $script:St.home = $Job.home }
+  if ($r -eq 'ok' -or $r -eq 'ingame') { if ($r -eq 'ok') { Skip-Intro }; Say 'playing' ''; $r = Watch-Match $Job; if ($r -eq 'final') { $x = Read-Game $Job; if ($x) { $script:St.box = @(@($x.right), @($x.left)); $ph = Get-Points $x.right; $pa = Get-Points $x.left; $script:St.sum = "$pa-$ph"; if ($ph + $pa) { $script:Votes += @{ from = 'box'; k = "$pa-$ph" } } } } }
+  # The score is kept even if the game closes or crashes before the box score is open.
+  if ($script:Over -and $r -in 'closed', 'left') { $r = 'final' }
+  if ($r -eq 'final') { $q = Get-Verdict; if ($q) { $script:St.away = [int]($q -split '-')[0]; $script:St.home = [int]($q -split '-')[1] } }
+  $script:St.done = $true
+  $m = @{ final = 'Final score read.'; left = 'You left the game before the end.'; closed = 'NBA 2K23 was closed.'; stopped = 'Stopped.'; roster = 'The game is not using the roster this launcher wrote. In NBA 2K23 open Features, Roster and load the default roster, then try again.'; lost = 'I could not find my way in the menus. Start the game yourself: Play Now, Quick Play.' }
+  Say $r $m[$r]; if ($r -eq 'final') { Show-Launcher }
+}
+if ($Lib) { return }
+
+# ---------- the real game: its window, Windows' own text recognition, and key presses ----------
+Add-Type -AssemblyName System.Drawing
+Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @"
+using System;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.Runtime.InteropServices;
+public static class Win {
+  [StructLayout(LayoutKind.Sequential)] public struct RC { public int L, T, R, B; }
+  [StructLayout(LayoutKind.Sequential)] public struct PT { public int X, Y; }
+  [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  public static IntPtr Front(int pid) { IntPtr h = GetForegroundWindow(); uint p; GetWindowThreadProcessId(h, out p); return p == (uint)pid ? h : IntPtr.Zero; }
+  [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr h, out RC r);
+  [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr h, ref PT p);
+  [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
+  delegate bool EP(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] static extern bool EnumWindows(EP f, IntPtr l);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, System.Text.StringBuilder s, int n);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, System.Text.StringBuilder s, int n);
+  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int n);
+  // The launcher's own window: a browser window with its title. A folder window of the same name does not count.
+  public static IntPtr Launcher() { IntPtr r = IntPtr.Zero; EnumWindows(delegate(IntPtr h, IntPtr l) { if (!IsWindowVisible(h)) return true; System.Text.StringBuilder t = new System.Text.StringBuilder(200), c = new System.Text.StringBuilder(100); GetWindowText(h, t, 200); GetClassName(h, c, 100); if (t.ToString().StartsWith("MyTEAM Revival") && c.ToString().StartsWith("Chrome_WidgetWin")) { r = h; return false; } return true; }, IntPtr.Zero); return r; }
+  public static bool Raise(IntPtr h, IntPtr game) { if (game != IntPtr.Zero) ShowWindow(game, 6); if (IsIconic(h)) ShowWindow(h, 9); keybd_event(0x12, 0x38, 0, UIntPtr.Zero); bool ok = SetForegroundWindow(h); keybd_event(0x12, 0x38, 2, UIntPtr.Zero); return ok; }
+  public static Bitmap Shot(IntPtr h) {
+    RC r; PT p = new PT(); if (IsIconic(h) || !GetClientRect(h, out r) || !ClientToScreen(h, ref p)) return null; int w = r.R - r.L, t = r.B - r.T; if (w < 640 || t < 360) return null;
+    Bitmap b = new Bitmap(w, t, PixelFormat.Format32bppArgb); using (Graphics g = Graphics.FromImage(b)) g.CopyFromScreen(p.X, p.Y, 0, 0, new Size(w, t)); return b;
+  }
+  public static Bitmap Part(Bitmap b, double x0, double y0, double x1, double y1, int zoom) {
+    Rectangle s = new Rectangle((int)(x0 * b.Width), (int)(y0 * b.Height), (int)((x1 - x0) * b.Width), (int)((y1 - y0) * b.Height)); Bitmap o = new Bitmap(s.Width * zoom, s.Height * zoom, PixelFormat.Format32bppArgb);
+    using (Graphics g = Graphics.FromImage(o)) { g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic; g.DrawImage(b, new Rectangle(0, 0, o.Width, o.Height), s, GraphicsUnit.Pixel); } return o;
+  }
+  public static byte[] Raw(Bitmap b) { BitmapData d = b.LockBits(new Rectangle(0, 0, b.Width, b.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb); byte[] o = new byte[b.Width * b.Height * 4]; for (int y = 0; y < b.Height; y++) Marshal.Copy(new IntPtr(d.Scan0.ToInt64() + (long)y * d.Stride), o, y * b.Width * 4, b.Width * 4); b.UnlockBits(d); return o; }
+  public static void Key(byte vk, byte scan, bool ext, int ms) { uint f = ext ? 1u : 0u; keybd_event(vk, scan, f, UIntPtr.Zero); System.Threading.Thread.Sleep(ms); keybd_event(vk, scan, f | 2u, UIntPtr.Zero); }
+}
+"@
+[void][Win]::SetProcessDPIAware()
+$Keys = @{ go = @(0x20, 0x39, $false); back = @(0x1B, 0x01, $false); up = @(0x26, 0x48, $true); down = @(0x28, 0x50, $true); left = @(0x25, 0x4B, $true); right = @(0x27, 0x4D, $true); prev = @(0xDB, 0x1A, $false); next = @(0xDD, 0x1B, $false); prevcat = @(0xBC, 0x33, $false) }
+$StFile = Join-Path $Save 'auto_status.json'; $StopFile = Join-Path $Save 'auto_stop'; $LogFile = Join-Path $Save 'auto_log.txt'; $Watch = [Diagnostics.Stopwatch]::StartNew()
+function Write-Log([string]$t) { try { Add-Content -Path $LogFile -Value "$(Get-Date -Format s) $t" } catch {} }
+function Save-Status { $k = "$($script:St.state) $($script:St.msg)"; if ($k -ne $script:LastSay) { $script:LastSay = $k; Write-Log "$k $($script:St.away)-$($script:St.home)" }; $script:St.at = [int64]([DateTime]::UtcNow - [DateTime]'1970-01-01').TotalSeconds; try { $t = "$StFile.tmp"; [IO.File]::WriteAllText($t, ($script:St | ConvertTo-Json -Depth 6 -Compress)); Copy-Item $t $StFile -Force } catch {} }
+# A sign of life for the launcher: it starts a fresh reader when this stops.
+$script:Beat = 0; function Save-Beat { $script:Beat++; Save-Status; if ($script:Beat % 20 -eq 0) { [GC]::Collect(); [GC]::WaitForPendingFinalizers() }; if ($script:Beat % 150 -eq 0) { Write-Log "alive, $([int]((Get-Process -Id $PID).PrivateMemorySize64 / 1MB)) MB" } }
+# When the result is in, the launcher comes to the front with it and asks whether to close the game.
+function Show-Launcher { try { $g = Get-Game; $w = [Win]::Launcher(); if ($w -eq [IntPtr]::Zero) { Write-Log 'launcher window not found'; return }; $h = [IntPtr]::Zero; if ($g) { $h = $g.MainWindowHandle }; Write-Log "back to the launcher: $([Win]::Raise($w, $h))" } catch { Write-Log "could not switch: $($_.Exception.Message)" } }
+function Write-Seen([string]$t) { if ($t -ne $script:LastSeen) { $script:LastSeen = $t; Write-Log $t; if ($t -like 'menu *' -or $t -eq 'screen other') { Save-Picture ($t -split ' ')[0] } } }
+function Clear-Item2($o) { if ($null -eq $o) { return }; try { ([IDisposable]$o).Dispose() } catch { try { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($o) } catch {} } }
+function Wait-Ms([int]$ms) { Start-Sleep -Milliseconds $ms }
+function Get-Ms { $Watch.ElapsedMilliseconds }
+function Test-Stop { Test-Path $StopFile }
+function Get-Game { Get-Process -Name 'NBA2K23' -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne [IntPtr]::Zero } | Select-Object -First 1 }
+function Test-Game { $null -ne (Get-Process -Name 'NBA2K23' -ErrorAction SilentlyContinue | Select-Object -First 1) }
+function Test-Front($g) { [Win]::Front($g.Id) -ne [IntPtr]::Zero }
+function Press([string]$k) { $g = Get-Game; if (-not $g -or -not (Test-Front $g)) { return }; $q = $Keys[$k]; $ms = 110; if ($k -in 'go', 'back', 'left', 'right', 'next') { $ms = 180 }; [Win]::Key($q[0], $q[1], $q[2], $ms); if ($script:St.state -ne 'playing') { Write-Log "key $k" } }
+function Save-Picture([string]$n) { try { if (-not $script:Bmp) { return }; New-Item -ItemType Directory -Force -Path $Pics | Out-Null; if (@(Get-ChildItem $Pics -Filter *.jpg).Count -gt 60) { return }; $s = [Win]::Part($script:Bmp, 0, 0, 1, 1, 1); $q = New-Object Drawing.Bitmap $s, 1280, ([int](1280 * $s.Height / $s.Width)); $q.Save((Join-Path $Pics "$(Get-Date -Format HHmmss)_$n.jpg"), [Drawing.Imaging.ImageFormat]::Jpeg); $q.Dispose(); $s.Dispose() } catch {} }
+Add-Type -AssemblyName System.Runtime.WindowsRuntime
+[void][Windows.Media.Ocr.OcrEngine, Windows.Foundation, ContentType = WindowsRuntime]; [void][Windows.Graphics.Imaging.BitmapDecoder, Windows.Graphics, ContentType = WindowsRuntime]; [void][Windows.Globalization.Language, Windows.Globalization, ContentType = WindowsRuntime]; [void][Windows.Graphics.Imaging.SoftwareBitmap, Windows.Graphics, ContentType = WindowsRuntime]
+$AsTask = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' })[0]
+function Await($op, $type) { $t = $AsTask.MakeGenericMethod($type).Invoke($null, @($op)); if (-not $t.Wait(15000)) { throw 'Text recognition did not answer.' }; $t.Result }
+function Get-Engine {
+  $e = $null; foreach ($l in 'en-US', 'en-GB', 'en') { try { $e = [Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage([Windows.Globalization.Language]::new($l)) } catch {}; if ($e) { return $e } }
+  foreach ($l in [Windows.Media.Ocr.OcrEngine]::AvailableRecognizerLanguages) { $e = [Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage($l); if ($e) { return $e } }
+  [Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages()
+}
+$Ocr = Get-Engine
+function Read-Words($bmp, $x0, $y0, $fx, $fy) {
+  $sb = $null; $ras = $null; $ms = New-Object IO.MemoryStream ([int]($bmp.Width * $bmp.Height * 4 + 200)); $bmp.Save($ms, [Drawing.Imaging.ImageFormat]::Bmp); $ms.Position = 0
+  try {
+    $ras = [System.IO.WindowsRuntimeStreamExtensions]::AsRandomAccessStream($ms); $dec = Await ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($ras)) ([Windows.Graphics.Imaging.BitmapDecoder])
+    $sb = Await ($dec.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap]); $res = Await ($Ocr.RecognizeAsync($sb)) ([Windows.Media.Ocr.OcrResult])
+    foreach ($l in $res.Lines) { foreach ($w in $l.Words) { $b = $w.BoundingRect; @{ t = $w.Text; x = $x0 + ($b.X + $b.Width / 2) / $bmp.Width * $fx; y = $y0 + ($b.Y + $b.Height / 2) / $bmp.Height * $fy; w = $b.Width / $bmp.Width * $fx; h = $b.Height / $bmp.Height * $fy } } }
+  } finally { Clear-Item2 $sb; Clear-Item2 $ras; $ms.Dispose() }
+}
+$script:Bmp = $null; $script:Nudge = 0
+function Get-Shot { $g = Get-Game; if (-not $g) { return $null }; if (-not (Test-Front $g)) { if ($script:St.state -in 'boot', 'start' -and $script:Nudge++ -in 6, 14, 24) { [void][Win]::SetForegroundWindow($g.MainWindowHandle) }; return $null }; try { [Win]::Shot([Win]::Front($g.Id)) } catch { $null } }
+function Look { $b = Get-Shot; if (-not $b) { return $null }; if ($script:Bmp) { $script:Bmp.Dispose() }; $script:Bmp = $b; $e = [Eye]::new([Win]::Raw($b), $b.Width, $b.Height); if ($e.Mean() -lt 2) { $script:Dark++; if ($script:Dark -eq 40) { Write-Log 'only black pictures' }; return $null }; $script:Dark = 0; try { $w = @(Read-Words $b 0 0 1 1) } catch { Write-Log "reading failed: $($_.Exception.GetBaseException().Message)"; return $null }; @{ W = $w; E = $e } }
+function Look-Bug { $b = Get-Shot; if (-not $b) { return $null }; $p = [Win]::Part($b, .80, .72, .97, .96, 2); try { Read-Bug @(Read-Words $p .80 .72 .17 .24) } catch { $null } finally { $p.Dispose(); $b.Dispose() } }
+
+try {
+  if (Test-Path $StopFile) { Remove-Item $StopFile -Force }; if ((Test-Path $LogFile) -and (Get-Item $LogFile).Length -gt 400KB) { Remove-Item $LogFile -Force }
+  $Job = Get-Content (Join-Path $Save 'auto_job.json') -Raw -Encoding UTF8 | ConvertFrom-Json; $script:St.id = $Job.id
+  if (-not $Ocr) { $script:St.done = $true; Say 'lost' 'Windows text recognition is missing. In Windows Settings, under Time and language, add English with its optional features.'; return }
+  Write-Log "job $($Job.id), reading with $($Ocr.RecognizerLanguage.LanguageTag)"; Say 'boot' 'Starting NBA 2K23.'
+  $t0 = Get-Ms; while (-not (Test-Game) -and (Get-Ms) - $t0 -lt 180000) { if (Test-Stop) { break }; Wait-Ms 1000 }
+  if ($Job.read) { Write-Log 'reading only' }
+  Invoke-Job $Job; if ($script:St.state -ne 'final') { Save-Picture $script:St.state }
+} catch { Write-Log "error $($_.Exception.GetBaseException().Message) at line $($_.InvocationInfo.ScriptLineNumber)"; Save-Picture 'error'; $script:St.done = $true; Say 'lost' "Reading the game stopped: $($_.Exception.GetBaseException().Message)" }

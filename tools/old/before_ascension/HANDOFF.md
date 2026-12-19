@@ -1,0 +1,197 @@
+# MyTEAM Revival 2K23: handoff
+
+Last updated 18 December 2026. Everything needed to continue this project with another AI or by hand.
+
+## Goal
+NBA 2K23's servers closed on 31 December 2024, which removed MyTEAM. The owner (PC, Steam, Windows 11) wants it back offline: their collection, sets, pack opening, playable modes, real cards playable in the game, and an earnable currency to buy packs. No real money anywhere.
+
+## Status
+| Part | State |
+|---|---|
+| Launcher, collection, sets, packs, market, agendas, MT and tokens | Working, tested in Chrome |
+| Modes: Domination in three tiers, Legends Domination, Limited, timed events, Boss games | Working as a live simulation and as games in NBA 2K23 |
+| Triple Threat and Clutch Time inside NBA 2K23 | Triple Threat ran on the owner's PC on 18 December 2026 up to the sixth pick (Yao Ming, listed as "Ming Yao"). Fixed since. Reading the Blacktop board and result, and all of Clutch Time, are **not yet seen in the real game** |
+| Real packs in rotation, opening animations, cutscenes, the game's own sounds | Working, tested in Chrome |
+| Sending a lineup into NBA 2K23 | Works: on 18 December 2026 the owner played a full game with the lineup on the Lakers. Voices, portraits, gear and player cards were still the old Lakers', so whole player records are now swapped in. Seen in the game the same day: the right starters, names, ratings and portraits. The owner confirmed everything correct |
+| Opponents | Every 5-on-5 mode now writes 13 real cards for the opponent too. Tested on 15 matchups: no duplicates, no broken IDs |
+| Straight into the game, score and box score read from the screen | `auto.ps1`. Menus, keys and layouts were learnt in the real game; the steps pass against a simulated game. Ran on the owner's PC on 18 December 2026: 83-25 with 13 box score rows |
+| Card art and exact stats from 2KDB | 2KDB's Cloudflare answers the launcher with a challenge (HTTP 403), so automatic loading is off. Do not disguise the launcher to get past it. The owner copies a set or card page and pastes it into the launcher; tested with sample pages |
+| Old collection | Not recoverable from disk (see below). Rebuilt by hand on the Rebuild page |
+| Windows | Starts and saves on the owner's PC |
+| Duos change overall and gem | Built. The new overall comes from `ovr.js` (mean error about 1 point) unless a 2KDB page with the duo switch on was pasted |
+| Evolutions | 139 cards: Starters, Shades Of, Glitched, Domination rewards, Playoffs. Playoffs levels are the released ones, most stat goals are ours |
+| Exit prompt after a game | Built, tested against a fake game only |
+| Jersey, home court, ball, logo | Built (`look.js`, `look_ui.js`, `ball.js`). Checked in the files, **not yet seen in the game** |
+| Head coaches | 103 coaches, eight systems, bonuses by gem. Applied in the launcher and written into the ratings |
+| Batch add | Rebuild page: filter, then "Add all matching cards" |
+
+## Files
+- `MyTEAM Revival.cmd`: starts `launcher.ps1` hidden.
+- `launcher.ps1`: localhost web server on port 2323. Saves, starts the game, swaps the roster file, and installs or removes the extra faces. API calls need the header `X-MT: 1`.
+- `app/app.js` interface and economy, `app/engine.js` game simulation, `app/patch.js` roster writer, `app/cards.js` card data, built by `tools/build_cards_js.py`.
+- `auto.ps1`: opens the matchup in NBA 2K23 and reads the result (see Autoplay). `app/digits.txt`: digit shapes it reads numbers with.
+- `app/live.js`: Domination tiers, events, agendas, season track, login streak, Boss games, upgrades, coaches, token market.
+- `app/packs.js`: released packs, rotation, prices, sounds (`Snd`), opening and cutscenes (`Show`, `Fx`). `app/modes.js`: Home, Play, the Clutch Time run, card search (Ctrl+K).
+- `app/look/fx` pictures and `app/look/snd` sounds, taken from the game's MyTEAM menu files by `tools/art/fxout.py` (needs `mt.py`). The game's `.mov` intro films use a codec browsers can't play.
+- `app/ovr.js`: what ratings and badges add up to (made by `tools/ovr.js`).
+- `app/look.js`: data of 676 jerseys, 111 courts, 51 balls, 207 logos and 103 coaches, made by `tools/mklook.py`. `app/look_ui.js`: their pages and what they do. `app/ball.js`: rebuilds a ball file at the size of the official ball's slot.
+- `app/look/`: pictures made from the game's own files by `tools/art/`. `u` jerseys, `a` courts (by floor number), `b` balls, `l` logos.
+- `save/collection.json`: progress, plus one dated backup a day.
+- `backup/roster_original.iff`: untouched roster from this install. `backup/saves/`: copy of the Steam saves made on 18 December 2026.
+- `tools/`: Python scripts used to extract and decode the data. They need numpy and Pillow, and their paths need adjusting.
+
+## Game file formats (worked out from this install)
+**Archives** (`0A`, `0C`, `2S` ...): `0A` starts with a header. Archive count is a uint32 at 0x10. Entries start at 0x30, 0x30 bytes each: uint64 size, then the name at +16. All sizes and offsets are in units of 8 bytes. Odd-lettered files (`0B`, `0D`) are 1-unit padding and count too.
+
+**`manifest`**: text, one line per file: archive, name, offset, size. The offset is global. Position in the archive = (offset - sum of the sizes of all earlier archives) * 8.
+
+**`.iff`**: an ordinary zip. Textures are DDS and open in Pillow.
+
+**`roster.RDAT`** (inside `roster.iff`, `myteam_roster.iff`, `sandbox_myteam_roster.iff`): 76 sections with checksums (see Crash notes). Each section ends with its own field list, and names are CRC-32 codes of plain words (`tools/field_names.txt`). `tools/roster_schema.py` prints every field of a section: 0 = all sections, 2 = players (986 fields), 9 = teams. Its positions count from the true start of a record, **8 more** than the table below. Player records are bit-packed, big-endian, **9,443 bits each**. Record 0's last name starts at byte 1869. Bit offsets from the start of a record:
+
+| Field | Bit | Size |
+|---|---|---|
+| Last name, first name | 0, 320 | 20 characters each, UTF-16LE |
+| Team | 752 | 8 (0-29 NBA in alphabetical order of nickname, 255 none) |
+| Face ID (`png####.iff`) | 792 | 16 |
+| Weight | 696 | 32-bit float, pounds |
+| Head, appearance, unique ID, source ID, signature | true 928, 960, 1328, 5256, 672 | One per player, never duplicate |
+| Voice name, portraits | true 1232; 1296 and 1312 | 32; 16 each |
+| Jersey number | 836 | 8 |
+| Position | 1360 | 3 (0 PG to 4 C) |
+| Second position | 1363 | 3 (5 = none) |
+| Durability | 8163 | 16 values of 8 |
+| Passing Vision, Hands | 8299, 8315 | 8 each, stored like the attributes. `a[36]` and `a[35]` in `cards.js` |
+| Tendencies | 8339 | 99 values of 8, 0 to 100. Names in `META.T` |
+| Animations | `META.F` | 24 slots, each with its own bit and size. Triple Threat Style not found |
+| Dunk packages | `META.DK` | 15 slots of 8, 0 = empty |
+| Hot zones | `META.HZ` | 14 zones of 2 (0 cold, 1 neutral, 2 hot) |
+| 64 badges | 9159 | 3 each (0 none, 1 bronze, 2 silver, 3 gold, 4 Hall of Fame). Order is `BADGES` in `cards.js` |
+| 35 attributes | 7883 | 8 each, stored as (rating - 25) * 3 |
+
+Attribute order is the `ATT` list in `app.js`. It was checked against 35 pasted rating sheets of exact cards; every label matches. `a[33]` is Intangibles, `a[34]` is unknown. Players: 4,274 in `roster.iff`, 2,958 in `myteam_roster.iff`, 3,034 in the sandbox version. Logo numbers do not match team numbers; the art here is already renamed by team.
+
+`META` is at the top of `cards.js`. It was worked out by comparing 29 cards' 2KDB pages with their exact local records.
+
+**Dynamic duos**: 122 pairs, 244 cards, each card in one duo (`DUOS` in `cards.js`, from `tools/duos.json`). The game downloaded its duo list from 2K's servers, so none of this is in the local files.
+- Boosts were read from 24 cards' 2KDB pages (`BOOST`, from `tools/boosts.txt`). They follow no formula. The other 220 load when the owner copies a card page with its duo switch on and pastes it (`DB.st[id].d`). 2KDB does not display a Glove badge boost, so pasted boosts can miss that one badge.
+- Boosts are amounts added to the card's own ratings (max 99) and badge levels (max 4). `boosted()` returns a changed copy; `c.a` and `c.b` always hold the base values.
+- In launcher games a duo is boosted only while both are on the court. In NBA 2K23 the boost is written into the roster when both are in the 13 sent, so it lasts the whole game (Settings: Send duo boosts).
+
+**Writing a lineup** (`patch.js`, `build`), for both teams:
+0. Cards whose player is already on that NBA team keep their own record and only change seats (`home`). They are seated first. Every swap goes through `trade`, which tracks who lives where, so nobody is duplicated.
+1. For each other card, find another record of the same player on a classic team or without a team. Best match: same face, portrait and voice present, closest ratings. NBA teams are never robbed.
+2. Swap that whole record with the one in the roster spot (the team's active list: team table, bit 832, 13 entries of 32 bits). Team, record type, active flag, home team and contract stay with the spot (`SPOT`). Every ID still exists exactly once, so nothing the game looks up goes missing.
+3. No free copy (37 cards, or the same player twice in one game): copy everything except the one-per-player entries. No record at all: see Missing players.
+4. Write the card on top: name, face, number, positions, weight, badges, 35 attributes, Hands, Passing Vision, 99 tendencies, hot zones, animations, dunk packages.
+5. Refresh checksums, pack to the exact size, read the result back. `Patch.build.log` says what happened to each card.
+
+Every send starts from `backup/roster_original.iff`, so swaps never pile up.
+
+## Team look
+- **Jersey and court**: team table (type 0xe34fad55), bits 22224 + 32·i: 30 jersey slots, then two practice ones; bit 23248: arena. All are row numbers: jerseys are section 37 (1,126 rows of 2,652 bits, file name as bytes at bit 32), arenas section 7 (203 rows of 38,880 bits, name at 0, file name at 1552, 16-bit characters). `patch.js` `opt.look = {team, uni, arena}` writes them for the host team, all filled jersey slots at once.
+- **Ball**: no field for it was found in the roster. `useBall()` puts the chosen `ball_gameplay_official_*.iff` into the slot of `ball_gameplay_official_nba_official.iff`, same size, original kept in `backup/ball`. Six balls are a little too big; `thin()` repeats some 4x4 blocks of the leather grain map for those. Blacktop uses the `nba_official` file (the ball there went invisible when it was replaced by a file with the wrong length).
+- MyTEAM's own: jerseys `u252nba_*`, courts s708 to s711, balls `myteam_*` and `gemball_*`. Courts s708 to s711 were made for other modes and may not load in five-on-five.
+- Some event jerseys (u922 to u928: Sour Patch Kids, TKO and others) have files but no row in the roster, so they can't be picked.
+- **Pictures**: jersey pictures are in `frontend_uniforms/`, City ones come from `store/thumbnails/*_city_myplayer`. Courts are drawn from `f###.iff`: `floor.SCNE` is JSON without outer braces; a `.model` is one index block and one block per vertex stream, each starting with its size; textures are range-compressed (Min, Max, linear light); paint colours are constants in the `Simple` pixel shader. Textures of size 0 are in `shared/`, gzipped.
+
+## File lengths in the archives
+`0A` holds the index the game uses: after the archive table (0x30 + count * 0x30), 16 bytes per file, sorted by a 64-bit name hash, then `offset << 29 | length in bytes`. Offset is the same number as in `manifest`. The manifest's size is rounded up to 8 bytes, **the index has the real length**. A replaced file has to end (its zip end record) exactly at that real length, with the rest of the slot filled up. The first ball files ended up to 5 bytes too late, the game cut them off, and the ball was invisible (Triple Threat, 18 December 2026). `ball.js` `pack(entries, length, slot)` gets it right and is used for the balls and the ten files in `app/faces`; `tools/mkface.js` still writes the old layout, so run its result through `pack`. `roster.iff` was always right.
+
+## Coaches
+Bonus by gem: bronze to gold 1, emerald and sapphire 2, ruby 3, amethyst 4, diamond 5, pink diamond 6, galaxy opal 8. Each system lifts six ratings for guards, wings and centers (`CBON`, from nba2khq.com). Fourth value in `COACHES`: 0 card and system named by a source (fifth value says for which game year), 1 card named but system chosen here, 2 current NBA coach whose gem and system come from his system ratings in the roster (section 20, bits 1696 to 1759). In the real game a player's system fit decided how many of the six ratings he got; here everyone gets all six. The coach on the sideline is still the host team's. No coach card art is on disk; the owner pastes pictures (`DB.cimg`).
+
+## Missing players
+MyTEAM-only players are not in `roster.iff`, but 2K shipped their face scans. `tools/faces.py` holds the list, and it ends up in `cards.js`.
+- `FACES`: 48 names with scan number (`png####.iff`, `face####.iff`), skin tone (from `appearance_info.RDAT` inside the png file) and surname sound (section 33). Numbers come from public cyberface ID lists and were checked to exist in this install.
+- `DONOR`: complete record, head and appearance of 13 players who are only in `sandbox_myteam_roster.iff`.
+- The writer swaps in an obscure spare player of the same size as a body, then sets face, voice, skin tone, height, wingspan and weight, and clears old portraits and career stats.
+- Voice code = CRC-32 of the name in capitals, punctuation dropped, spaces as `_` (`VICTOR_WEMBANYAMA`). Height and wingspan: appearance table bits 0 and 15, 15 bits each, in tenths of a millimetre.
+- No scan: Cincinnatus Powell, Darrick Martin, Deonte Burton, Chuck Cooper, Earl Lloyd, Nat Clifton. The owner's `E:\Missing\Deonte Burton\png19801.iff` is in a much older 2K format (header `94ef3bff`, not a zip) and has no texture file, so it can't be used.
+- **Extra faces** (community scans from `E:\Missing`, `XFACES` in `cards.js`): Orlando Robinson in slot 7869, Keyonte George in slot 7520. No roster, coach, card or opponent uses those numbers. The ten files in `app/faces` were repacked by `tools/mkface.js` to the exact slot sizes: the largest textures were halved, `tangentspace` is "no" for Robinson, and George uses the BRAIDS configuration because his set has no headband or beard model.
+- `launcher.ps1` (`Set-Faces`, API `faces` and `nofaces`) writes them into the archive the first time a sent lineup needs one. It saves each original to `backup/faces` first, refuses a size mismatch, a slot changed by something else, or a running game, and reads every file back. Settings > Extra faces removes them. Tested on a fake game: removal restores every byte. Not yet seen in the real game.
+- To add another face: put a 2K23 scan (both `face#####.iff` and `png#####.iff`, plus hair files) into an unused slot with `mkface.js`, and add the name to `XS` in `faces.py`.
+- Check by eye: Anthony Black (8085), because that number belonged to Kevin Pangos and no sign of a newer file was found.
+- Saved rosters (`EBNH` header) are encrypted and are not read.
+
+## Autoplay (`auto.ps1`)
+Own hidden process, started by `POST /api/auto` with `{id, mode, left, right, me, opp}`; progress in `save/auto_status.json`, log in `save/auto_log.txt`, pictures of unknown screens in `save/auto/`. It takes pictures of the game's window, reads words with Windows' own text recognition, and presses keys only while the game is in front. It never touches the game's files, memory or code, and leaves agreements, purchases and Yes/No questions to the owner.
+- Keys in the menus: arrows, Space = select (must be held about 0.2 s, quick taps are ignored), Esc = back, `[` `]` = previous or next team, `<` `>` = team category, left and right on the team screen = which side the player is on. `]` also switches teams in the box score.
+- Path: main menu (Play Now is the fourth item, recognised by its description), Quick Play, team screen. Teams run alphabetically by nickname, the same order as `TEAMS`. The game remembers the last matchup. Left is away, right is home, and the owner's team is always on the right.
+- Before starting, at least two of the five names on the right must match the lineup. Otherwise the game is using another roster.
+- Keyboard and controller are the same player ("costasgr") in the game.
+- Pause menu: score at the top left, then quarter and clock. Items vary, so it searches for BOX SCORE under the highlighted item.
+- Box score: three full rows at a time, the list keeps its place when the team changes. Numbers are read with `app/digits.txt`, made from this game's font by `tools/mkdigits.ps1`. The team's points add up to the final score.
+- After the buzzer: a FINAL board (bottom right, both scores side by side) after a few seconds, then the menu opens by itself with the clock at 0.0 and Box Score selected. SCORE SUMMARY is only there after a finished game. The final score is the one two sources agree on: board, menu header, box score totals. It is kept even if the game closes before the box score opens.
+- `tools/simgame.ps1` runs the same steps against a simulated game (pwsh 7 works).
+- The game reads the roster only when it starts, so a running game has to be closed first. The launcher asks, then closes it the normal way, never by force.
+
+## Triple Threat and Clutch Time (`auto.ps1`, job `mode`)
+**Triple Threat (`tt`)**: Play Now, Blacktop, Three vs Three. Both trios and seven low cards are written onto the 76ers, the first team of the Blacktop list, so all six are picked without changing team. Screens, as `Find-Blacktop` names them:
+- `playnow`: four tiles, Blacktop is the fourth. `btmenu`: One to Five vs. The chosen tile has a light plate (`Get-Tile`).
+- `btsides`: Ringers left, Ballerz right, PLAYER 1 starts in the middle. The owner takes the right side. Enter goes on.
+- `btrules`: Court Size (half court is the default), Game Conditions = points to win (21 is the default and is set if it differs). 1v1 has only the second line.
+- `btpick`: list on the left sorted by overall, picks alternate left and right (P1 opponent, P2 owner ...). The chosen row is white, picked rows turn grey. Keys are ignored for about two seconds after a pick.
+- The game lists a few players surname first. `Get-Swap` tries every name both ways. If a name still isn't found, the one free row among the first six that fits nobody else is taken.
+- If a menu step fails, `Wait-Owner` asks the owner to do it and then goes on watching, so the result is still read. The score form also has "Read it from NBA 2K23".
+- `btstart`, then `btadv`: Enter twice. The game loads in 40 seconds.
+- The board at the bottom right reads Ringers, shot clock, Ballerz (`Read-BtBug`). Baskets count one and two. The box score has the same layout as five-on-five.
+
+**Clutch Time (`ct`)**: a Quick Play game on the Clutch Time arena, row 202 of the arena table (file s790, floor f790), written through `opt.look.arena`. `Step-Clutch` adds up the playing time from quarter and clock, whatever quarter length the owner uses. At five minutes a decided score ends it; a level score means sudden death and the next change of score ends it. Then the game is paused and the box score read. Afterwards the owner can add made four-pointers (`fours`), because it is unknown whether the game itself gives four on that court. The launcher's own simulation has four-point shots and sudden death built in.
+Lineups: `S.line` five on five, `S.cl` Clutch Time (null = same as five on five), `S.tt` three ids.
+Run rules (`clutch()` in `modes.js`): ten wins before three losses in a row, prizes at 3, 6 and 10.
+
+## Packs (`packs.js`)
+- `realPacks()` turns the 2KDB sets of each season into packs, in release order (card IDs grow with the release date). Reward sets are left out, the sixteen playoff teams are one pack, End Game Kevin Durant is in Encore.
+- `onSale()`: one promo a day, each stays three days; a season pack per week; a flash option pack every six hours; a season 7 or 8 pack on weekends. `CY0` is the day the cycle starts at season 1.
+- Pack kinds are the game's (single, deluxe, option, box of 10, box of 20). The chance of a promo card, the prices in MT and the wraps are this launcher's. 2K's promo wraps were downloaded and are not on disk.
+- Quick sell pays 20% of a card's price (`QS`), so packs can't be opened at a profit.
+- Cutscenes run along the game's own reveal sounds: hit at 0 s, hints until 8.4 s, silence at 9.35 s, card at 9.95 s. `S.cut` full, short or off; `S.snd` volume.
+
+## Economy (`live.js`)
+- `S.n` holds lifetime counters. `S.per.d/w/s` hold their values at the start of the day, week and month, so progress = difference. Agendas and events are picked from the date, so they are the same after a restart.
+- Events: Spotlight (a set's own squad, rotates every 3 days), Flash Challenge (lineup rule, every 6 hours), Weekend League (Friday 17:00 to Sunday midnight, 10 games), Prime Time (21:00 to 23:00, double pay). `scored()` runs once per finished game.
+- Evolutions: `evoSteps`, `PEVO`, progress in `S.evo`. Opponents always use the base card (`asBase`).
+- Head coach: `S.hc`. `upped()` = token upgrades only, `tuned()` = with training camp and head coach; `tuned()` goes into the game.
+- Tokens: Boss games (`BOSS`), upgrades (`S.up`), training camps and boosters (`S.boost`), daily cards, player picks.
+- `S.dom` keys: team, team + 100 for All-Time, team + 200 for Franchise Best.
+
+## Crash notes
+- Crash report: `%APPDATA%\2K Sports\NBA 2K23\CrashReport.txt` and `.dmp`. Access violation at NBA2K23.exe+0xBDDFEE, just before the main menu, on both tries (18 December 2026, 13:57 and 15:09).
+- The code there looks up players by unique ID 2659 and 2660 (unedited players) and gets nothing back: the whole roster had been dropped.
+- **Cause: stale checksum.** `roster.RDAT` is 76 sections, each starting with `BNDL`. From the section start: size at +4, type at +8, data length at +32, checksum at +36, data at +60. The next section is at +60+size. The checksum is the CRC-32 of the data followed by 22 fixed bytes (value for empty data: 0xB3005D98). The formula reproduces all 456 sections of the game's six roster files. The player section starts at byte 1808, its checksum is at 1844.
+- **Fix:** `patch.js` recalculates the checksum of every edited section and reads the finished file back before it is sent. Confirmed: the game starts and plays.
+- The first theory (the padding in the packed data) was wrong. That packing code is kept because it matches how the game's own files are packed.
+
+- 18 December 2026, 18:06: the game closed on the after-game menu. The report shows exception 80000003 with `887a0005` (DXGI device removed), so the graphics driver lost the card. Not a roster error. Cause unknown, it happened while the screen was being switched by remote control.
+
+## Card data
+- All 3,284 cards in 214 sets. Name, overall, tier, set, positions, height, weight and badge counts come from the 2KDB player list, read on 18 December 2026.
+- Card IDs are `K` + the 2KDB player ID. Pages: `/player/<id>` and `/collections/23/<group>/<set>`.
+- 1,285 cards match a local record exactly (same player and same badge counts), so their attributes and badges are real. The rest have exact badge totals, but which badges, and the attributes, are estimates based on the same player. Tendencies, hot zones and animations (`SRC` in `cards.js`) are exact for those 1,285 cards, and come from the same player's closest version for the rest.
+- The owner can paste a card's ratings, tendencies and animations tabs from 2KDB, each separately. Pasted data wins and is kept in `save/2kdb_cache.json`.
+- Animation codes have names for about 84% of slots. Pasting the animations tab of an exact card teaches the launcher more names (`DB.an`). A pasted animation whose name has no known code is shown, but the game gets the player's closest version.
+- 96 cards (81 players) have no local data, so they use position averages. Players without a record are built as described under Missing players.
+- 2KDB pages contain 64-pixel thumbnails of other cards. The importer ignores pictures under 200 pixels and never replaces a sharper one.
+- Rebuild with `tools/build_cards_js.py 2kdb_index.json players.json cards.js old/face_ids.txt`.
+- Opponents (`OPP` in `cards.js`) are the local NBA and classic teams.
+
+## Old collection
+- `remote/MyTEAM` is encrypted (header `EBNH`, 8-byte blocks) and was rewritten when the game ran on 18 December 2026.
+- The executable loads collections with server calls such as `CARD_GAME:GET_COLLECTION`, so the collection was held by 2K.
+- `CDN.BIN`, `SYNC.BIN` and `TMP.BIN` are empty after the reinstall.
+- Leads: a GDPR access request to 2K / Take-Two (the owner is in Greece), old screenshots or videos, a 2KDB account with saved lineups.
+
+## Deliberate limits
+- The executable is packed and protected. This project does not modify, unpack or bypass it, and it does not emulate 2K's servers.
+- From 2KDB only the card list was read in bulk. Art is linked, not copied, and full stats are read per card. Automatic loading is off since 2KDB refused it.
+
+## Next steps
+1. See jersey, court and ball in the real game (none of the three has been seen there yet), first an NBA court, then the MyTEAM ones.
+2. Check the exit prompt against the real game: launcher comes to the front, the game closes.
+3. Most duo boosts still need a pasted 2KDB page.
+4. Triple Threat still needs Blacktop by hand.
+5. Write opponents' classic teams and jerseys into the roster too.
+
+## Native mode
+Asked on 18 December 2026: tricking the game into entering its own MyTEAM menu. Not done. The mode fetches its collection, packs, lineups and matches from 2K as server replies (`CARD_GAME:...`), no recording of those replies is known, and the game code that checks the connection is packed and protected. This project does not bypass that protection.

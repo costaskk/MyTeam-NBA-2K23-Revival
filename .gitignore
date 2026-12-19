@@ -1,0 +1,9 @@
+# Local NBA 2K archives and backups are large, generated, and user-specific.
+/backup/
+/save/
+/_to_delete/
+/settings.json
+
+# Temporary files from launcher writes.
+*.tmp
+*.bak

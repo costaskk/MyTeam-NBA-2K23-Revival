@@ -1,0 +1,260 @@
+# MyTEAM Revival 2K23 - local launcher. Serves the app on localhost only.
+param([int]$Port = 2323, [string]$Game = '', [switch]$NoBrowser)
+$ErrorActionPreference = 'Stop'
+$Root = Split-Path -Parent $MyInvocation.MyCommand.Path
+$App  = Join-Path $Root 'app'
+$Save = Join-Path $Root 'save'
+$Bak  = Join-Path $Root 'backup'
+New-Item -ItemType Directory -Force -Path $Save, $Bak | Out-Null
+$Url = "http://localhost:$Port/"
+
+function Open-App {
+  if ($NoBrowser) { return }
+  $edge = @("${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe", "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+  if ($edge) { Start-Process $edge -ArgumentList "--app=$Url", '--window-size=1440,900' } else { Start-Process $Url }
+}
+
+# ---- Finds and swaps one file (roster.iff) inside the game's archives, never changing any size ----
+Add-Type -TypeDefinition @'
+using System;
+using System.IO;
+using System.Text;
+public class RosterSlot {
+  public string Archive; public long Offset; public int Length;
+  public static RosterSlot Find(string game) {
+    RosterSlot r = Locate(game, "roster.iff"); Check(r.Read(), r.Length); return r;
+  }
+  public static RosterSlot Locate(string game, string file) {
+    string line = null;
+    using (StreamReader r = new StreamReader(Path.Combine(game, "manifest"), Encoding.ASCII)) {
+      string l;
+      while ((l = r.ReadLine()) != null) {
+        if (l.IndexOf(file, StringComparison.Ordinal) < 0) continue;
+        string[] p = l.Split(new char[] {' ', '\t'}, StringSplitOptions.RemoveEmptyEntries);
+        if (p.Length >= 4 && p[1] == file) { line = l; break; }
+      }
+    }
+    if (line == null) throw new Exception(file + " is not listed in the game manifest");
+    string[] f = line.Split(new char[] {' ', '\t'}, StringSplitOptions.RemoveEmptyEntries);
+    long global = long.Parse(f[2]); long size = long.Parse(f[3]);
+    byte[] h = new byte[65536];
+    using (FileStream s = new FileStream(Path.Combine(game, "0A"), FileMode.Open, FileAccess.Read, FileShare.ReadWrite)) {
+      int got = 0, k; while (got < h.Length && (k = s.Read(h, got, h.Length - got)) > 0) got += k;
+    }
+    int n = BitConverter.ToInt32(h, 0x10); long start = 0;
+    for (int i = 0; i < n; i++) {
+      int b = 0x30 + i * 0x30; long sz = BitConverter.ToInt64(h, b);
+      string name = Encoding.ASCII.GetString(h, b + 16, 2);
+      if (name == f[0]) {
+        RosterSlot r = new RosterSlot();
+        r.Archive = Path.Combine(game, name); r.Offset = (global - start) * 8; r.Length = (int)(size * 8);
+        return r;
+      }
+      start += sz;
+    }
+    throw new Exception("archive " + f[0] + " not found");
+  }
+  public static void Check(byte[] d, int len) {
+    if (d.Length != len) throw new Exception("size mismatch: " + d.Length + " instead of " + len);
+    if (d[0] != 0x50 || d[1] != 0x4B || d[2] != 3 || d[3] != 4) throw new Exception("not a roster container");
+    if (Encoding.ASCII.GetString(d, 30, 11) != "roster.RDAT") throw new Exception("not a roster container");
+  }
+  public byte[] Read() {
+    byte[] d = new byte[Length];
+    using (FileStream s = new FileStream(Archive, FileMode.Open, FileAccess.Read, FileShare.ReadWrite)) {
+      s.Seek(Offset, SeekOrigin.Begin);
+      int got = 0, k; while (got < Length && (k = s.Read(d, got, Length - got)) > 0) got += k;
+      if (got != Length) throw new Exception("archive is shorter than expected");
+    }
+    return d;
+  }
+  public void Write(byte[] d) { Check(d, Length); Put(d); }
+  // Any other file: the size has to match exactly and it has to be a zip, like every .iff
+  public void Put(byte[] d) {
+    if (d.Length != Length) throw new Exception("size mismatch: " + d.Length + " instead of " + Length);
+    if (d[0] != 0x50 || d[1] != 0x4B || d[2] != 3 || d[3] != 4) throw new Exception("not an iff file");
+    using (FileStream s = new FileStream(Archive, FileMode.Open, FileAccess.Write, FileShare.Read)) {
+      s.Seek(Offset, SeekOrigin.Begin); s.Write(d, 0, d.Length); s.Flush();
+    }
+    byte[] b = Read();
+    for (int i = 0; i < d.Length; i++) if (b[i] != d[i]) throw new Exception("verification failed after writing");
+  }
+  public static bool Same(byte[] a, byte[] b) {
+    if (a.Length != b.Length) return false;
+    for (int i = 0; i < a.Length; i++) if (a[i] != b[i]) return false;
+    return true;
+  }
+}
+'@
+
+# ---- Settings ----
+$CfgFile = Join-Path $Root 'settings.json'
+$Cfg = @{ game = 'P:\SteamLibrary\steamapps\common\NBA 2K23' }
+if (Test-Path $CfgFile) { try { $Cfg.game = (Get-Content $CfgFile -Raw | ConvertFrom-Json).game } catch {} }
+if ($Game) { $Cfg.game = $Game }
+$script:Slot = $null; $script:SlotError = ''; $script:LastWeb = [DateTime]::MinValue
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+function Get-Slot {
+  if (-not $script:Slot) {
+    try { $script:Slot = [RosterSlot]::Find($Cfg.game); $script:SlotError = '' } catch { $script:SlotError = $_.Exception.GetBaseException().Message }
+  }
+  $script:Slot
+}
+$Orig = Join-Path $Bak 'roster_original.iff'   # shipped with the launcher: an untouched copy from your install
+# ---- Extra faces: app\faces\*.iff go into face slots that no roster, coach or card uses. Originals are kept in backup\faces ----
+$FaceDir = Join-Path $App 'faces'; $FaceBak = Join-Path $Bak 'faces'; $script:FaceSlots = @{}
+function Get-Faces { if (Test-Path $FaceDir) { @(Get-ChildItem $FaceDir -Filter '*.iff') } else { @() } }
+function Get-FaceSlot($name) { if (-not $script:FaceSlots[$name]) { $script:FaceSlots[$name] = [RosterSlot]::Locate($Cfg.game, $name) }; $script:FaceSlots[$name] }
+function Test-Faces { $n = 0; $l = Get-Faces; foreach ($f in $l) { if ([RosterSlot]::Same((Get-FaceSlot $f.Name).Read(), [IO.File]::ReadAllBytes($f.FullName))) { $n++ } }; @{ installed = $n; total = @($l).Count } }
+function Set-Faces([bool]$on) {
+  if (Test-Running) { throw 'Close NBA 2K23 first.' }
+  if (-not (Test-Path $FaceBak)) { New-Item -ItemType Directory $FaceBak | Out-Null }
+  foreach ($f in Get-Faces) {
+    $s = Get-FaceSlot $f.Name; $b = Join-Path $FaceBak $f.Name; $new = [IO.File]::ReadAllBytes($f.FullName); $now = $s.Read()
+    if ($on) {
+      if ([RosterSlot]::Same($now, $new)) { continue }
+      if ($new.Length -ne $s.Length) { throw "$($f.Name) does not match this version of the game." }
+      if (-not (Test-Path $b)) { [IO.File]::WriteAllBytes($b, $now); if (-not [RosterSlot]::Same($now, [IO.File]::ReadAllBytes($b))) { throw 'The backup could not be written.' } }
+      elseif (-not [RosterSlot]::Same($now, [IO.File]::ReadAllBytes($b))) { throw "$($f.Name) was changed by something else, so it was left alone. Use Remove extra faces in Settings first." }
+      $s.Put($new)
+    } elseif (Test-Path $b) { $old = [IO.File]::ReadAllBytes($b); if (-not [RosterSlot]::Same($now, $old)) { $s.Put($old) } }
+  }
+}
+$script:Auto = $null
+function Stop-Auto { if ($script:Auto -and -not $script:Auto.HasExited) { $f = Join-Path $Save 'auto_stop'; [IO.File]::WriteAllText($f, 'stop'); if (-not $script:Auto.WaitForExit(6000)) { try { $script:Auto.Kill() } catch {} } ; if (Test-Path $f) { Remove-Item $f -Force } } }
+function Test-Running { [bool](Get-Process -Name 'NBA2K23' -ErrorAction SilentlyContinue) }
+
+$types = @{ '.html'='text/html; charset=utf-8'; '.js'='text/javascript; charset=utf-8'; '.css'='text/css; charset=utf-8'; '.png'='image/png'; '.jpg'='image/jpeg'; '.json'='application/json' }
+function Send-Bytes($ctx, [byte[]]$b, $type, $code = 200) {
+  $r = $ctx.Response; $r.StatusCode = $code; $r.ContentType = $type; $r.Headers['Cache-Control'] = 'no-store'
+  $r.ContentLength64 = $b.Length; $r.OutputStream.Write($b, 0, $b.Length); $r.Close()
+}
+function Send-Json($ctx, $o, $code = 200) { Send-Bytes $ctx ([Text.Encoding]::UTF8.GetBytes((ConvertTo-Json $o -Depth 5 -Compress))) 'application/json' $code }
+function Read-Body($ctx) { $m = New-Object IO.MemoryStream; $ctx.Request.InputStream.CopyTo($m); ,$m.ToArray() }
+
+$listener = New-Object System.Net.HttpListener
+$listener.Prefixes.Add($Url)
+try { $listener.Start() } catch { Open-App; exit }   # already running: just open the window
+Open-App
+$last = Get-Date
+$pending = $listener.GetContextAsync()
+while ($true) {
+  if (-not $pending.Wait(5000)) {
+    if (((Get-Date) - $last).TotalMinutes -gt 10 -and -not (Test-Running)) { break }
+    continue
+  }
+  $ctx = $pending.Result; $pending = $listener.GetContextAsync(); $last = Get-Date
+  $stop = $false
+  try {
+    $q = $ctx.Request; $path = $q.Url.AbsolutePath; $m = $q.HttpMethod
+    if ($q.UserHostName -ne "localhost:$Port") { Send-Json $ctx @{ error = 'bad host' } 403; continue }
+    # Other web pages cannot send this header, so they cannot drive the launcher.
+    if ($path.StartsWith('/api/') -and $q.Headers['X-MT'] -ne '1') { Send-Json $ctx @{ error = 'forbidden' } 403; continue }
+    switch ("$m $path") {
+      'GET /api/state' {
+        $f = Join-Path $Save 'collection.json'
+        if (Test-Path $f) { Send-Bytes $ctx ([IO.File]::ReadAllBytes($f)) 'application/json' } else { Send-Json $ctx @{ empty = $true } }
+      }
+      'POST /api/state' {
+        $b = Read-Body $ctx; $f = Join-Path $Save 'collection.json'
+        if ($b.Length -lt 10) { throw 'empty save refused' }
+        $t = "$f.tmp"; [IO.File]::WriteAllBytes($t, $b)
+        $day = Join-Path $Save ('backup_' + (Get-Date -Format 'yyyy-MM-dd') + '.json')
+        if ((Test-Path $f) -and -not (Test-Path $day)) { Copy-Item $f $day }
+        Move-Item -Force $t $f
+        Send-Json $ctx @{ ok = $true }
+      }
+      'GET /api/cache' {
+        $f = Join-Path $Save '2kdb_cache.json'
+        if (Test-Path $f) { Send-Bytes $ctx ([IO.File]::ReadAllBytes($f)) 'application/json' } else { Send-Json $ctx @{ empty = $true } }
+      }
+      'POST /api/cache' {
+        $b = Read-Body $ctx; if ($b.Length -lt 10) { throw 'empty cache refused' }
+        [IO.File]::WriteAllBytes((Join-Path $Save '2kdb_cache.json'), $b); Send-Json $ctx @{ ok = $true }
+      }
+      'GET /api/2kdb' {
+        # Reads one public set or card page at a time, never the site's /api/ (its robots.txt asks for that).
+        $p = [string]$q.QueryString['p']
+        if ($p -notmatch "^/(player/\d{5,9}|collections/23/[A-Za-z0-9_%'.()!*~-]+/[A-Za-z0-9_%'.()!*~-]+)$") { throw 'page not allowed' }
+        $wait = 1200 - ((Get-Date) - $script:LastWeb).TotalMilliseconds
+        if ($wait -gt 0) { Start-Sleep -Milliseconds ([int]$wait) }
+        $w = [Net.WebRequest]::Create("https://2kdb.net$p"); $w.UserAgent = 'MyTEAM-Revival/1.0 (personal offline launcher)'; $w.Timeout = 15000; $w.AutomaticDecompression = 'GZip, Deflate'
+        $w.Accept = 'text/html,application/xhtml+xml'; $w.Headers.Add('Accept-Language', 'en')
+        $ms = New-Object IO.MemoryStream; $why = ''
+        try { $res = $w.GetResponse(); $res.GetResponseStream().CopyTo($ms); $res.Close() }
+        catch {
+          $x = $_.Exception; while ($x.InnerException) { $x = $x.InnerException; if ($x -is [Net.WebException]) { break } }
+          $why = $x.Message
+          if ($x -is [Net.WebException]) {
+            $why = "$($x.Status): $($x.Message)"
+            if ($x.Response) { $why = "HTTP $([int]$x.Response.StatusCode), server $($x.Response.Headers['Server']), check $($x.Response.Headers['cf-mitigated'])" }
+          }
+        } finally { $script:LastWeb = Get-Date }
+        if ($why) {
+          try { Add-Content -Path (Join-Path $Save '2kdb_log.txt') -Value "$(Get-Date -Format s) $p $why" } catch {}
+          Send-Json $ctx @{ error = $why } 502; continue
+        }
+        Send-Bytes $ctx $ms.ToArray() 'text/plain; charset=utf-8'
+      }
+      'GET /api/info' {
+        $s = Get-Slot; $patched = $false
+        if ($s) { $patched = -not [RosterSlot]::Same($s.Read(), [IO.File]::ReadAllBytes($Orig)) }
+        Send-Json $ctx @{ game = $Cfg.game; found = [bool]$s; error = $script:SlotError; patched = $patched; running = (Test-Running) }
+      }
+      'POST /api/game' {
+        $p = [Text.Encoding]::UTF8.GetString((Read-Body $ctx)); $Cfg.game = ($p | ConvertFrom-Json).game; $script:Slot = $null; $script:FaceSlots = @{}
+        $Cfg | ConvertTo-Json | Set-Content $CfgFile -Encoding UTF8
+        Send-Json $ctx @{ ok = [bool](Get-Slot); error = $script:SlotError }
+      }
+      'GET /api/roster' { Send-Bytes $ctx ([IO.File]::ReadAllBytes($Orig)) 'application/octet-stream' }
+      'POST /api/apply' {
+        $b = Read-Body $ctx
+        if (Test-Running) { throw 'Close NBA 2K23 first, then send your lineup again.' }
+        $s = Get-Slot; if (-not $s) { throw $script:SlotError }
+        # Only ever replace the untouched roster, or one this launcher wrote before.
+        $now = $s.Read(); $mine = Join-Path $Bak 'last_written.iff'
+        $known = [RosterSlot]::Same($now, [IO.File]::ReadAllBytes($Orig))
+        if (-not $known -and (Test-Path $mine)) { $known = [RosterSlot]::Same($now, [IO.File]::ReadAllBytes($mine)) }
+        if (-not $known) { throw 'The game roster was changed by something else, so it was left alone. Use Restore in Settings first.' }
+        [IO.File]::WriteAllBytes($mine, $b); $s.Write($b)
+        Send-Json $ctx @{ ok = $true }
+      }
+      'POST /api/restore' {
+        if (Test-Running) { throw 'Close NBA 2K23 first.' }
+        $s = Get-Slot; if (-not $s) { throw $script:SlotError }
+        $s.Write([IO.File]::ReadAllBytes($Orig)); Send-Json $ctx @{ ok = $true }
+      }
+      'GET /api/auto' { $f = Join-Path $Save 'auto_status.json'; if (Test-Path $f) { Send-Bytes $ctx ([IO.File]::ReadAllBytes($f)) 'application/json; charset=utf-8' } else { Send-Json $ctx @{ id = ''; state = 'none'; done = $true } } }
+      'POST /api/auto' {
+        # Opens the matchup in the game and reads the result. Runs beside the launcher so this window stays quick.
+        $b = Read-Body $ctx; Stop-Auto; [IO.File]::WriteAllBytes((Join-Path $Save 'auto_job.json'), $b)
+        $f = Join-Path $Save 'auto_status.json'; if (Test-Path $f) { Remove-Item $f -Force }
+        if (-not $NoBrowser) { $script:Auto = Start-Process powershell.exe -WindowStyle Hidden -PassThru -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"' + (Join-Path $Root 'auto.ps1') + '"'), '-Root', ('"' + $Root + '"') }
+        Send-Json $ctx @{ ok = $true }
+      }
+      'POST /api/autostop' { $null = Read-Body $ctx; Stop-Auto; Send-Json $ctx @{ ok = $true } }
+      'POST /api/closegame' {
+        # Asks the game to close the normal way, like its own window button. It is never forced.
+        $null = Read-Body $ctx; foreach ($g in @(Get-Process -Name 'NBA2K23' -ErrorAction SilentlyContinue)) { [void]$g.CloseMainWindow() }
+        $n = 0; while ((Test-Running) -and $n++ -lt 40) { Start-Sleep -Milliseconds 500 }; Send-Json $ctx @{ ok = (-not (Test-Running)) }
+      }
+      'GET /api/faces' { Send-Json $ctx (Test-Faces) }
+      'POST /api/faces' { $null = Read-Body $ctx; Set-Faces $true; Send-Json $ctx (Test-Faces) }
+      'POST /api/nofaces' { $null = Read-Body $ctx; Set-Faces $false; Send-Json $ctx (Test-Faces) }
+      'POST /api/launch' { if (-not $NoBrowser) { Start-Process 'steam://rungameid/1919590' }; Send-Json $ctx @{ ok = $true } }
+      'POST /api/quit' { Stop-Auto; Send-Json $ctx @{ ok = $true }; $stop = $true }
+      default {
+        if ($m -ne 'GET') { Send-Json $ctx @{ error = 'not found' } 404; break }
+        if ($path -eq '/') { $path = '/index.html' }
+        $f = [IO.Path]::GetFullPath((Join-Path $App ([Uri]::UnescapeDataString($path).TrimStart('/'))))
+        $base = [IO.Path]::GetFullPath($App) + [IO.Path]::DirectorySeparatorChar
+        if ($f.StartsWith($base) -and (Test-Path $f -PathType Leaf)) {
+          $ty = $types[[IO.Path]::GetExtension($f).ToLower()]; if (-not $ty) { $ty = 'application/octet-stream' }
+          Send-Bytes $ctx ([IO.File]::ReadAllBytes($f)) $ty
+        } else { Send-Json $ctx @{ error = 'not found' } 404 }
+      }
+    }
+  } catch { try { Send-Json $ctx @{ error = $_.Exception.GetBaseException().Message } 500 } catch {} }
+  if ($stop) { break }
+}
+$listener.Stop()

@@ -1,0 +1,12 @@
+# Context digest
+- Project: offline MyTEAM for NBA 2K23 on PC. Full detail is in HANDOFF.md.
+- Location: `P:\Games\MyTEAM Revival 2K23`. Game: `P:\SteamLibrary\steamapps\common\NBA 2K23`.
+- Done: launcher, all 3,284 real cards in 214 sets, packs, market, MT and tokens, modes with real-card opponents, timed events, agendas, season track, Boss games, card upgrades, roster writer for both teams, tendencies, animations, hot zones, 122 dynamic duos (24 boosts known, the rest by pasting).
+- Works in the game since 18 Dec 2026. Starters, ratings and portraits seen correct. Announcers confirmed.
+- `auto.ps1` goes straight into the matchup and reads score and stats from the screen. Confirmed by the owner, with box score.
+- Added after that: exit prompt, duos that change overall and gem, 139 evolution cards, 103 head coaches, jersey/court/ball/logo pickers with pictures from the game files. Not yet seen in the real game: exit prompt, jersey, court, ball.
+- 18 Dec 2026, evening: real released packs rotating in release order, opening animations and cutscenes with the game's own sounds and textures, new Home and Play pages, card search, Clutch Time (five minutes, four-point line, sudden death) and Triple Threat (Blacktop 3v3) inside NBA 2K23. Triple Threat ran in the real game up to the last pick; names listed surname first (Ming Yao) are handled since. Clutch Time not yet seen in the real game.
+- Fixed 18 Dec 2026, night: invisible ball (file ended past the real length in the game's index), doubled text on cards with pictures, own lineups for Clutch Time and Triple Threat on the Lineup page.
+- Added 18 Dec 2026, 23:30 (`app/rewards.js`): after every game read from NBA 2K23 a page asks at once to close the game, then animated rewards. Triple Threat season ladder, six difficulty levels (opponents' cards and ratings), Vault with five boxes and Vault Rush on Wednesday and Saturday evenings, Ascension tower with picks. Tested in a browser, not yet after a real game. NBA 2K23's own difficulty setting is not automated.
+- Old collection: stored on 2K's servers, not recoverable from this PC. Rebuild page covers it.
+- Rules: no changes to the game executable, no server emulation, art and stats from 2KDB are read per card, not copied in bulk.

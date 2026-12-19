@@ -1,0 +1,9 @@
+// Learns, per position, how NBA 2K23 turns ratings and badges into an overall, from the cards whose ratings are exact.
+// Output app/ovr.js: OW = weights, OS = how much each rating rises per overall point, OB = badge levels per overall point, OR = badges from most to least common.
+global.window=global;const fs=require('fs'),dir=process.argv[2]||'rev/app/';eval(fs.readFileSync(dir+'cards.js','utf8'));
+const X=CARDS.filter(c=>c.e&&c.b),IX=[...Array(34).keys()].concat([35,36]);
+const feat=c=>[1,...IX.map(i=>c.a[i]/10),...[0,1,2,3].map(g=>[...c.b].slice(g*16,g*16+16).reduce((a,x)=>a+ +x,0)/10)];
+function solve(A,b){const n=b.length;for(let i=0;i<n;i++){let p=i;for(let r=i+1;r<n;r++)if(Math.abs(A[r][i])>Math.abs(A[p][i]))p=r;[A[i],A[p]]=[A[p],A[i]];[b[i],b[p]]=[b[p],b[i]];for(let r=i+1;r<n;r++){const f=A[r][i]/A[i][i];for(let c=i;c<n;c++)A[r][c]-=f*A[i][c];b[r]-=f*b[i]}}const x=Array(n).fill(0);for(let i=n-1;i>=0;i--){let s=b[i];for(let c=i+1;c<n;c++)s-=A[i][c]*x[c];x[i]=s/A[i][i]}return x}
+const OW=[],OS=[],OB=[],OR=[];const sl=(S,f)=>{const n=S.length,mx=S.reduce((a,c)=>a+c.o,0)/n,my=S.reduce((a,c)=>a+f(c),0)/n;return S.reduce((a,c)=>a+(c.o-mx)*(f(c)-my),0)/S.reduce((a,c)=>a+(c.o-mx)**2,0)};
+for(let p=0;p<5;p++){const S=X.filter(c=>c.p===p),F=S.map(feat),n=F[0].length,A=Array.from({length:n},()=>Array(n).fill(0)),b=Array(n).fill(0);F.forEach((f,k)=>{for(let i=0;i<n;i++){b[i]+=f[i]*S[k].o;for(let j=0;j<n;j++)A[i][j]+=f[i]*f[j]}});for(let i=1;i<n;i++)A[i][i]+=1.5;OW[p]=solve(A,b).map(v=>+v.toFixed(4));OS[p]=Array.from({length:37},(_,i)=>i===34?0:+Math.max(0,sl(S,c=>c.a[i])).toFixed(3));OR[p]=Array.from({length:64},(_,i)=>i).sort((x,y)=>S.reduce((a,c)=>a+ +c.b[y]- +c.b[x],0));OB[p]=+sl(S,c=>[...c.b].reduce((a,x)=>a+ +x,0)).toFixed(2)}
+fs.writeFileSync(dir+'ovr.js','window.OW='+JSON.stringify(OW)+';\nwindow.OS='+JSON.stringify(OS)+';\nwindow.OR='+JSON.stringify(OR)+';\nwindow.OB='+JSON.stringify(OB)+';\n');console.log(OB,OS[0].slice(0,12));
