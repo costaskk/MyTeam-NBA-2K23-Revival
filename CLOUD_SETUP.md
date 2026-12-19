@@ -1,14 +1,14 @@
 # Cloud profiles and auction house
 
-The launcher still works offline. Cloud features are optional and use Supabase's free tier for sign-in, synced profiles, and a shared fixed-price auction house. A small group (around ten concurrent players) should fit comfortably within the free tier's published limits, but Supabase Free projects can pause after a period without activity and do not include a production uptime guarantee. Check the current plan limits before inviting players.
+The launcher still works offline. Cloud features use the separate `myteam-revival-2k23` Supabase project in `eu-central-1` for sign-in, synced profiles, and a shared fixed-price auction house. Its schema has already been applied. The app has the public project URL and publishable key prefilled in Settings; the publishable key is meant for client apps and is not a service credential.
 
 ## Set up a free Supabase project
 
-1. Create a project at [supabase.com](https://supabase.com/). Choose a strong database password and keep it private.
-2. Open **SQL Editor**, create a query, paste in `supabase/migrations/20261219_profiles_auction.sql`, and run it once.
-3. In **Project Settings → API**, copy the Project URL and the **publishable key** (or legacy anon key). Never use a secret or service-role key in the launcher.
-4. Open **Authentication → URL Configuration** and allow the local launcher's redirect URL, `http://localhost:2323/`. If your launcher uses another port, allow that exact local origin instead.
-5. Start MyTEAM Revival, open **Settings**, enter the URL and publishable key, then create an account or sign in. Email confirmation may be required based on your Supabase Auth settings; confirm from the email, return to the launcher, and sign in.
+1. In Supabase, open project `myteam-revival-2k23` and go to **Authentication → URL Configuration**.
+2. Add `http://localhost:2323/**` to **Redirect URLs**. If the launcher uses another port, allow that local origin instead.
+3. Start MyTEAM Revival, open **Settings**, and create an account or sign in. The URL and publishable key are prefilled; they can be overridden to use another project. Email confirmation may be required based on the project's Auth settings; confirm from the email, return to the launcher, and sign in.
+
+To recreate this backend in a different Supabase project, run `supabase/migrations/20261219_profiles_auction.sql` followed by `supabase/migrations/20261219_private_rpc.sql` from SQL Editor. Never put a secret or service-role key in the launcher.
 
 The app stores the public project URL/key and the user's session in that browser's local storage. Do not share a browser profile with someone you do not trust. Use **Sync now** after signing in on another computer. The first sync asks whether to load cloud progress or import the current device save. After initialization, MT and card ownership are server-authoritative; other progress fields sync with revision conflict prompts. Keep the existing JSON export as an extra backup.
 

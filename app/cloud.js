@@ -2,7 +2,9 @@
 // Optional Supabase cloud profiles and shared fixed-price auctions.
 (() => {
   const CFG='mtr.cloud.config.v1', SES='mtr.cloud.session.v1', PREFIX='mtr.cloud.snapshot.v1.';
-  const state={config:read(CFG,{url:'',key:''}),session:read(SES,null),revision:0,ready:false,busy:false,pending:false,timer:0,conflict:null,offers:[],pendingCard:''};
+  const DEFAULT_CONFIG={url:'https://acjftwnezgcyhdeengpc.supabase.co',key:'sb_publishable_Pu12CiOqd1zgY9Z6kloGCQ_cO8CARw9'};
+  const state={config:read(CFG,DEFAULT_CONFIG),session:read(SES,null),revision:0,ready:false,busy:false,pending:false,timer:0,conflict:null,offers:[],pendingCard:''};
+  if(!state.config?.url||!state.config?.key){state.config=DEFAULT_CONFIG;write(CFG,state.config)}
   function read(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}}
   function write(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}
   const stable=x=>Array.isArray(x)?`[${x.map(stable).join(',')}]`:x&&typeof x==='object'?`{${Object.keys(x).sort().map(k=>JSON.stringify(k)+':'+stable(x[k])).join(',')}}`:JSON.stringify(x);

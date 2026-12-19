@@ -1,7 +1,5 @@
 -- MyTEAM Revival cloud profiles and a transactional, shared auction house.
 -- Apply once to a Supabase project from SQL Editor or Supabase CLI.
-create extension if not exists pgcrypto with schema extensions;
-
 create table if not exists public.player_profiles (
   user_id uuid primary key references auth.users(id) on delete cascade,
   handle text not null unique check (handle ~ '^[A-Za-z0-9_]{3,20}$'),
@@ -37,7 +35,7 @@ grant select on public.market_listings to anon, authenticated;
 
 create policy profile_read_own on public.player_profiles for select to authenticated using (user_id = auth.uid());
 create policy market_read_active on public.market_listings for select to anon, authenticated
-  using ((status = 'active' and ends_at > now()) or seller_id = auth.uid());
+  using ((status = 'active' and ends_at > now()) or seller_id = (select auth.uid()));
 
 create or replace function public.create_player_profile()
 returns trigger
@@ -68,13 +66,14 @@ create or replace function public.save_player_progress(
 returns jsonb
 language plpgsql
 security definer
-set search_path = public, pg_temp
+set search_path = ''
 as $$
 declare
   v_profile public.player_profiles%rowtype;
   v_save jsonb;
 begin
   if auth.uid() is null then raise exception 'sign_in_required' using errcode = '28000'; end if;
+  if p_expected_revision is null then raise exception 'expected_revision_required' using errcode = '22023'; end if;
   if p_save is null or jsonb_typeof(p_save) <> 'object' or octet_length(p_save::text) > 1000000 then
     raise exception 'invalid_save' using errcode = '22023';
   end if;
@@ -112,7 +111,7 @@ create or replace function public.create_market_listing(
 returns jsonb
 language plpgsql
 security definer
-set search_path = public, pg_temp
+set search_path = ''
 as $$
 declare
   v_profile public.player_profiles%rowtype;
@@ -122,6 +121,7 @@ declare
   v_listing public.market_listings%rowtype;
 begin
   if auth.uid() is null then raise exception 'sign_in_required' using errcode = '28000'; end if;
+  if p_expected_revision is null then raise exception 'expected_revision_required' using errcode = '22023'; end if;
   if p_card_id !~ '^K[0-9]{1,9}$' then raise exception 'invalid_card' using errcode = '22023'; end if;
   if p_price_mt < 500 or p_price_mt > 200000 then raise exception 'price_out_of_range' using errcode = '22023'; end if;
   if p_duration_hours not between 1 and 168 then raise exception 'duration_out_of_range' using errcode = '22023'; end if;
@@ -146,7 +146,7 @@ create or replace function public.buy_market_listing(p_listing_id uuid)
 returns jsonb
 language plpgsql
 security definer
-set search_path = public, pg_temp
+set search_path = ''
 as $$
 declare
   v_buyer_id uuid := auth.uid();
@@ -180,6 +180,7 @@ begin
   v_buyer_save := jsonb_set(v_buyer.save, '{own}', v_own, true);
   v_buyer_save := jsonb_set(v_buyer_save, '{mt}', to_jsonb((v_buyer.save ->> 'mt')::numeric - v_price), true);
   v_net := floor(v_price * 0.90);
+  if (v_seller.save ->> 'mt')::numeric + v_net > 1000000000 then raise exception 'seller_wallet_limit' using errcode = '22023'; end if;
   v_seller_save := jsonb_set(v_seller.save, '{mt}', to_jsonb((v_seller.save ->> 'mt')::numeric + v_net), true);
   update public.player_profiles set save = v_buyer_save, revision = revision + 1, updated_at = now() where user_id = v_buyer_id;
   update public.player_profiles set save = v_seller_save, revision = revision + 1, updated_at = now() where user_id = v_seller_id;
@@ -192,7 +193,7 @@ create or replace function public.cancel_market_listing(p_listing_id uuid)
 returns jsonb
 language plpgsql
 security definer
-set search_path = public, pg_temp
+set search_path = ''
 as $$
 declare
   v_profile public.player_profiles%rowtype;
