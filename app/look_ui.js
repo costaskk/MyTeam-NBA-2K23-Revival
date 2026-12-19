@@ -90,5 +90,5 @@ const lookJob = (t, court) => { const L = look(), r = { team: t }; if (UID[L.uni
 async function useBall() {
   const want = BID[look().ball] ? look().ball : 'nba_official', now = await api('ball'); if (now.len === undefined) throw new Error('Close the launcher and open it again to finish the update.'); if (now.cur === want && now.ok) return false;
   if (want === 'nba_official') { await api('noball', {}); return true; }
-  const src = await api('ballsrc?name=' + want, undefined, true); await new Promise(r => setTimeout(r, 30)); await api('ball?name=' + want, Ball.build(src, now.len, now.size, pako)); return true;
+  const src = await api('ballsrc?name=' + want, undefined, true); await new Promise(r => setTimeout(r, 30)); const written = await api('ball?name=' + want, Ball.build(src, now.len, now.size, pako)); if (written.cur !== want || !written.ok) throw new Error('The selected ball was not verified in the NBA 2K23 game files.'); return true;
 }
