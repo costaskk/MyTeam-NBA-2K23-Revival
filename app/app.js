@@ -18,7 +18,7 @@ async function api(p, body, raw) {
   if (raw) { if (!r.ok) throw new Error(((await r.json().catch(() => 0)) || {}).error || 'Request failed'); return new Uint8Array(await r.arrayBuffer()); }
   const j = await r.json(); if (!r.ok) throw new Error(j.error || 'Request failed'); return j;
 }
-let sv; const save = () => { clearTimeout(sv); sv = setTimeout(() => api('state', S).catch(e => toast('Could not save: ' + e.message, 1)), 250); };
+let sv; const save = () => { clearTimeout(sv); sv = setTimeout(() => api('state', S).catch(e => toast('Could not save: ' + e.message, 1)), 250); window.MTCloud?.scheduleSave(); };
 function toast(m, er) { if (toast.mute && !er) return; const t = $('#toast'); t.textContent = m; t.className = 'on' + (er ? ' er' : ''); clearTimeout(toast.t); toast.t = setTimeout(() => t.className = '', er ? 6000 : 2600); }
 const SN = c => typeof c.s === 'number' ? SETN[c.s] : c.s || '', TH = c => { const n = SN(c), i = n.indexOf(' / '); return i < 0 ? n : n.slice(i + 3); };
 OPP.forEach(c => { c.g = gemOf(c.o); c.s = 'Opponent'; });
