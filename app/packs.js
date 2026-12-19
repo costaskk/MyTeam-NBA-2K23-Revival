@@ -151,11 +151,12 @@ const Show = {
   },
   sum(p, cards, news) {
     const b = cards.slice().sort((a, c) => c.o - a.o || sum(c) - sum(a))[0], dup = cards.filter((c, i) => !news[i]), v = dup.reduce((a, c) => a + Math.round(price(c) * QS), 0), a = p.again, can = a && S.mt >= costs(p)[a.dataset.f] && a.dataset.f !== 'opt';
-    return `<span><b>Best pull: ${b.o} ${esc(b.n)}, ${GEMS[b.g][0]}.</b> <span class="dim">${news.filter(Boolean).length} new of ${cards.length}.</span></span><span class="row">${dup.length ? `<button data-k="sell">Quick sell ${dup.length} duplicate${dup.length > 1 ? 's' : ''} for ${fmt(v)} MT</button>` : ''}${can ? `<button data-k="more">Open another, ${fmt(costs(p)[a.dataset.f])} MT</button>` : ''}<button class="go" data-k="done">Done</button></span>`;
+    return `<span><b>Best pull: ${b.o} ${esc(b.n)}, ${GEMS[b.g][0]}.</b> <span class="dim">${news.filter(Boolean).length} new of ${cards.length}.</span></span><span class="row">${dup.length ? `<button data-k="sell">Quick sell ${dup.length} duplicate${dup.length > 1 ? 's' : ''} for ${fmt(v)} MT</button><button data-k="auction">Send duplicates to My Auctions</button>` : ''}${can ? `<button data-k="more">Open another, ${fmt(costs(p)[a.dataset.f])} MT</button>` : ''}<button class="go" data-k="done">Done</button></span>`;
   },
   bind(p, cards, done) {
     const u = this.ui, b = k => u.querySelector(`[data-k=${k}]`); b('done').onclick = () => done(); b('done').focus();
-    if (b('sell')) b('sell').onclick = () => { let m = 0, n = 0; cards.forEach((c, i) => { if (this.news[i]) return; if ((S.own[c.id] || 0) > 1) { S.own[c.id]--; m += Math.round(price(c) * QS); n++; } }); S.mt += m; save(); hud(); this.play('sell-card', { v: .6 }); toast(`Sold ${n} for ${fmt(m)} MT.`); b('sell').remove(); };
+    if (b('sell')) b('sell').onclick = async () => { if (window.MTCloud?.quickSellPackDuplicates && await window.MTCloud.quickSellPackDuplicates(cards, this.news)) { b('sell').remove(); b('auction')?.remove(); return; } let m = 0, n = 0; cards.forEach((c, i) => { if (this.news[i]) return; if ((S.own[c.id] || 0) > 1) { S.own[c.id]--; m += Math.round(price(c) * QS); n++; } }); S.mt += m; save(); hud(); this.play('sell-card', { v: .6 }); toast(`Sold ${n} for ${fmt(m)} MT.`); b('sell').remove(); };
+    if (b('auction')) b('auction').onclick = () => { S.auctionQueue = Array.isArray(S.auctionQueue) ? S.auctionQueue : []; let n = 0; cards.forEach((c,i) => { if (this.news[i]) return; const staged = S.auctionQueue.filter(id => id === c.id).length; if (staged < Number(S.own[c.id] || 0)) { S.auctionQueue.push(c.id); n++; } }); save(); toast(`${n} duplicate card${n===1?'':'s'} sent to My Auctions.`); b('auction').remove(); if (b('sell')) b('sell').textContent = 'Quick sell remaining duplicates'; };
     if (b('more')) b('more').onclick = () => { done('more'); };
   },
   async run(p, cards, o = {}) {

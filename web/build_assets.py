@@ -11,7 +11,18 @@ marker = "window.CARDS="
 start = source.index(marker) + len(marker)
 end = source.index("];", start) + 1
 cards = json.loads(source[start:end])
-catalog = [{k: c.get(k) for k in ("id", "n", "o", "g", "p", "f")} for c in cards]
+set_marker = "window.SETN="
+set_start = source.index(set_marker) + len(set_marker)
+set_end = source.index("];", set_start) + 1
+sets = json.loads(source[set_start:set_end])
+teams = "76ers,Bucks,Bulls,Cavaliers,Celtics,Clippers,Grizzlies,Hawks,Heat,Hornets,Jazz,Kings,Knicks,Lakers,Magic,Mavericks,Nets,Nuggets,Pacers,Pelicans,Pistons,Raptors,Rockets,Spurs,Suns,Thunder,Timberwolves,Trail Blazers,Warriors,Wizards".split(",")
+catalog = []
+for card in cards:
+    row = {k: card.get(k) for k in ("id", "n", "o", "g", "p", "q", "f", "a", "h", "w")}
+    row["s"] = sets[card["s"]] if isinstance(card.get("s"), int) and card["s"] < len(sets) else card.get("s")
+    row["team"] = teams[card["t"]] if isinstance(card.get("t"), int) and card["t"] < len(teams) else "NBA"
+    row["art"] = "https://2kdb.net/storage/images/players/23/" + str(card["id"])[1:] + ".png"
+    catalog.append(row)
 cards_json = json.dumps(catalog, separators=(",", ":"), ensure_ascii=False)
 (WEB / "cards.json").write_text(cards_json, encoding="utf-8")
 
@@ -43,7 +54,7 @@ Deno.serve(async (req: Request) => {{
     "referrer-policy": "strict-origin-when-cross-origin",
     "cache-control": name === "index.html" ? "no-store" : "public, max-age=300",
   }};
-  if (name === "index.html") headers["content-security-policy"] = "default-src 'self'; connect-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'";
+  if (name === "index.html") headers["content-security-policy"] = "default-src 'self'; connect-src 'self' https://acjftwnezgcyhdeengpc.supabase.co; script-src 'self'; style-src 'self'; img-src 'self' data: https://2kdb.net https://img.2kdb.net; manifest-src 'self'; worker-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'";
   return new Response(file.body, {{ status: 200, headers }});
 }});
 '''
