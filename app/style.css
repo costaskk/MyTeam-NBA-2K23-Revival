@@ -187,3 +187,29 @@ main.enter{animation:ent .22s ease-out}@keyframes ent{from{opacity:0;transform:t
 .pbl{position:relative;display:grid;place-items:center;width:104px;height:104px;border-radius:50%;background:radial-gradient(circle at 32% 26%,#fffe,#fff3 20%,transparent 42%),radial-gradient(circle at 60% 70%,transparent 40%,#000a 92%),var(--t) center/cover;box-shadow:0 10px 22px #000a}.ldi .pbl img,.rgp .pbl img{width:60%;max-width:none}
 .limh{background:linear-gradient(90deg,rgba(14,11,28,.94) 30%,rgba(14,11,28,.25) 62%,rgba(14,11,28,.88)),url(look/fx/mural_c.webp) center 18%/cover}.unh{background:radial-gradient(circle at 86% 45%,color-mix(in srgb,var(--c) 34%,transparent),transparent 36%),linear-gradient(90deg,rgba(14,11,28,.94) 30%,rgba(14,11,28,.2) 62%,rgba(14,11,28,.85)),url(look/fx/mural_f.webp) center 22%/cover}
 .opf{width:146px}.opf .card{width:76px;left:35px}.opf .card:nth-child(1){transform:translateX(-30px) rotate(-14deg)}.opf .card:nth-child(2){z-index:2}.opf .card:nth-child(3){transform:translateX(30px) rotate(14deg)}.opf .card .nm i{display:none}
+
+/* Compact, scrollable navigation and a contained lineup on narrow screens. */
+@media(max-width:900px){
+  header{gap:8px;padding-top:8px;padding-bottom:0}
+  header nav{order:3;flex:1 0 100%;max-width:100%;flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;padding:2px 0 8px;scrollbar-width:thin}
+  header nav button{flex:0 0 auto;white-space:nowrap}
+  header .wal{flex:1 1 0;min-width:0;gap:12px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}
+  header .wal>*{flex:0 0 auto}
+  .hh{grid-template-columns:minmax(0,1fr);gap:22px}
+  .hh .fan{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;padding-bottom:8px}
+  .hh .fan .card{width:clamp(112px,22vw,150px)}
+}
+@media(max-width:600px){
+  header .wal{gap:9px;font-size:16px}
+  header .wal .fnd{font-size:13px;padding:7px 9px}
+  header .wal small{display:block;margin-left:0;font-size:11px}
+  main{padding:18px 12px 44px}
+  .hh{padding:18px 14px}
+  .hi h1{font-size:36px}
+  .crst{width:58px;height:58px}
+  .hst{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+  .hst b{font-size:15px}
+  .hst span{font-size:12px}
+  .hh .fan{margin-right:-14px}
+  .hh .fan .card{width:clamp(108px,33vw,132px);margin-left:7px}
+}
