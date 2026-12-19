@@ -1,6 +1,6 @@
 # Cloud profiles and auction house
 
-The launcher still works offline. Cloud features use the separate `myteam-revival-2k23` Supabase project in `eu-central-1` for sign-in, synced profiles, and a shared fixed-price auction house. Its schema has already been applied. The app has the public project URL and publishable key prefilled in its client code; the publishable key is meant for client apps and is not a service credential.
+The launcher still works offline. Cloud features use the separate `myteam-revival-2k23` Supabase project in `eu-central-1` for sign-in, synced profiles, and a shared auction house. Its schema is applied through the migrations in `supabase/migrations/`. The app has the public project URL and publishable key prefilled in its client code; the publishable key is meant for client apps and is not a service credential.
 
 ## Set up a free Supabase project
 
@@ -20,13 +20,13 @@ The Android/browser companion is in the `web/` folder. Supabase Edge Functions r
 
 The Vercel Hobby plan is free for personal, non-commercial use; if you monetize the community or use the site commercially, choose a plan and host whose terms cover that use. [Vercel Hobby terms](https://vercel.com/legal/terms).
 
-To recreate this backend in a different Supabase project, run `supabase/migrations/20261219_profiles_auction.sql` followed by `supabase/migrations/20261219_private_rpc.sql` from SQL Editor. Never put a secret or service-role key in the launcher.
+To recreate this backend in a different Supabase project, run the migrations in `supabase/migrations/` in filename order. Never put a secret or service-role key in the launcher.
 
 The app stores the public project URL/key and the user's session in that browser's local storage. Do not share a browser profile with someone you do not trust. Use **Sync now** after signing in on another computer. The first sync asks whether to load cloud progress or import the current device save. After initialization, MT and card ownership are server-authoritative; other progress fields sync with revision conflict prompts. Keep the existing JSON export as an extra backup.
 
 ## Auction behavior
 
-Listings are fixed-price, last 24 hours to 7 days, and escrow one card while listed. Purchases atomically transfer the card and MT; the seller receives 90% (10% fee). A seller can cancel an active listing, including one that has expired, to return the card. Only accounts with initialized cloud profiles can buy or list. Listing prices and balances are validated in the database.
+Auctions last 4, 12, or 24 hours. Sellers choose a starting bid (up to 100,000 MT) and may set an optional Buy Now price up to 100,000 MT. Bids use a private maximum-bid ceiling: the current price rises by 50 MT steps only as needed, and a ceiling cannot exceed Buy Now when set. Without Buy Now, bids have no fixed cap; the bidder must have enough MT for their maximum. MT is reserved while a user leads, returned when they are outbid, and any unused maximum is refunded at settlement. One card is escrowed while listed; an auction with no bids returns it when next settled. Buy Now closes the auction immediately. A winning sale pays the seller 90% (10% fee). Sellers can cancel only before the first bid. Only initialized cloud profiles can list, bid, or buy, and balances/ownership are validated transactionally in the database. Auction settlement runs when a signed-in player refreshes the auction house; public visitors can browse auctions but do not trigger account-changing settlement.
 
 This is a hobby implementation. Initial local-save import is trusted, so it is not cheat-proof. There is no cash purchase or real-money value. Live NBA 2K23 matches are not included: the launcher has no NBA 2K server integration. Online match rooms or simulated matches can be added separately later.
 
