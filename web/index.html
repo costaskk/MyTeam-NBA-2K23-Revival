@@ -26,6 +26,8 @@
   </main>
   <dialog id="list-dialog"><form method="dialog" id="listing-form"><h2>List a card</h2><label>Card<select id="list-card" required></select></label><label>Starting bid in MT (100,000 MT max)<input id="list-start" type="number" min="500" max="100000" step="50" value="500" required></label><label>Buy Now price in MT (optional, 100,000 MT max)<input id="list-buy-now" type="number" min="500" max="100000" step="50" placeholder="Leave blank for bid only"></label><label>Listing duration<select id="list-duration"><option value="4">4 hours</option><option value="12">12 hours</option><option value="24">24 hours</option></select></label><div class="actions"><button class="primary" value="publish">Start auction</button><button class="quiet" value="cancel">Cancel</button></div></form></dialog>
   <dialog id="bid-dialog"><form method="dialog" id="bid-form"><h2>Place a bid</h2><p id="bid-info" class="meta"></p><label>Your maximum bid in MT<input id="bid-maximum" type="number" min="500" max="1000000000" step="50" required></label><p class="meta">Your maximum stays private. MT is reserved while you lead and returned if you are outbid. Auctions without Buy Now have no bid ceiling beyond your MT balance.</p><div class="actions"><button class="primary" value="bid">Confirm bid</button><button class="quiet" value="cancel">Cancel</button></div></form></dialog>
+  <dialog id="card-dialog" class="wide-dialog"><div class="dialog-card"><button class="dialog-x" data-do="closeDialog" aria-label="Close card details">×</button><div id="card-detail"></div></div></dialog>
+  <dialog id="feedback-dialog"><div class="feedback-card" id="feedback-card"></div></dialog>
   <footer>MyTEAM Revival · Keep the ball moving.</footer>
   <script src="app.js" defer></script>
 </body>
