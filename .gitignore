@@ -2,6 +2,7 @@
 /backup/
 /save/
 /_to_delete/
+/dist/
 /settings.json
 
 # Temporary files from launcher writes.

@@ -89,7 +89,7 @@ public class RosterSlot {
 
 # ---- Settings ----
 $CfgFile = Join-Path $Root 'settings.json'
-$Cfg = @{ game = 'P:\SteamLibrary\steamapps\common\NBA 2K23' }
+$Cfg = @{ game = '' }
 if (Test-Path $CfgFile) { try { $Cfg.game = (Get-Content $CfgFile -Raw | ConvertFrom-Json).game } catch {} }
 if ($Game) { $Cfg.game = $Game }
 $script:Slot = $null; $script:SlotError = ''; $script:LastWeb = [DateTime]::MinValue
@@ -100,7 +100,14 @@ function Get-Slot {
   }
   $script:Slot
 }
-$Orig = Join-Path $Bak 'roster_original.iff'   # shipped with the launcher: an untouched copy from your install
+$Orig = Join-Path $Bak 'roster_original.iff'   # captured from this PC's game on first use; never shipped
+function Get-OriginalRoster {
+  if (Test-Path $Orig) { return [IO.File]::ReadAllBytes($Orig) }
+  $s = Get-Slot; if (-not $s) { throw $script:SlotError }
+  $b = $s.Read(); [RosterSlot]::Check($b, $s.Length)
+  [IO.File]::WriteAllBytes($Orig, $b)
+  [IO.File]::ReadAllBytes($Orig)
+}
 # ---- Extra faces: app\faces\*.iff go into face slots that no roster, coach or card uses. Originals are kept in backup\faces ----
 $FaceDir = Join-Path $App 'faces'; $FaceBak = Join-Path $Bak 'faces'; $script:FaceSlots = @{}
 function Get-Faces { if (Test-Path $FaceDir) { @(Get-ChildItem $FaceDir -Filter '*.iff') } else { @() } }
@@ -225,14 +232,15 @@ while ($true) {
         $Cfg | ConvertTo-Json | Set-Content $CfgFile -Encoding UTF8
         Send-Json $ctx @{ ok = [bool](Get-Slot); error = $script:SlotError }
       }
-      'GET /api/roster' { Send-Bytes $ctx ([IO.File]::ReadAllBytes($Orig)) 'application/octet-stream' }
+      'GET /api/roster' { Send-Bytes $ctx (Get-OriginalRoster) 'application/octet-stream' }
       'POST /api/apply' {
         $b = Read-Body $ctx
         if (Test-Running) { throw 'Close NBA 2K23 first, then send your lineup again.' }
         $s = Get-Slot; if (-not $s) { throw $script:SlotError }
         # Only ever replace the untouched roster, or one this launcher wrote before.
         $now = $s.Read(); $mine = Join-Path $Bak 'last_written.iff'
-        $known = [RosterSlot]::Same($now, [IO.File]::ReadAllBytes($Orig))
+        $original = Get-OriginalRoster
+        $known = [RosterSlot]::Same($now, $original)
         if (-not $known -and (Test-Path $mine)) { $known = [RosterSlot]::Same($now, [IO.File]::ReadAllBytes($mine)) }
         if (-not $known) { throw 'The game roster was changed by something else, so it was left alone. Use Restore in Settings first.' }
         [RosterSlot]::Check($b, $s.Length)
@@ -242,7 +250,7 @@ while ($true) {
       'POST /api/restore' {
         if (Test-Running) { throw 'Close NBA 2K23 first.' }
         $s = Get-Slot; if (-not $s) { throw $script:SlotError }
-        $s.Write([IO.File]::ReadAllBytes($Orig)); Send-Json $ctx @{ ok = $true }
+        $s.Write((Get-OriginalRoster)); Send-Json $ctx @{ ok = $true }
       }
       'GET /api/auto' { $f = Join-Path $Save 'auto_status.json'; if (Test-Path $f) { Send-Bytes $ctx ([IO.File]::ReadAllBytes($f)) 'application/json; charset=utf-8' } else { Send-Json $ctx @{ id = ''; state = 'none'; done = $true } } }
       'POST /api/auto' {
