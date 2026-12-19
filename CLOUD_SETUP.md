@@ -8,7 +8,17 @@ The launcher still works offline. Cloud features use the separate `myteam-reviva
 2. Add `http://localhost:2323/**` to **Redirect URLs** for launcher email confirmations. If the launcher uses another port, allow that local origin instead.
 3. Start MyTEAM Revival and create an account or sign in. Email confirmation may be required based on the project's Auth settings; confirm from the email, return to the launcher, and sign in.
 
-The Android/browser companion is in the `web/` folder. Supabase Edge Functions cannot serve HTML from the default project domain, so these files need a separate static host (or a custom domain on the Edge Function) before they can be opened as a website. The auction API and account backend are live independently. Once hosted, the page does not need NBA 2K23; Android Chrome can install it with **Add to Home screen**. A new web-only account can create a starter test profile so it has MT and cards to trade.
+The Android/browser companion is in the `web/` folder. Supabase Edge Functions rewrite HTML to plain text on the default project domain, so host this static site on Vercel or another static host; the auction API and account backend remain in Supabase.
+
+### Deploy the companion with Vercel
+
+1. Import `costaskk/MyTeam-NBA-2K23-Revival` into Vercel.
+2. Set **Root Directory** to `web`, **Framework Preset** to **Other**, and leave the build command empty. The page is plain HTML, CSS, and JavaScript.
+3. After the first deployment, copy its production `https://...vercel.app` URL.
+4. In Supabase **Authentication → URL Configuration**, set **Site URL** to that production URL, and add the production URL plus Vercel preview URLs to **Redirect URLs**. Keep `http://localhost:2323/**` for the Windows launcher. The companion requests its current origin after signup, so it must be on the allowlist for email confirmation to return to the correct page.
+5. Redeploy after changing hosting or auth settings. Android Chrome can then use **Add to Home screen**. A new web-only account can create a starter test profile.
+
+The Vercel Hobby plan is free for personal, non-commercial use; if you monetize the community or use the site commercially, choose a plan and host whose terms cover that use. [Vercel Hobby terms](https://vercel.com/legal/terms).
 
 To recreate this backend in a different Supabase project, run `supabase/migrations/20261219_profiles_auction.sql` followed by `supabase/migrations/20261219_private_rpc.sql` from SQL Editor. Never put a secret or service-role key in the launcher.
 
