@@ -1,0 +1,29 @@
+name: Publish Windows release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Package and publish
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Build installer ZIP
+        shell: pwsh
+        run: ./packaging/Build-Release.ps1
+
+      - name: Create GitHub Release and attach installer
+        uses: softprops/action-gh-release@v2
+        with:
+          name: MyTEAM Revival 2K23 ${{ github.ref_name }}
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: dist/MyTEAM-Revival-2K23-Setup.zip
