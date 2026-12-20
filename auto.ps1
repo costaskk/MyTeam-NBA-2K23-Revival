@@ -179,8 +179,8 @@ function Step-Settings($Job, $s, $v) {
   Say 'menu' 'Setting the difficulty.'
   if ($s -eq 'settings') { if (-not (Set-Values $Job)) { $script:St.warn = 'I could not set the difficulty. Check it in NBA 2K23 under Features, Settings.' }; $script:SetDone = 'back'; Press 'settingsback'; Wait-Ms 2500; return $true }
   if ($s -eq 'features') { if ($v.E.Bright(.105, .30, .215, .38, 185) -gt .5) { Press 'go'; Wait-Ms 3000 } else { if ($script:SetTry % 2) { Press 'left' } else { Press 'up' }; Wait-Ms 800 }; return $true }
-  if ($script:MainNav -lt 5) { Press 'down'; $script:MainNav++; Wait-Ms 700; return $true }
-  if ($script:MainNav -eq 5) { $script:MainNav++; Press 'go'; Wait-Ms 3800; return $true }
+  if ($script:MainNav -lt 6) { Press 'down'; $script:MainNav++; Wait-Ms 700; return $true }
+  if ($script:MainNav -eq 6) { $script:MainNav++; Press 'go'; Wait-Ms 3800; return $true }
   $script:St.warn = 'I could not open Features from the main menu. Check the game menu selection, then retry.'; $script:SetDone = 'yes'; return $true
 }
 
