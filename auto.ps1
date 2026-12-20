@@ -147,7 +147,7 @@ function Set-Matchup($Job) {
 }
 # ---------- Features, Settings: game difficulty and quarter length are the first two lines, shared by every Play Now mode ----------
 $Levels = 'Rookie', 'Semi-Pro', 'Pro', 'All-Star', 'Superstar', 'Hall of Fame'
-$script:SetDone = $false; $script:SetTry = 0; $script:SetMem = $null; $script:MainNav = 0
+$script:SetDone = $false; $script:SetTry = 0; $script:SetMem = $null
 $GsFile = Join-Path $Save 'game_settings.json'
 # own: what the owner had chosen in the game. last: what this script set. A value that differs from last was changed by the owner.
 function Get-SetMem { if (-not $script:SetMem) { $m = $null; try { if (Test-Path $GsFile) { $m = [IO.File]::ReadAllText($GsFile) | ConvertFrom-Json } } catch {}; $script:SetMem = @{ od = $null; oq = $null; ld = $null; lq = $null }; if ($m) { foreach ($k in 'od', 'oq', 'ld', 'lq') { $script:SetMem[$k] = $m.$k } } }; $script:SetMem }
@@ -179,9 +179,7 @@ function Step-Settings($Job, $s, $v) {
   Say 'menu' 'Setting the difficulty.'
   if ($s -eq 'settings') { if (-not (Set-Values $Job)) { $script:St.warn = 'I could not set the difficulty. Check it in NBA 2K23 under Features, Settings.' }; $script:SetDone = 'back'; Press 'settingsback'; Wait-Ms 2500; return $true }
   if ($s -eq 'features') { if ($v.E.Bright(.105, .30, .215, .38, 185) -gt .5) { Press 'go'; Wait-Ms 3000 } else { if ($script:SetTry % 2) { Press 'left' } else { Press 'up' }; Wait-Ms 800 }; return $true }
-  if ($script:MainNav -lt 6) { Press 'down'; $script:MainNav++; Wait-Ms 700; return $true }
-  if ($script:MainNav -eq 6) { $script:MainNav++; Press 'go'; Wait-Ms 3800; return $true }
-  $script:St.warn = 'I could not open Features from the main menu. Check the game menu selection, then retry.'; $script:SetDone = 'yes'; return $true
+  if ((Get-Text $v.W .05 .14 .36 .215) -match 'CUSTOMI|2K23 EXPERIENCE') { Press 'down'; Wait-Ms 700; Press 'down'; Wait-Ms 700; Press 'go'; Wait-Ms 3800 } else { Press 'down'; Wait-Ms 700 }; $true
 }
 
 function Test-Lineup($W, $Names) { $hit = 0; $seen = @($W | Where-Object { $_.x -gt .60 -and $_.x -lt .78 -and $_.y -gt .41 -and $_.y -lt .80 } | ForEach-Object { Get-Plain $_.t }); foreach ($n in @($Names)[0..4]) { $l = Get-Plain ($n -split ' ', 2)[-1]; $f = Get-Plain ($n -split ' ', 2)[0]; foreach ($q in $seen) { if ($q.Length -gt 2 -and ((Get-Edit $q $l) -le [math]::Floor($l.Length * .34) -or $q -eq $f)) { $hit++; break } } }; $hit }
@@ -459,7 +457,7 @@ public static class Win {
 }
 "@
 [void][Win]::SetProcessDPIAware()
-$Keys = @{ go = @(0x20, 0x39, $false); back = @(0x1B, 0x01, $false); settingsback = @(0x1B, 0x01, $false); up = @(0x26, 0x48, $true); down = @(0x28, 0x50, $true); left = @(0x25, 0x4B, $true); right = @(0x27, 0x4D, $true); prev = @(0xDB, 0x1A, $false); next = @(0xDD, 0x1B, $false); prevcat = @(0xBC, 0x33, $false); start = @(0x0D, 0x1C, $false) }
+$Keys = @{ go = @(0x20, 0x39, $false); back = @(0x1B, 0x01, $false); settingsback = @(0x08, 0x0E, $false); up = @(0x26, 0x48, $true); down = @(0x28, 0x50, $true); left = @(0x25, 0x4B, $true); right = @(0x27, 0x4D, $true); prev = @(0xDB, 0x1A, $false); next = @(0xDD, 0x1B, $false); prevcat = @(0xBC, 0x33, $false); start = @(0x0D, 0x1C, $false) }
 $StFile = Join-Path $Save 'auto_status.json'; $StopFile = Join-Path $Save 'auto_stop'; $LogFile = Join-Path $Save 'auto_log.txt'; $Watch = [Diagnostics.Stopwatch]::StartNew()
 function Write-Log([string]$t) { try { Add-Content -Path $LogFile -Value "$(Get-Date -Format s) $t" } catch {} }
 function Save-Status { $k = "$($script:St.state) $($script:St.msg)"; if ($k -ne $script:LastSay) { $script:LastSay = $k; Write-Log "$k $($script:St.away)-$($script:St.home)" }; $script:St.at = [int64]([DateTime]::UtcNow - [DateTime]'1970-01-01').TotalSeconds; try { $t = "$StFile.tmp"; [IO.File]::WriteAllText($t, ($script:St | ConvertTo-Json -Depth 6 -Compress)); Copy-Item $t $StFile -Force } catch {} }
