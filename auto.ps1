@@ -508,4 +508,3 @@ try {
   if ($Job.read) { Write-Log 'reading only' }
   Invoke-Job $Job; if ($script:St.state -ne 'final') { Save-Picture $script:St.state }
 } catch { Write-Log "error $($_.Exception.GetBaseException().Message) at line $($_.InvocationInfo.ScriptLineNumber)"; Save-Picture 'error'; $script:St.done = $true; Say 'lost' "Reading the game stopped: $($_.Exception.GetBaseException().Message)" }
-
