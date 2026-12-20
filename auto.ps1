@@ -179,7 +179,7 @@ function Step-Settings($Job, $s, $v) {
   Say 'menu' 'Setting the difficulty.'
   if ($s -eq 'settings') { if (-not (Set-Values $Job)) { $script:St.warn = 'I could not set the difficulty. Check it in NBA 2K23 under Features, Settings.' }; $script:SetDone = 'back'; Press 'settingsback'; Wait-Ms 2500; return $true }
   if ($s -eq 'features') { if ($v.E.Bright(.105, .30, .215, .38, 185) -gt .5) { Press 'go'; Wait-Ms 3000 } else { if ($script:SetTry % 2) { Press 'left' } else { Press 'up' }; Wait-Ms 800 }; return $true }
-  if ((Get-Text $v.W .05 .14 .36 .215) -match 'CUSTOMI|2K23 EXPERIENCE') { Press 'down'; Wait-Ms 700; Press 'go'; Wait-Ms 3800 } else { Press 'down'; Wait-Ms 700 }; $true
+  if ((Get-Text $v.W .05 .14 .36 .215) -match 'CUSTOMI|2K23 EXPERIENCE') { Press 'go'; Wait-Ms 3800 } else { Press 'down'; Wait-Ms 700 }; $true
 }
 
 function Test-Lineup($W, $Names) { $hit = 0; $seen = @($W | Where-Object { $_.x -gt .60 -and $_.x -lt .78 -and $_.y -gt .41 -and $_.y -lt .80 } | ForEach-Object { Get-Plain $_.t }); foreach ($n in @($Names)[0..4]) { $l = Get-Plain ($n -split ' ', 2)[-1]; $f = Get-Plain ($n -split ' ', 2)[0]; foreach ($q in $seen) { if ($q.Length -gt 2 -and ((Get-Edit $q $l) -le [math]::Floor($l.Length * .34) -or $q -eq $f)) { $hit++; break } } }; $hit }
@@ -508,3 +508,4 @@ try {
   if ($Job.read) { Write-Log 'reading only' }
   Invoke-Job $Job; if ($script:St.state -ne 'final') { Save-Picture $script:St.state }
 } catch { Write-Log "error $($_.Exception.GetBaseException().Message) at line $($_.InvocationInfo.ScriptLineNumber)"; Save-Picture 'error'; $script:St.done = $true; Say 'lost' "Reading the game stopped: $($_.Exception.GetBaseException().Message)" }
+
