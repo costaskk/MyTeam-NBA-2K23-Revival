@@ -1,3 +1,6 @@
+Warning: truncated output (original token count: 13169)
+Total output lines: 513
+
 # Opens the chosen matchup in NBA 2K23 and reads the result from the screen.
 # It only looks at the game's window and presses keys a player would press. It never touches the game's files, memory or code.
 # Started by launcher.ps1 as its own hidden process. Job: save\auto_job.json. Progress: save\auto_status.json. Pictures of unknown screens: save\auto\.
@@ -148,6 +151,7 @@ function Set-Matchup($Job) {
 # ---------- Features, Settings: game difficulty and quarter length are the first two lines, shared by every Play Now mode ----------
 $Levels = 'Rookie', 'Semi-Pro', 'Pro', 'All-Star', 'Superstar', 'Hall of Fame'
 $script:SetDone = $false; $script:SetTry = 0; $script:SetMem = $null
+$script:SkipGameSettings = $true # Temporary bypass until difficulty/quarter-length input is fixed.
 $GsFile = Join-Path $Save 'game_settings.json'
 # own: what the owner had chosen in the game. last: what this script set. A value that differs from last was changed by the owner.
 function Get-SetMem { if (-not $script:SetMem) { $m = $null; try { if (Test-Path $GsFile) { $m = [IO.File]::ReadAllText($GsFile) | ConvertFrom-Json } } catch {}; $script:SetMem = @{ od = $null; oq = $null; ld = $null; lq = $null }; if ($m) { foreach ($k in 'od', 'oq', 'ld', 'lq') { $script:SetMem[$k] = $m.$k } } }; $script:SetMem }
@@ -172,6 +176,7 @@ function Set-Values($Job) {
 }
 # One step on the way to Settings and back. Returns $true while it is at work.
 function Step-Settings($Job, $s, $v) {
+  if ($script:SkipGameSettings) { return $false }
   if ($s -notin 'main', 'features', 'settings') { return $false }
   if ($script:SetDone) { if ($s -eq 'main') { if ($script:SetDone -eq 'back') { $script:SetDone = 'yes'; Press 'up'; Wait-Ms 800; Press 'up'; Wait-Ms 900; return $true }; return $false }; Press 'back'; Wait-Ms 3000; return $true }
   if ($s -eq 'main' -and -not (Get-Want $Job).need) { $script:SetDone = 'yes'; return $false }
@@ -239,62 +244,7 @@ function Read-Side($Names) {
   for ($p = 0; $p -lt 9 -and $idle -lt 2; $p++) {
     Save-Beat; $v = Look; if (-not $v) { Wait-Ms 500; continue }; $new = 0
     foreach ($r in @(Read-Box $v.W $v.E)) {
-      $n = Find-Name $r.n $Names; if (-not $n -and $r.big) { $q = Get-Plain $r.big; foreach ($x in $Names) { $l = Get-Plain $x; if ($l -eq $q -or ($q.Length -gt 3 -and $l.EndsWith($q)) -or (Get-Edit $l $q) -le 2) { $n = $x; break } } }
-      if (-not $n) { $n = $r.n; if (-not $n) { continue } }
-      if (-not $got.Contains($n)) { $r.Remove('big'); $r.n = $n; $got[$n] = $r; $new++ }
-    }
-    if ($new) { $idle = 0 } else { $idle++ }
-    if ($idle -lt 2) { for ($k = 0; $k -lt 3; $k++) { Press 'down'; Wait-Ms 220 }; Wait-Ms 700 }
-  }
-  @($got.Values)
-}
-function Read-Game($Job) {
-  if (-not (Open-Box)) { return $null }; Say 'reading' 'Reading the box score.'; $o = @{ left = @(); right = @() }
-  for ($side = 0; $side -lt 2; $side++) {
-    $v = $null; for ($i = 0; $i -lt 6 -and -not $v; $i++) { $v = Look; Wait-Ms 300 }; if (-not $v) { break }
-    $nick = Get-Plain (Get-Text $v.W .13 .565 .32 .60); $at = @{ left = 9; right = 9 }
-    foreach ($k in 'left', 'right') { $full = Get-Plain $(if ($Job.mode -eq 'tt') { @{ left = 'Ringers'; right = 'Ballerz' }[$k] } else { $Teams[$Job.$k] }); if ($nick.Length -gt 2) { $tail = $full.Substring([math]::Max(0, $full.Length - $nick.Length)); $at[$k] = (Get-Edit $tail $nick) / $nick.Length } }
-    $who = 'right'; if ($at.left -lt $at.right) { $who = 'left' }; if ($o[$who].Count) { if ($who -eq 'left') { $who = 'right' } else { $who = 'left' } }
-    $names = $Job.me; if ($who -eq 'left') { $names = $Job.opp }; $o[$who] = @(Read-Side $names); if ($side -eq 0) { Press 'next'; Wait-Ms 1800 }
-  }
-  Press 'back'; Wait-Ms 800; $o
-}
-function Get-Points($rows) { $t = 0; foreach ($r in @($rows)) { $t += [int]$r.pts }; $t }
-# Follows the score until the final buzzer, then reads the box score. Pausing or leaving the window does not disturb it.
-function Watch-Match($Job) {
-  $miss = 0; $prev = ''; $gone = 0; $endSeen = 0
-  while ($true) {
-    if (Test-Stop) { return 'stopped' }; if (-not (Test-Game)) { return 'closed' }
-    $b = Look-Bug $Job.mode; Save-Beat
-    if ($b) { $miss = 0; $gone = 0; $k = "$($b.away)-$($b.home)"; if ($k -eq $prev) { if ($b.per -eq 'FINAL' -and $b.away -ne $b.home) { $script:Over = $true; Set-Score $b 'board' } else { Set-Score $b }; $say = ''
-      if ($Job.mode -eq 'ct' -and -not $script:Over) { $c = Step-Clutch $b; if ($c -eq 'sudden') { $say = 'Sudden death. The first bucket wins.' } elseif ($c -eq 'over') { $script:Over = $true; Set-Score $b 'clutch'; Say 'playing' 'Clutch Time is over.'; return 'clutch' } }
-      if ($Job.mode -eq 'tt' -and [math]::Max($b.away, $b.home) -ge 21 -and $b.away -ne $b.home) { $script:Over = $true; Set-Score $b 'board' }
-      Say 'playing' $say }; $prev = $k; Wait-Ms 2000; continue }
-    $miss++; if ($miss -eq 9) { Save-Picture 'board' }; if ($miss % 2) { Wait-Ms 1500; continue }
-    $v = Look; if (-not $v) { Write-Seen 'window not in front'; Wait-Ms 2000; continue }; $s = Find-Screen $v.W; Write-Seen "screen $s"
-    if ($s -eq 'box') { $script:Over = $true; return 'final' }
-    if ($s -in 'main', 'playnow', 'teams') { $gone++; if ($gone -ge 2) { return 'left' }; Wait-Ms 1500; continue }; $gone = 0
-    if ($s -in 'pause', 'final') {
-      $h = Read-Head $v.W $v.E; if ($Job.mode -eq 'tt') { $h = @{ away = ''; home = ''; q = ''; qn = ''; t = '' } }   # Blacktop menus show no score
-      Write-Seen "menu away=$($h.away) home=$($h.home) quarter=$($h.q)/$($h.qn) clock=$($h.t) items=$(Get-Text $v.W 0 .245 1 .295)"; if ($h.away -match '^\d+$' -and $h.home -match '^\d+$') { Set-Score @{ away = [int]$h.away; home = [int]$h.home; per = ''; clk = '' } }
-      if (Test-Final $v.W $h) { $script:Over = $true; $endSeen++; if ($h.away -match '^\d+$' -and $h.home -match '^\d+$') { Set-Score @{ away = [int]$h.away; home = [int]$h.home } 'head' }; if ($endSeen -ge 2) { return 'final' }; Wait-Ms 1200; continue }
-    }
-    $endSeen = 0; Wait-Ms 1500
-  }
-}
-# The menu that opens by itself after the buzzer: no more clock, a decided score.
-function Test-Final($W, $h) {
-  if ($h.away -and "$($h.away)" -eq "$($h.home)") { return $false }; $all = Get-Text $W 0 0 1 1; if ($all -match '\bFINAL\b|SCORE ?SUMMARY') { return $true }
-  $q = 0; if ("$($h.q) $($h.qn)" -match '([1-9])') { $q = [int]$Matches[1] }; if ($h.q -match 'OT') { $q = 5 }; $t = Get-Fix "$($h.t)"; if ($q -ge 4 -and $t -match '^0+$') { return $true }
-  # After a finished game the menu holds only Quit and Game Stats. During a game there is always more to the right.
-  ((Get-Text $W .345 .245 .445 .288) -match 'STATS' -and (Get-Text $W .24 .262 .33 .295) -match 'QUIT' -and -not (Get-Text $W .455 .262 1 .292))
-}
-
-# ---------- Triple Threat: Play Now, Blacktop, three on three. All six players stand on the first team of the list. ----------
-$BtRow0 = .136; $BtStep = .0375
-function Find-Blacktop($W, $E) {
-  $all = Get-Text $W 0 0 1 1
-  if ($all -match 'ONE ?VS|FIVE ?VS|VS ?THREE') { return 'btmenu' }
+      $n = Find-Name $r.n $Names; if (-not $n -and $r.big) { $q = Get-Plain $r.big; foreach ($x in $Names) { $l = Get-Plain $x; if ($l -eq $q -or ($q.Length -gt 3 -and $l.EndsWith($q)) -or (Get…1169 tokens truncated…HREE') { return 'btmenu' }
   if ($all -match 'COURT ?SIZE|GAME ?COND') { return 'btrules' }
   if ($all -match 'RINGERS' -and $all -match 'BALLERZ' -and $all -match 'ADVANCE|ROSTER') { return 'btsides' }
   if ((Get-Text $W .02 .07 .10 .13) -match 'OVR|0VR' -and (Get-Text $W .02 .02 .2 .13).Length -gt 5) { return 'btpick' }
@@ -508,3 +458,4 @@ try {
   if ($Job.read) { Write-Log 'reading only' }
   Invoke-Job $Job; if ($script:St.state -ne 'final') { Save-Picture $script:St.state }
 } catch { Write-Log "error $($_.Exception.GetBaseException().Message) at line $($_.InvocationInfo.ScriptLineNumber)"; Save-Picture 'error'; $script:St.done = $true; Say 'lost' "Reading the game stopped: $($_.Exception.GetBaseException().Message)" }
+
