@@ -4,6 +4,10 @@ on:
   push:
     tags:
       - 'v*'
+    branches:
+      - main
+    paths:
+      - 'packaging/VERSION'
 
 permissions:
   contents: write
@@ -16,6 +20,18 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
+      - name: Resolve release version
+        id: version
+        shell: pwsh
+        run: |
+          $tag = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME } else { (Get-Content packaging/VERSION -Raw).Trim() }
+          if ($tag -notmatch '^v\d+\.\d+\.\d+(-[a-zA-Z0-9.-]+)?$') { throw 'Expected a version like v1.0.4' }
+          if ($env:GITHUB_REF_TYPE -ne 'tag') {
+            $existing = git ls-remote --tags origin "refs/tags/$tag"
+            if ($LASTEXITCODE -ne 0 -or $existing) { throw "Cannot publish $tag. Verify the tag is available." }
+          }
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+
       - name: Build installer ZIP
         shell: pwsh
         run: ./packaging/Build-Release.ps1
@@ -23,7 +39,9 @@ jobs:
       - name: Create GitHub Release and attach installer
         uses: softprops/action-gh-release@v2
         with:
-          name: MyTEAM Revival 2K23 ${{ github.ref_name }}
+          tag_name: ${{ steps.version.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: MyTEAM Revival 2K23 ${{ steps.version.outputs.tag }}
           generate_release_notes: true
           fail_on_unmatched_files: true
           files: dist/MyTEAM-Revival-2K23-Setup.zip
