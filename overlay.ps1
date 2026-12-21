@@ -8,9 +8,12 @@ using System;
 using System.Runtime.InteropServices;
 public static class OverlayNative {
   [StructLayout(LayoutKind.Sequential)] public struct MSG { public IntPtr h; public uint m; public UIntPtr w; public IntPtr l; public uint t; public int x; public int y; }
+  [StructLayout(LayoutKind.Sequential)] public struct Pad { public ushort buttons; public byte lt; public byte rt; public short lx; public short ly; public short rx; public short ry; }
+  [StructLayout(LayoutKind.Sequential)] public struct State { public uint packet; public Pad pad; }
   [DllImport("user32.dll")] public static extern bool RegisterHotKey(IntPtr h, int id, uint mod, uint key);
   [DllImport("user32.dll")] public static extern bool UnregisterHotKey(IntPtr h, int id);
   [DllImport("user32.dll")] public static extern bool PeekMessage(out MSG m, IntPtr h, uint min, uint max, uint remove);
+  [DllImport("xinput1_4.dll", EntryPoint="XInputGetState")] public static extern uint GetPad(uint index, out State state);
 }
 '@
 $xaml = @'
@@ -22,7 +25,7 @@ $xaml = @'
       <TextBlock Text="PINNED OBJECTIVES" Foreground="#FFFFD45B" FontSize="11" FontWeight="Bold" Margin="0,2,0,5"/>
       <StackPanel x:Name="Objectives"/>
       <TextBlock x:Name="Foot" Text="Live score and clock · player stats update from the box score" TextWrapping="Wrap" Foreground="#FFAAA0C7" FontSize="10" Margin="0,8,0,0"/>
-      <TextBlock Text="Ctrl + Shift + O · hide / show" Foreground="#FF77708D" FontSize="10" Margin="0,4,0,0"/>
+      <TextBlock Text="Ctrl + Shift + O  ·  Hold L3 + R3  ·  hide / show" Foreground="#FFAAA0C7" FontSize="10" Margin="0,4,0,0"/>
     </StackPanel>
   </Border>
 </Window>
@@ -30,6 +33,7 @@ $xaml = @'
 $reader = New-Object System.Xml.XmlNodeReader ([xml]$xaml); $win = [Windows.Markup.XamlReader]::Load($reader)
 $state = $win.FindName('GameState'); $score = $win.FindName('Score'); $clock = $win.FindName('Clock'); $items = $win.FindName('Objectives'); $foot = $win.FindName('Foot')
 $script:Hit = @{}
+$script:ChordSince = $null; $script:ChordLatched = $false
 $win.FindName('Hide').Add_Click({ $win.Hide() })
 $win.Add_MouseLeftButtonDown({ if ($_.ChangedButton -eq [Windows.Input.MouseButton]::Left) { $win.DragMove() } })
 $win.Add_SourceInitialized({
@@ -47,6 +51,9 @@ $tick = New-Object Windows.Threading.DispatcherTimer; $tick.Interval = [TimeSpan
 $tick.Add_Tick({
   $msg = New-Object OverlayNative+MSG
   while ([OverlayNative]::PeekMessage([ref]$msg, [IntPtr]::Zero, 0x0312, 0x0312, 1)) { if ($win.IsVisible) { $win.Hide() } else { $win.Show(); $win.Activate() } }
+  $chord = $false
+  for ($padIndex = 0; $padIndex -lt 4; $padIndex++) { try { $padState = New-Object OverlayNative+State; if ([OverlayNative]::GetPad([uint32]$padIndex, [ref]$padState) -eq 0 -and ($padState.pad.buttons -band 0x00C0) -eq 0x00C0) { $chord = $true; break } } catch {} }
+  if ($chord) { if (-not $script:ChordSince) { $script:ChordSince = [DateTime]::UtcNow }; if (-not $script:ChordLatched -and ([DateTime]::UtcNow - $script:ChordSince).TotalMilliseconds -ge 700) { if ($win.IsVisible) { $win.Hide() } else { $win.Show(); $win.Activate() }; $script:ChordLatched = $true } } else { $script:ChordSince = $null; $script:ChordLatched = $false }
   $s = Read-Json (Join-Path $Save 'auto_status.json'); $c = Read-Json (Join-Path $Save 'collection.json'); if (-not $c) { return }
   $state.Text = $(if ($s.state -eq 'playing') { 'LIVE GAME' } elseif ($s.done -and $s.state -eq 'final') { 'FINAL · BOX SCORE READ' } elseif ($s.state) { ([string]$s.state).ToUpperInvariant() } else { 'READY' })
   if ($null -ne $s.away -and $null -ne $s.home) { $score.Text = "$($s.home)  :  $($s.away)"; $clock.Text = ((@($s.per, $s.clk) | Where-Object { $_ }) -join ' · '); if (-not $clock.Text) { $clock.Text = 'Score from NBA 2K23' } } else { $score.Text = '—  :  —'; $clock.Text = 'Waiting for NBA 2K23 game status' }
