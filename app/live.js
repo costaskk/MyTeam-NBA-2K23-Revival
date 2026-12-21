@@ -164,11 +164,12 @@ function domView() {
 
 // ---------- actions ----------
 const again = () => { const y = window.scrollY; save(); go(view); window.scrollTo(0, y); };
+const unpinClaimedAgendas = () => { S.track = (S.track || []).filter(t => t.kind !== 'agenda' || !S.per[t.period]?.got?.[t.id]); };
 function give(r, silent) { if (r.mt) S.mt += r.mt; if (r.tok) S.tok += r.tok; if (r.pick) ascS().p += r.pick; if (r.pack !== undefined) { S.held = S.held || {}; S.held[r.pack] = (S.held[r.pack] || 0) + 1; } return r.pack !== undefined ? `${PACKS[r.pack].n}, waiting in Packs` : r.n; }
 Object.assign(A, {
   agt: e => { agTab = e.dataset.k; again(); }, tkt: e => { tokTab = e.dataset.k; again(); }, dtier: e => { domTier = +e.dataset.k; again(); },
-  agc: e => { const p = e.dataset.p, x = p === 'c' ? careerItem(CAREER.find(a => a[0] === e.dataset.k)) : perItem(p, (p === 'd' ? daily() : weekly()).find(a => a[0] === e.dataset.k)); if (!take1(p, x)) return; toast(`${fmt(x.mt)} MT, ${x.tok} tokens and ${x.xp} XP claimed.`); again(); },
-  agall: () => { const m = S.mt, t = S.tok; let n = 0, k = 0, p; while ((p = claimable()).length && k++ < 60) p.forEach(([q, x]) => n += take1(q, x)); seasonDue().forEach(i => { give(reward(i)); S.per.s.got['l' + i] = 1; n++; }); toast(`${n} rewards claimed: ${fmt(S.mt - m)} MT and ${fmt(S.tok - t)} tokens${Object.keys(S.held || {}).length ? '. Packs are waiting in Packs' : ''}.`); again(); },
+  agc: e => { const p = e.dataset.p, x = p === 'c' ? careerItem(CAREER.find(a => a[0] === e.dataset.k)) : perItem(p, (p === 'd' ? daily() : weekly()).find(a => a[0] === e.dataset.k)); if (!take1(p, x)) return; unpinClaimedAgendas(); toast(`${fmt(x.mt)} MT, ${x.tok} tokens and ${x.xp} XP claimed.`); again(); },
+  agall: () => { const m = S.mt, t = S.tok; let n = 0, k = 0, p; while ((p = claimable()).length && k++ < 60) p.forEach(([q, x]) => n += take1(q, x)); seasonDue().forEach(i => { give(reward(i)); S.per.s.got['l' + i] = 1; n++; }); unpinClaimedAgendas(); toast(`${n} rewards claimed: ${fmt(S.mt - m)} MT and ${fmt(S.tok - t)} tokens${Object.keys(S.held || {}).length ? '. Packs are waiting in Packs' : ''}.`); again(); },
   lvl: e => { const i = +e.dataset.i; if (!seasonDue().includes(i)) return; S.per.s.got['l' + i] = 1; toast(`Level ${i}: ${give(reward(i))}.`); again(); },
   login: () => { if (S.log.got) return; S.log.got = true; toast(`Day ${S.log.n}: ${give(LOGIN[(S.log.n - 1) % 7])}.`); again(); },
   lab: e => lab(e.dataset.id), labdone: () => { go(view); },

@@ -1,7 +1,8 @@
-param([string]$Root = '')
+﻿param([string]$Root = '')
 $ErrorActionPreference = 'Stop'
 if (-not $Root) { $Root = Split-Path -Parent $MyInvocation.MyCommand.Path }
 $Save = Join-Path $Root 'save'
+trap { try { Add-Content -LiteralPath (Join-Path $Save 'overlay-error.log') -Value ("[{0:u}] {1}" -f [DateTime]::UtcNow, ($_ | Out-String)) -Encoding UTF8 } catch {}; break }
 Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Windows.Forms
 Add-Type -TypeDefinition @'
 using System;

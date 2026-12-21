@@ -264,7 +264,7 @@ while ($true) {
       'POST /api/overlay' {
         $null = Read-Body $ctx; $scriptPath = Join-Path $Root 'overlay.ps1'
         if (-not (Test-Path -LiteralPath $scriptPath)) { Send-Json $ctx @{ ok = $false; error = 'The game tracker overlay file is missing.' } 404; break }
-        if (-not $script:Overlay -or $script:Overlay.HasExited) { $script:Overlay = Start-Process powershell.exe -WindowStyle Hidden -PassThru -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"' + $scriptPath + '"'), '-Root', ('"' + $Root + '"') }
+        if (-not $script:Overlay -or $script:Overlay.HasExited) { $script:Overlay = Start-Process powershell.exe -WindowStyle Hidden -PassThru -ArgumentList '-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', ('"' + $scriptPath + '"'), '-Root', ('"' + $Root + '"') }
         Send-Json $ctx @{ ok = $true }
       }
       'POST /api/closegame' {

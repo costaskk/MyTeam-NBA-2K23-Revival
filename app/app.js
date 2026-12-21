@@ -422,7 +422,16 @@ set: e => { openSet = e.dataset.k; go('sets'); }, setclaim: e => { const x = set
 };
 function take(id) { if (!S.own[id]) return false; if (--S.own[id] < 1) { delete S.own[id]; S.line = S.line.map(i => i === id ? null : i); S.tt = S.tt.map(i => i === id ? null : i); if (S.cl) S.cl = S.cl.map(i => i === id ? null : i); } return true; }
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled && A[b.dataset.a]) A[b.dataset.a](b); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#modal').hidden && !$('#modal').dataset.lock && S.started) A.close(); });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !$('#modal').hidden && !$('#modal').dataset.lock && S.started) A.close();
+  // Edge reserves Ctrl+Shift+O for Favorites. When the game tracker is not
+  // already running, launch it from this page and cancel the browser action.
+  if (e.ctrlKey && e.shiftKey && (e.code === 'KeyO' || e.key.toLowerCase() === 'o')) {
+    e.preventDefault(); e.stopPropagation();
+    if (!S.track || !S.track.length) return toast('Track an agenda or card evolution first.', 1);
+    api('state', S).then(() => api('overlay', {})).then(r => { if (!r.ok) throw new Error(r.error || 'Could not open the game tracker.'); toast('Game tracker opened. Ctrl+Shift+O hides or shows it.'); }).catch(x => toast(x.message, 1));
+  }
+});
 
 const index0 = () => window.CARDS.forEach(c => BY[c.id] = c);
 // Version 1 saves used stand-in cards. Someone who had added every one of them gets every real card.
