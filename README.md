@@ -42,6 +42,14 @@ Profiles keep collection and MT balances in sync across devices. The desktop app
 - Syncs cloud profiles and collections across PCs and the web companion.
 - Runs the companion as a mobile-friendly progressive web app; it does not need NBA 2K23 installed.
 
+## Agendas and in-game tracker
+
+The Agendas page now has daily, weekly, and career objectives with stat challenges for points, rebounds, assists, made threes, 25-point games, and double-doubles, alongside game-mode and collection goals. These use the same broad challenge patterns as NBA 2K23 MyTEAM Agendas; the Revival objectives and rewards are its own offline progression.
+
+Choose **Track in game** on up to five daily or weekly objectives, or pin an owned card's evolution goal from its card details or Evolutions page. Choose **Open game tracker** before starting NBA 2K23. The small always-on-top panel shows the live game score and clock, keeps the selected targets visible, and plays a completion alert when tracked progress reaches a target. Press **Ctrl + Shift + O** to hide or show it.
+
+The launcher reads the live scoreboard and clock during play. It reads player-by-player box-score stats after the game, so stat agendas and evolutions update when that box score is processed; the overlay does not claim individual stats before then. Use NBA 2K23's borderless or windowed mode for the panel to stay visible over the game.
+
 The online auction house and profiles are community services. They do not connect to NBA 2K's online servers, and the project does not provide live online matches. No real-money sales are supported.
 
 ## Updating

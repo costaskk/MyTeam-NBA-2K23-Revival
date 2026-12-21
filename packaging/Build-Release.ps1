@@ -6,7 +6,7 @@ $Payload = Join-Path $Release 'Payload'
 $Zip = Join-Path $Dist 'MyTEAM-Revival-2K23-Setup.zip'
 New-Item -ItemType Directory -Force -Path $Payload | Out-Null
 Copy-Item -LiteralPath (Join-Path $Root 'app') -Destination $Payload -Recurse -Force
-foreach ($Name in @('launcher.ps1', 'auto.ps1', 'MyTEAM Revival.cmd')) { Copy-Item -LiteralPath (Join-Path $Root $Name) -Destination $Payload -Force }
+foreach ($Name in @('launcher.ps1', 'auto.ps1', 'overlay.ps1', 'MyTEAM Revival.cmd')) { Copy-Item -LiteralPath (Join-Path $Root $Name) -Destination $Payload -Force }
 $Installer = Join-Path (Split-Path -Parent $MyInvocation.MyCommand.Path) 'Install-MyTEAM-Revival.ps1'
 Copy-Item -LiteralPath $Installer -Destination $Release -Force
 @'

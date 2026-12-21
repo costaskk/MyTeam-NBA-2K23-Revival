@@ -186,6 +186,8 @@ Run rules (`clutch()` in `modes.js`): ten wins before three losses in a row, pri
 - Head coach: `S.hc`. `upped()` = token upgrades only, `tuned()` = with training camp and head coach; `tuned()` goes into the game.
 - Tokens: Boss games (`BOSS`), upgrades (`S.up`), training camps and boosters (`S.boost`), daily cards, player picks.
 - `S.dom` keys: team, team + 100 for All-Time, team + 200 for Franchise Best.
+- Agendas now include single-game 25-point and double-double challenges, plus daily/weekly rebound, assist and three-point goals and career stat milestones. Their rewards and generated tasks are Revival progression inspired by NBA 2K23's Agenda patterns, not a copied live 2K agenda schedule.
+- `S.track` holds up to five local agenda/evolution targets for `overlay.ps1`. The always-on-top panel reads `auto_status.json` for the live score/clock and `collection.json` for progress. Player stats currently arrive from the launcher after it reads the postgame box score; no public 2K Hook live-stat API is wired in.
 
 ## Crash notes
 - Crash report: `%APPDATA%\2K Sports\NBA 2K23\CrashReport.txt` and `.dmp`. Access violation at NBA2K23.exe+0xBDDFEE, just before the main menu, on both tries (18 December 2026, 13:57 and 15:09).

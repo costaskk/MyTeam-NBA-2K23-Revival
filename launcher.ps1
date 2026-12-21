@@ -146,7 +146,7 @@ function Set-Ball($name, [byte[]]$b) {
   [IO.File]::WriteAllBytes($BallLast, $b); [IO.File]::WriteAllText($BallName, $name); $s.Put($b)
 }
 function Reset-Ball { if (-not (Test-Path $BallOrig)) { return }; if (Test-Running) { throw 'Close NBA 2K23 first.' }; $s = Get-FaceSlot $BallSlot; $o = [IO.File]::ReadAllBytes($BallOrig); if (-not [RosterSlot]::Same($s.Read(), $o)) { $s.Put($o) } }
-$script:Auto = $null
+$script:Auto = $null; $script:Overlay = $null
 function Stop-Auto { if ($script:Auto -and -not $script:Auto.HasExited) { $f = Join-Path $Save 'auto_stop'; [IO.File]::WriteAllText($f, 'stop'); if (-not $script:Auto.WaitForExit(6000)) { try { $script:Auto.Kill() } catch {} } ; if (Test-Path $f) { Remove-Item $f -Force } } }
 function Test-Running { [bool](Get-Process -Name 'NBA2K23' -ErrorAction SilentlyContinue) }
 
@@ -261,6 +261,12 @@ while ($true) {
         Send-Json $ctx @{ ok = $true }
       }
       'POST /api/autostop' { $null = Read-Body $ctx; Stop-Auto; Send-Json $ctx @{ ok = $true } }
+      'POST /api/overlay' {
+        $null = Read-Body $ctx; $scriptPath = Join-Path $Root 'overlay.ps1'
+        if (-not (Test-Path -LiteralPath $scriptPath)) { Send-Json $ctx @{ ok = $false; error = 'The game tracker overlay file is missing.' } 404; break }
+        if (-not $script:Overlay -or $script:Overlay.HasExited) { $script:Overlay = Start-Process powershell.exe -WindowStyle Hidden -PassThru -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"' + $scriptPath + '"'), '-Root', ('"' + $Root + '"') }
+        Send-Json $ctx @{ ok = $true }
+      }
       'POST /api/closegame' {
         # Asks the game to close the normal way, like its own window button. Forced only when the owner presses that button.
         $force = [Text.Encoding]::UTF8.GetString((Read-Body $ctx)) -match '"force"\s*:\s*true'; foreach ($g in @(Get-Process -Name 'NBA2K23' -ErrorAction SilentlyContinue)) { if ($force) { $g.Kill() } else { [void]$g.CloseMainWindow() } }

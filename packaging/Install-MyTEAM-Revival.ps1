@@ -2,7 +2,7 @@ Add-Type -AssemblyName System.Windows.Forms
 $ErrorActionPreference = 'Stop'
 $Package = Split-Path -Parent $MyInvocation.MyCommand.Path
 $Payload = Join-Path $Package 'Payload'
-foreach ($Required in @('launcher.ps1', 'auto.ps1', 'MyTEAM Revival.cmd', 'app\index.html')) {
+foreach ($Required in @('launcher.ps1', 'auto.ps1', 'overlay.ps1', 'MyTEAM Revival.cmd', 'app\index.html')) {
   if (-not (Test-Path (Join-Path $Payload $Required))) { [System.Windows.Forms.MessageBox]::Show("The installer package is missing $Required.", 'MyTEAM Revival setup', 'OK', 'Error') | Out-Null; exit 1 }
 }
 
@@ -36,6 +36,7 @@ New-Item -ItemType Directory -Force -Path $InstallPath | Out-Null
 Copy-Item -LiteralPath (Join-Path $Payload 'app') -Destination $InstallPath -Recurse -Force
 Copy-Item -LiteralPath (Join-Path $Payload 'launcher.ps1') -Destination $InstallPath -Force
 Copy-Item -LiteralPath (Join-Path $Payload 'auto.ps1') -Destination $InstallPath -Force
+Copy-Item -LiteralPath (Join-Path $Payload 'overlay.ps1') -Destination $InstallPath -Force
 Copy-Item -LiteralPath (Join-Path $Payload 'MyTEAM Revival.cmd') -Destination $InstallPath -Force
 $Settings = @{ game = $ValidGame } | ConvertTo-Json
 [IO.File]::WriteAllText((Join-Path $InstallPath 'settings.json'), $Settings, [Text.UTF8Encoding]::new($false))
