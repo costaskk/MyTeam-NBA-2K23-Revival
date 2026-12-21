@@ -46,6 +46,12 @@ const CardData = (() => {
     }
     const b=badges.map(k=>f[k]);
     if(b.every(v=>valid(v,4))) s.b=b.join('');
+    const row=p.upgrades?.find(u=>'K'+u.relationId===id);
+    if(row){
+      const flags=fields(row), bits=badges.map(k=>flags[k]);
+      if(bits.every(v=>valid(v,1)))s.u=bits.join('');
+    }
+    if(typeof p.shoe==='string' && p.shoe.length<48)s.shoe=p.shoe;
     for (const label of keys.concat('Triple Threat Style')) {
       const k=clean(label), v=f[k+'a']??f[k];
       if(typeof v==='string' && v.length<100) s.g[label]=v.replace(/\u043e/g,'o');
@@ -100,6 +106,8 @@ const CardData = (() => {
       if(pairs.length) s[k]=Object.fromEntries(pairs);
     }
     if(typeof x.b==='string' && /^[0-4]{64}$/.test(x.b)) s.b=x.b;
+    if(typeof x.u==='string' && /^[01]{64}$/.test(x.u))s.u=x.u;
+    if(typeof x.shoe==='string' && x.shoe.length<48)s.shoe=x.shoe;
     if(typeof x.z==='string' && /^[0-2]{14}$/.test(x.z)) s.z=x.z;
     if(x.g) {
       const g={};

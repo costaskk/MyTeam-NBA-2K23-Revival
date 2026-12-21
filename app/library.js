@@ -4,7 +4,11 @@ const Library = (() => {
   const timing=META.N['Release Timing'];
   // Timing uses the ordered 0..4 scale. The standard roster only uses 1..3.
   // Numbered free throws 1..25 use codes 105..129 in the local samples.
-  META.N['Free Throw'][124]??='Free Throw 20';
+  // Marc Gasol inferred between Garnett (35) and Gay (37).
+  for(let n=1;n<=73;n++) META.N['Free Throw'][104+n]??='Free Throw '+n;
+  Object.assign(META.N['Free Throw'],{20:'Marquese Chriss',33:'Rick Fox',36:'Marc Gasol'});
+  Object.assign(META.N['Signature Size Up'],{131:'Rafer Alston',139:'Kobe Bryant',186:'Isaiah Thomas'});
+  Object.assign(META.D,{41:'Big Man Side Clutches Off One',75:'Darryl Dawkins',98:'Glenn Robinson III'});
   timing[0]??='Very Slow'; timing[4]??='Very Quick';
   META.F[name]=[5380,4];
   META.N[name]={0:'Basic',1:'Normal',2:'Pro',3:'Devin Booker',4:'Kobe Bryant',5:'Stephen Curry',6:'Luka Doncic',7:'Joel Embiid',8:'LeBron James',9:'Michael Jordan',10:'Zach LaVine',11:'Breanna Stewart',12:"A'Ja Wilson",13:'Zion Williamson'};
@@ -15,6 +19,13 @@ const Library = (() => {
     [seed,inventory]=await Promise.all([get('synced_card_data.json'),get('animation-codes.json')]);
     CardData.loadShots(inventory);
     DB=CardData.merge(seed,DB);
+    // Both halves of a jump shot refer to the same style inventory.
+    const shots={...seed.an['Lower Base'],...seed.an['Upper Release'],...META.N['Lower Base'],...META.N['Upper Release'],
+      20:'Ryan Arcidiacono',57:'Eric Bledsoe',62:'Isaac Bonga',67:'Avery Bradley',72:'Ignas Brazdeikis',
+      88:'Trey Burke',103:'Marquese Chriss',112:'Darren Collison',150:'CJ Elleby',157:'Bruno Fernando',173:'Marc Gasol',
+      197:'Kyle Guy',246:'Josh Jackson',254:'James Johnson',338:'Ben McLemore',431:'Glenn Robinson III',433:'Nate Robinson',468:'Nik Stauskas',
+      469:'Lance Stephenson',470:'Lamar Stevens',486:'Tristan Thompson',527:'Jalen Williams',541:'Robert Woodard II'};
+    for(const key of ['Lower Base','Upper Release']) Object.assign(META.N[key],shots);
     for(const c of OPP) {
       const row=inventory.legends[c.id];
       if(!row) continue;
@@ -60,7 +71,7 @@ const Library = (() => {
     const sg=o.sg||[],dk=o.dk||[],missing=[];
     sg[24]=inventory.triple[c.x]??undefined;
     SIG.forEach((l,i)=>{
-      const v=s.g?.[l], k=v ? (codeName(l,sg[i])===v ? sg[i] : nameCode(l,v)) : -1;
+      const raw=s.g?.[l], v=raw==='Omer Yourtseven'?'Omer Yurtseven':raw, k=v ? (codeName(l,sg[i])===v ? sg[i] : nameCode(l,v)) : -1;
       if(k>=0 && codes(l).includes(k)) sg[i]=k;
       else if(v) missing.push(l);
       if(codes(l).includes(ed[i])) sg[i]=ed[i];
@@ -87,7 +98,7 @@ const Library = (() => {
     }
     const group=(title,html)=>'<fieldset><legend>'+title+'</legend>'+html+'</fieldset>';
     return '<div class="move-editor"><div class="row sp"><h3>Animation editor</h3><button data-a="resetMoves" data-id="'+c.id+'">Reset this card</button></div>'+
-      '<p>Changes apply to your own lineup. The AI keeps the default moves for its card. Changes save to your profile and apply on the next matchup. Numbered styles are observed game codes. Very Quick, Very Slow and Free Throw 20 use inferred codes.</p>'+
+      '<p>Changes apply to your own lineup. The AI keeps the default moves for its card. Changes save to your profile and apply on the next matchup. Numbered styles are observed game codes. Some codes are inferred from the roster sequence, including Marc Gasol’s free throw and the fastest and slowest release speeds.</p>'+
       (e?.missing.length?'<p class="move-warn">Using roster defaults for unmapped moves unless you choose an override. '+esc(e.missing.join(', '))+'</p>':'')+
       AG2.map(([n,ls])=>group(n,ls.map(l=>{const i=SIG.indexOf(l);return row(i,l,l,e?.sg?.[i],e?.names?.[l]);}).join(''))).join('')+
       group('Dunk packages',Array.from({length:15},(_,i)=>row('D'+i,'Dunk '+(i+1),'D',e?.dk?.[i]??0,e?.names?.Dunks?.[i])).join(''))+'</div>';

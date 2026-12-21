@@ -8,10 +8,54 @@ $Bak  = Join-Path $Root 'backup'
 New-Item -ItemType Directory -Force -Path $Save, $Bak | Out-Null
 $Url = "http://localhost:$Port/"
 
+$windowId = [Guid]::NewGuid().ToString('N')
+$windowHandle = [IntPtr]::Zero
+$windowProcess = 0
+$windowDeadline = $null
+if (-not $NoBrowser) {
+  Add-Type -AssemblyName System.Windows.Forms
+  Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+using System.Text;
+public static class RevivalDesktop {
+  private delegate bool Visit(IntPtr w,IntPtr p);
+  [DllImport("user32.dll")] static extern bool EnumWindows(Visit cb,IntPtr p);
+  [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr w,StringBuilder text,int n);
+  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr w);
+  [DllImport("user32.dll")] static extern int GetWindowThreadProcessId(IntPtr w,out int pid);
+  [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr w,IntPtr after,int x,int y,int width,int height,int flags);
+  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr w,int mode);
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr w);
+  [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr w,int msg,IntPtr a,IntPtr b);
+  public static int Owner(IntPtr w) { int pid; GetWindowThreadProcessId(w,out pid);return pid; }
+  public static IntPtr Find(string token) {
+    IntPtr result=IntPtr.Zero;
+    EnumWindows(delegate(IntPtr w,IntPtr p) {
+      if(!IsWindowVisible(w)) return true;
+      StringBuilder s=new StringBuilder(512); GetWindowText(w,s,512);
+      if(!s.ToString().Contains("MyTEAM Revival 2K23 "+token)) return true;
+      result=w;return false;
+    },IntPtr.Zero);
+    return result;
+  }
+}
+'@
+}
+function Test-AppWindow {
+  return ($windowHandle -ne [IntPtr]::Zero -and [RevivalDesktop]::Owner($windowHandle) -eq $windowProcess)
+}
 function Open-App {
   if ($NoBrowser) { return }
   $edge = @("${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe", "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
-  if ($edge) { Start-Process $edge -ArgumentList "--app=$Url", '--window-size=1440,900' } else { Start-Process $Url }
+  if (!$edge) { Start-Process $Url; return }
+  $screen = [Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+  $w = [Math]::Min(1440,$screen.Width)
+  $h = [Math]::Min(900,$screen.Height)
+  $x = [int](($screen.Width-$w)/2)+$screen.X
+  $y = [int](($screen.Height-$h)/2)+$screen.Y
+  $script:windowDeadline = (Get-Date).AddSeconds(90)
+  Start-Process $edge -ArgumentList "--app=$($Url)?desktop=$windowId", "--window-size=$w,$h", "--window-position=$x,$y"
 }
 
 # ---- Finds and swaps one file (roster.iff) inside the game's archives, never changing any size ----
@@ -234,13 +278,25 @@ function Read-Body($ctx) { $m = New-Object IO.MemoryStream; $ctx.Request.InputSt
 
 $listener = New-Object System.Net.HttpListener
 $listener.Prefixes.Add($Url)
-try { $listener.Start() } catch { Open-App; exit }   # already running: just open the window
+try { $listener.Start() } catch {
+  if (-not $NoBrowser) {
+    try {
+      $reply = Invoke-RestMethod -Uri "$($Url)api/activate" -Headers @{'X-MT'='1'} -Method Post -TimeoutSec 6
+      if ($reply.ok) { exit }
+    } catch {}
+    Open-App
+  }
+  exit
+}
 Open-App
 $last = Get-Date
 $pending = $listener.GetContextAsync()
+try {
 while ($true) {
-  if (-not $pending.Wait(5000)) {
-    if (((Get-Date) - $last).TotalMinutes -gt 10 -and -not (Test-Running)) { break }
+  if ($windowHandle -ne [IntPtr]::Zero -and -not (Test-AppWindow)) { break }
+  if ($windowDeadline -and (Get-Date) -gt $windowDeadline) { break }
+  if (-not $pending.Wait(1000)) {
+    if (-not (Test-AppWindow) -and ((Get-Date) - $last).TotalMinutes -gt 10 -and -not (Test-Running)) { break }
     continue
   }
   $ctx = $pending.Result; $pending = $listener.GetContextAsync(); $last = Get-Date
@@ -251,6 +307,36 @@ while ($true) {
     # Other web pages cannot send this header, so they cannot drive the launcher.
     if ($path.StartsWith('/api/') -and $q.Headers['X-MT'] -ne '1') { Send-Json $ctx @{ error = 'forbidden' } 403; continue }
     switch ("$m $path") {
+      'POST /api/activate' {
+        if (Test-AppWindow) {
+          [void][RevivalDesktop]::ShowWindow($windowHandle,9)
+          [void][RevivalDesktop]::SetForegroundWindow($windowHandle)
+        } elseif (-not $windowDeadline) { Open-App }
+        Send-Json $ctx @{ ok = (-not $NoBrowser) }
+      }
+      'POST /api/window' {
+        $id = [Text.Encoding]::UTF8.GetString((Read-Body $ctx)) | ConvertFrom-Json
+        if ($NoBrowser -or $id -ne $windowId) { Send-Json $ctx @{ok=$false} 403; break }
+        if (-not (Test-AppWindow)) {
+          $hwnd = [RevivalDesktop]::Find($windowId)
+          if ($hwnd -ne [IntPtr]::Zero) {
+            $owner = [RevivalDesktop]::Owner($hwnd)
+            if ((Get-Process -Id $owner -ErrorAction SilentlyContinue).ProcessName -eq 'msedge') {
+              $windowProcess = $owner
+              $windowHandle = $hwnd
+              $screen = [Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+              $w = [Math]::Min(1440,$screen.Width)
+              $h = [Math]::Min(900,$screen.Height)
+              $x = [int](($screen.Width-$w)/2)+$screen.X
+              $y = [int](($screen.Height-$h)/2)+$screen.Y
+              [void][RevivalDesktop]::ShowWindow($hwnd,9)
+              [void][RevivalDesktop]::SetWindowPos($hwnd,[IntPtr]::Zero,$x,$y,$w,$h,4)
+            }
+          }
+        }
+        $windowDeadline = $null
+        Send-Json $ctx @{ok=(Test-AppWindow)}
+      }
       'GET /api/state' {
         $f = Join-Path $Save 'collection.json'
         if (Test-Path $f) { Send-Bytes $ctx ([IO.File]::ReadAllBytes($f)) 'application/json' } else { Send-Json $ctx @{ empty = $true } }
@@ -308,6 +394,35 @@ while ($true) {
           Send-Json $ctx @{ error = $why } 502; continue
         }
         Send-Bytes $ctx $ms.ToArray() 'text/plain; charset=utf-8'
+      }
+      'GET /api/badge-view' {
+        # Read only the 128px mip of each installed badge for the local viewer.
+        # No game file, save, shared card catalog or browser cache is written.
+        if (-not $Cfg.game) { Send-Bytes $ctx @() 'application/octet-stream'; break }
+        Add-Type -AssemblyName System.IO.Compression
+        $slot = [RosterSlot]::Locate($Cfg.game,'badgeicons.iff')
+        if ($slot.Length -gt 33554432) { throw 'Unsupported badge library' }
+        $inputStream = [IO.MemoryStream]::new($slot.Read(),$false)
+        $icons = [IO.Compression.ZipArchive]::new($inputStream,[IO.Compression.ZipArchiveMode]::Read)
+        try {
+          $names = 'acrobat aerial_wizard breakdownpunisher_alt bully dreamshake dropstepper fasttwitch fearless_finisher giantslayer limitlesstakeoff masher postspintechnician posterizer protouch rise_up slithery agent3 amped blinders mobilecatchandfire claymore clutchshooter comeback_kid cornerspecialist deadeye_alt greenmachine handdown_mandown limitless_range middy_magician slipperyoffball innatespaceinvader volumeshooter anklebreaker bail_out breakstarter clamp_breaker killer_combo dimer floorgeneral handlesfordays hyperdrive mismatch_expert needlethreader postplaymaker quickfirststep special_delivery unpluckable vice_grip anchor ankle_braces challenger chasedownartist clamp glove interceptor menace offballpest screencrusher postlockdown pogostick work_horse boxout_beast mobileglasseater brickwall'.Split(' ')
+          $pixels = New-Object byte[] (16384 * $names.Count)
+          foreach ($entry in $icons.Entries) {
+            if ($entry.Name -notmatch '^icon_mycareer_badge_([a-z0-9_]+)\.[a-f0-9]+\.dds$') { continue }
+            $i = [Array]::IndexOf($names,$Matches[1])
+            if ($i -lt 0 -or $entry.Length -gt 131072 -or $entry.Length -lt 82068) { continue }
+            $stream = $entry.Open()
+            $reader = [IO.BinaryReader]::new($stream)
+            try {
+              $header = $reader.ReadBytes(148)
+              if ([BitConverter]::ToInt32($header,12) -ne 256 -or [BitConverter]::ToInt32($header,16) -ne 256 -or [BitConverter]::ToInt32($header,128) -ne 98) { continue }
+              $null = $reader.ReadBytes(65536)
+              $mip = $reader.ReadBytes(16384)
+              if ($mip.Length -eq 16384) { [Array]::Copy($mip,0,$pixels,16384*$i,16384) }
+            } finally { $reader.Dispose() }
+          }
+        } finally { $icons.Dispose(); $inputStream.Dispose() }
+        Send-Bytes $ctx $pixels 'application/octet-stream'
       }
       'GET /api/info' {
         $s = Get-Slot; $patched = $false
@@ -386,7 +501,11 @@ while ($true) {
       }
       'POST /api/noball' { $null = Read-Body $ctx; Reset-Ball; Send-Json $ctx @{ ok=$true } }
       'POST /api/launch' { if (-not $NoBrowser) { Start-Process 'steam://rungameid/1919590' }; Send-Json $ctx @{ ok = $true } }
-      'POST /api/quit' { Stop-Auto; Send-Json $ctx @{ ok = $true }; $stop = $true }
+      'POST /api/quit' {
+        $stop = $true
+        Send-Json $ctx @{ ok = $true }
+        if (Test-AppWindow) { [void][RevivalDesktop]::PostMessage($windowHandle,16,[IntPtr]::Zero,[IntPtr]::Zero) }
+      }
       default {
         if ($m -ne 'GET') { Send-Json $ctx @{ error = 'not found' } 404; break }
         if ($path -eq '/') { $path = '/index.html' }
@@ -401,4 +520,8 @@ while ($true) {
   } catch { try { Send-Json $ctx @{ error = $_.Exception.GetBaseException().Message } 500 } catch {} }
   if ($stop) { break }
 }
-$listener.Stop()
+} finally {
+  $listener.Stop()
+  $listener.Close()
+  Stop-Auto
+}

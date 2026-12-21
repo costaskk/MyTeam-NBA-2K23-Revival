@@ -66,6 +66,21 @@ Connect a standard gamepad, focus the Windows app and press a button.
 
 Press **A** on a text field for the on-screen keyboard. For lists and numbers, press **A**, change the value with the D-pad and press **A** or **B** to finish. Outside clicks dismiss player details and transaction confirmations.
 
+## Playing with the new collection
+
+A fresh desktop window opens on Home on your primary display. Use **Alt + Enter** or the expand button for fullscreen. The × beside it saves and closes Revival. Closing the launcher stops its tracker and leaves NBA 2K23 running.
+
+Both clients include all **3,284 player editions** with edition-specific ratings, badges, animation names, tendencies, hot zones and artwork links. Images need an internet connection. Open **Collection** on the [web companion](https://myteam-nba-2k23-revival.vercel.app/) to browse without signing in. Your own collection and auction actions require a profile.
+
+### Packs, shoes and badges
+
+1. Claim a free locker starter in **Packs**. Standard packs mix players with consumables. Separate Badge, Premium badges and Shoe Lab packs are also available. Pack mixes, prices and odds are Revival settings.
+2. Open **Collection → Consumables**. Pick a shoe colorway, add boosts for different attributes, and build the shoe. Bronze, Silver, Gold and Diamond hold 1, 2, 3 and 5 boosts. Boosts add +1 through +4, capped at 99.
+3. Choose an eligible player to equip a shoe. The brand must match or the card must accept any brand. Temporary shoes last 2, 4 or 6 completed games on your lineup. Diamond shoes are permanent. Replacing a shoe removes the old one. The boost changes ratings in NBA 2K23 and the simulator. The shoe model on the court stays the same.
+4. Open **Player → Badges**. Green double arrows mark available additions and upgrades. Select an arrow to open the locker. Bronze adds a new badge, Silver and Gold advance one level, and Hall of Fame maxes an eligible badge. The same eligibility applies to token purchases. An upgrade belongs to the owned edition in your profile. It does not travel through auctions.
+
+Desktop reads badge textures directly from your selected NBA 2K23 installation on supported WebGL devices. The game archive is opened read-only. The web companion and PCs without compatible textures use original vector emblems. Coach portraits load from the NBA and WNBA when available.
+
 ## Card library and animation editor
 
 Open **Collection → Card library → Scan all missing** to fill missing player records. Choose **Owned only** or **Current filters** for a smaller batch. A full scan reads one public 2KDB player page for ratings, badges, tendencies, hot zones, signatures and any published duo boost. The queue runs one request at a time. Pause and start again to skip completed records. A refusal or challenge stops the queue. The launcher can use an existing Python installation with Requests, or its Windows reader when Python or Requests is absent.
@@ -73,7 +88,7 @@ Open **Collection → Card library → Scan all missing** to fill missing player
 - **Hide scanned & reviewed** hides cards with ratings, tendencies and animations, as well as cards explicitly marked reviewed. A **Full scan** also has badge levels and a Triple Threat Style. Scan completion describes source coverage. The animation editor separately flags any unknown code mappings.
 - **Scan this card** refreshes a specific edition even if it is marked reviewed. Search by the number on a 2KDB player URL to distinguish identical names and overalls. Rebuild lists accept those URLs or IDs. Ambiguous names stay in the input for review.
 - **Export library** saves card data only. **Import saved pages or library** accepts multiple saved player HTML pages or a library JSON file in one selection. Copying individual tabs also works when the card ID is present.
-- **Player → Animations** lets you select a style by name or game code. The search button opens a searchable picker. Changes save per edition for your own team and take effect on the next launch. **Reset this card** restores the original settings. Very Quick, Very Slow and Free Throw 20 use inferred codes. Unmapped moves retain a roster fallback. Some players lack a unique face scan or use a positional template.
+- **Player → Animations** lets you select a style by name or game code. The search button opens a searchable picker. Changes save per edition for your own team and take effect on the next launch. **Reset this card** restores the original settings. Some codes including Very Quick, Very Slow and Marc Gasol’s free throw are inferred. Unmapped moves retain a roster fallback. Some players lack a unique face scan or use a positional template.
 
 Before a game starts, Revival reopens its prepared roster and checks players, ratings, badge levels, tendencies, hot zones, assigned animations and dunk packages on both sides. Game codes can be checked in the file even when the visible animation still needs confirmation in play.
 
@@ -96,7 +111,7 @@ Check [GitHub Releases](https://github.com/costaskk/MyTeam-NBA-2K23-Revival/rele
 - Web companion: `web/`
 - Supabase schema and auction logic: `supabase/migrations/`
 
-Run `node tools/update-card-library.js` from the project root after new scans. It exports the shared card fields to the desktop and companion catalogs. Review and commit both catalogs with the new `packaging/VERSION` on main. The release workflow builds the Windows installer and attaches it to the new tag. Local scans are private until the maintainer publishes a catalog update.
+Run `node tools/update-card-library.js` from the project root after new scans. It exports the shared card fields to the desktop and companion catalogs. Run `python web/build_assets.py` to refresh the web catalog and shared renderer. Run `python tools/verify_collection.py` with Python Playwright and Chromium for the offline UI and inventory checks. Write the player-facing changes in `packaging/notes/vX.Y.Z.md`. The workflow also includes the commit history since the preceding version. Review and commit both catalogs with the new `packaging/VERSION` on main. The release workflow builds the Windows installer and attaches it to the new tag. Local scans are private until the maintainer publishes a catalog update.
 
 Run `python tools/verify_matchups.py` with Playwright, Chromium and the launcher's original roster backup to exercise all modes offline.
 

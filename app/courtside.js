@@ -62,6 +62,7 @@ const CourtUI = (() => {
     const get = s => confirmBox.querySelector(s);
     get('h2').textContent = title;
     get('p').textContent = item;
+    get('.ledger').hidden=amount==null;
     get('.ledger span').textContent = amount > 0 ? 'You receive' : 'Price';
     get('.ledger b').textContent = fmt(Math.abs(amount)) + ' MT';
     get('button').onclick = () => confirmBox.close();

@@ -20,36 +20,16 @@ set_start = source.index(set_marker) + len(set_marker)
 set_end = source.index("];", set_start) + 1
 sets = json.loads(source[set_start:set_end])
 teams = "76ers,Bucks,Bulls,Cavaliers,Celtics,Clippers,Grizzlies,Hawks,Heat,Hornets,Jazz,Kings,Knicks,Lakers,Magic,Mavericks,Nets,Nuggets,Pacers,Pelicans,Pistons,Raptors,Rockets,Spurs,Suns,Thunder,Timberwolves,Trail Blazers,Warriors,Wizards".split(",")
-cache_path = WEB / "synced_card_data.json"
-cache = json.loads(cache_path.read_text(encoding="utf-8")) if cache_path.exists() else {"art": {}, "st": {}, "an": {}}
-# Merge the desktop's latest cache when building locally; the checked-in snapshot keeps clean builds reproducible.
-local_cache_path = ROOT / "save" / "2kdb_cache.json"
-if local_cache_path.exists():
-    local_cache = json.loads(local_cache_path.read_text(encoding="utf-8-sig"))
-    cache["art"] = {**cache.get("art", {}), **local_cache.get("art", {})}
-    cache["st"] = {**cache.get("st", {}), **local_cache.get("st", {})}
-    cache["an"] = {**cache.get("an", {}), **local_cache.get("an", {})}
-    cache_path.write_text(json.dumps(cache, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
+# The desktop catalog is the source. Never merge unverified profile caches here.
+from shutil import copyfile
+for filename in ("card-view.js","card-view.css","synced_card_data.json"):
+    copyfile(ROOT / "app" / filename, WEB / filename)
 tendency_names = {str(v): k for k, v in meta.get("T", {}).items()}
-src_marker = "window.SRC="
-src_start = source.index(src_marker) + len(src_marker)
-src_data, _ = decoder.raw_decode(source[src_start:])
 catalog = []
 for card in cards:
-    row = {k: card.get(k) for k in ("id", "n", "o", "g", "p", "q", "f", "a", "b", "h", "w")}
+    row = {k: card.get(k) for k in ("id", "j", "n", "o", "g", "p", "q", "f", "a", "b", "h", "w")}
     row["s"] = sets[card["s"]] if isinstance(card.get("s"), int) and card["s"] < len(sets) else card.get("s")
     row["team"] = teams[card["t"]] if isinstance(card.get("t"), int) and card["t"] < len(teams) else "NBA"
-    row["art"] = cache.get("art", {}).get(card["id"], "")
-    source_index = card.get("x", -1)
-    if isinstance(source_index, int) and 0 <= source_index < len(src_data):
-        row["baseTendencies"] = [ord(value) - 40 for value in src_data[source_index][0]]
-    detail = cache.get("st", {}).get(card["id"], {})
-    if detail:
-        row["exact"] = detail.get("a", {})
-        row["tendencies"] = {tendency_names.get(str(k), str(k)): v for k, v in detail.get("t", {}).items()}
-        row["hotZones"] = detail.get("z", "")
-        row["animations"] = detail.get("g", {})
-        row["duo"] = detail.get("d", {})
     catalog.append(row)
 cards_json = json.dumps(catalog, separators=(",", ":"), ensure_ascii=False)
 (WEB / "cards.json").write_text(cards_json, encoding="utf-8")
@@ -58,6 +38,9 @@ meta_json = json.dumps({"tendencyNames": tendency_names}, separators=(",", ":"),
 
 assets = {}
 for name, mime in (
+    ("card-view.js", "text/javascript; charset=utf-8"),
+    ("card-view.css", "text/css; charset=utf-8"),
+    ("synced_card_data.json", "application/json; charset=utf-8"),
     ("index.html", "text/html; charset=utf-8"),
     ("app.js", "text/javascript; charset=utf-8"),
     ("style.css", "text/css; charset=utf-8"),
@@ -89,6 +72,9 @@ Deno.serve(async (req: Request) => {{
   return new Response(file.body, {{ status: 200, headers }});
 }});
 '''
+if __name__=="__main__" and "--edge" not in __import__("sys").argv:
+    print("Web companion built",len(catalog))
+    raise SystemExit
 EDGE.mkdir(parents=True, exist_ok=True)
 (EDGE / "index.ts").write_text(entry, encoding="utf-8")
 print(f"Generated {len(catalog)} cards ({len(cards_json)} bytes) and {EDGE / 'index.ts'} ({len(entry)} bytes).")

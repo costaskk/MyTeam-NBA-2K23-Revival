@@ -13,3 +13,50 @@ dialog :is(label,input,select,.detail-head>*,.detail-stat) {min-width:0;max-widt
 .dialog-x {position:sticky;float:right;top:6px;right:0;background:#28213e}
 .feedback-actions,.actions {flex-wrap:wrap}
 @media(max-width:500px){.detail-head{grid-template-columns:1fr;padding:0 0 16px}.detail-art{width:120px}.detail-head>div{min-width:0}.detail-stats{grid-template-columns:1fr}.feedback-actions button{flex:1}}
+
+/* Same card face, scout panel and tier colors as the desktop client. */
+:root{--disp:"Arial Narrow","Segoe UI",sans-serif;--gold:#ffdf71;--muted:#b9bad8;--panel:#17182e;--line:#393956}
+[hidden]{display:none!important}
+body{background:radial-gradient(ellipse at 75% -10%,#5730a344,transparent 58%),linear-gradient(140deg,#090b18,#0c1020) fixed}
+body:has(dialog[open]){overflow:hidden}
+main{width:min(1380px,96%);margin:auto}
+.bar{background:#0b0c1bf5;gap:12px;padding:8px max(16px,calc((100vw - 1380px)/2));min-height:64px;height:auto;flex-wrap:wrap}
+.club-nav,.binder-nav,.actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.club-nav{margin-right:auto}.club-nav button{background:transparent;border-color:transparent;padding:8px 12px}
+.club-nav [aria-current=page],.detail-tabs button[aria-selected=true],.auction-tabs button[aria-selected=true]{border:1px solid #49426a;background:linear-gradient(0deg,#9e72ff30,transparent);box-shadow:inset 0 -3px var(--gold);color:white}
+.primary,button.primary{color:#092013;background:linear-gradient(110deg,#b2f981,#78e9ae);border-color:#b4ff9a;font-weight:800}
+.binder-controls{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.binder-controls>*{flex:1 1 140px;min-width:0;max-width:100%}
+.binder-controls input,.binder-controls select:last-of-type{flex:2 1 210px}
+.binder-nav{margin:12px 0}.binder-nav span{margin-right:auto;color:#c5c6e4}.binder-nav button{padding:6px 12px}
+#collection-panel{background:transparent;border:none;padding:0;box-shadow:none}
+.card[data-id]{position:relative;display:block;width:min(180px,100%);min-height:0;aspect-ratio:2/3;padding:0;margin-inline:auto;overflow:hidden;border:0;border-radius:8px;text-align:left;background:linear-gradient(140deg,var(--c),#101126 65%);box-shadow:0 6px 20px #0007;container-type:inline-size}
+.card[data-id]>*{position:absolute;line-height:1}
+.card .ov{top:6%;left:8%;font:900 23cqw/1 var(--disp)}
+.card .po{left:8%;top:24%;background:var(--c);color:#090c17;font-weight:900;font-size:9cqw;padding:4px}
+.card .num{right:7%;top:34%;font:900 51cqw/1 var(--disp);opacity:.2}
+.card .nm{bottom:8%;left:8%;width:86%;display:grid;gap:3px}
+.card .nm b{font:900 13cqw/1 var(--disp);overflow-wrap:anywhere}
+.card .nm small,.card .nm i{font:700 8cqw/1.1 var(--disp);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.card .x{bottom:5%;right:5%;padding:5px;color:#0b152a;background:#b2f981;border-radius:6px}
+#card-dialog{width:min(1100px,96vw);max-width:96vw;max-height:92dvh;background:#17162f;overflow:auto;overscroll-behavior:contain;border-radius:14px;padding:0;border:1px solid #4d4776}
+#card-dialog .dialog-card{position:relative;padding:14px 20px 28px}
+#card-dialog .dialog-x{display:block;position:sticky;top:8px;margin-left:auto;right:0;z-index:5;background:#2c294e}
+#card-detail .player-sheet{display:grid;grid-template-columns:minmax(0,270px) minmax(0,1fr);gap:24px;text-align:left}
+.player-sheet>div{min-width:0}
+#card-detail .card.big{width:min(100%,270px)}
+.player-sheet .duo{background:#100f22;border:1px solid #3e3a65;display:grid;grid-template-columns:92px 1fr;gap:15px;margin-top:12px;border-radius:10px;padding:12px}
+.player-sheet .duo h3{margin:0;font-size:12px;color:#c8afff;text-transform:uppercase;letter-spacing:.1em}
+.player-sheet p{font-size:14px;line-height:1.55;color:#b8bad7}
+.detail-tabs{display:flex;gap:6px;flex-wrap:wrap}
+.detail-tabs button{font-size:14px;padding:8px 10px}
+@media(max-width:750px){
+ .bar{gap:4px;padding:8px 12px}.brand{font-size:12px}.club-nav{flex:1 0 100%;order:4}.club-nav button{flex:1;font-size:13px}
+ #card-detail .player-sheet{display:flex;flex-direction:column;gap:12px}
+ #card-detail .player-sheet>div:first-child{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;align-items:center}
+ #card-detail .card.big{grid-row:1/5}
+ #card-detail .player-sheet>div:first-child p,#card-detail .player-sheet>div:first-child h3{margin:0;font-size:12px}
+ #card-dialog .dialog-card{padding:6px 12px 16px}.binder-nav{font-size:12px}.binder-nav button{font-size:12px;padding:6px 8px}
+ .binder-controls>*{min-width:0;flex:1 1 42%}
+ .detail-tabs button{font-size:12px;padding:6px}
+}

@@ -1,0 +1,77 @@
+import os,json
+from pathlib import Path
+from urllib.parse import urlparse
+from playwright.sync_api import sync_playwright
+# Use a clean Chromium profile. All launcher and cloud routes are mocked.
+with sync_playwright() as pw:
+ b=pw.chromium.launch(headless=True)
+ errors=[]
+ def setup(folder,width=1250,height=800):
+  def handle(r):
+   u=urlparse(r.request.url)
+   f=Path(folder)/(u.path[1:] or 'index.html')
+   if u.hostname!='localhost':
+    if '/rest/v1/' in u.path:r.fulfill(json=[])
+    else:r.abort()
+   elif u.path=='/api/roster':r.fulfill(path='backup/roster_original.iff')
+   elif u.path.startswith('/api/'):r.fulfill(json={"empty":True,"ok":True})
+   elif f.is_file():r.fulfill(path=f)
+   else:r.fulfill(status=404,body='')
+  p=b.new_page(viewport={"width":width,"height":height},reduced_motion="reduce")
+  p.set_default_timeout(4500)
+  p.on('pageerror',lambda e: errors.append(str(e)+' '+str(e.stack)[:180]))
+  p.route('**/*',handle)
+  p.goto('http://localhost:8989/',wait_until='domcontentloaded')
+  p.wait_for_selector('#nav-cards' if folder=='web' else '.cloud-start',timeout=20000)
+  print(folder,errors[:2],p.locator('body').inner_text()[:70])
+  return p
+ p=setup('app')
+ p.evaluate("""()=>{S.started=true; for(const c of ALL)S.own[c.id]=1;S.line=bestFive(ALL,13).map(c=>c.id);S.tt=S.line.slice(0,3);S.ll=S.line.slice(); go('home')}""")
+ assert p.evaluate("""()=>{
+ const check=(v,m)=>{if(!v)throw Error(m)};
+ check(ALL.every(c=>CardData.full(DB.st[c.id])&&CardData.artId(DB.art[c.id])===c.id),'edition mismatch');
+ check(ALL.filter(c=>extra(c).missing.length).every(c=>c.id==='K2361493'),'unexpected animation fallback');
+ for(const p of PACKS)for(let i=0;i<60;i++){
+  const box=rip(p),players=box.filter(c=>!c.item);
+  check(box.length===p.k&&players.length>0&&players.length<box.length,'pack');
+  check(!p.min||players.some(c=>GO.indexOf(c.g)>=GO.indexOf(p.min)),'minimum');
+ }
+ for(const p of realPacks())check(ripReal(p,true).some(c=>p.c.includes(c)),'featured guarantee');
+ const c=BY.K231013, id=c.id;
+ check(!Gear.can(c,0)&&Gear.can(c,1),'arrows');
+ const b=Gear.item('badge:2:1');Gear.collect(b);
+ const click=key=>{A.consumeBadge({dataset:{id,k:key}});document.querySelector('dialog[open] .go')?.click()};
+ click(b.key);check(upped(c).b[1]==='2'&&!S.gear.stock[b.key],'level up');
+ click(b.key);check(upped(c).b[1]==='2','double spend');
+ Gear.collect(Gear.item('badge:4:1'));click('badge:4:1');
+ check(upped(c).b[1]==='4'&&!Gear.can(c,1)&&c.b[1]==='1','HOF');
+ Gear.collect(Gear.item('badge:4:0'));click('badge:4:0');check(S.gear.stock['badge:4:0']===1,'locked badge spent');
+ S.gear.made=[{brand:2,r:3,left:6,mods:{7:4}},{brand:1,r:1,left:2,mods:{7:4}}];
+ A.wear({dataset:{id,i:'0'}});check(!document.querySelector('dialog[open]'),'brand');
+ const old=tuned(c).a[7];A.wear({dataset:{id,i:'1'}});document.querySelector('dialog[open] .go').click();
+ check(tuned(c).a[7]===old+4&&forGame(c,true).a[7]===74,'shoe');
+ const g={me:{cards:[c,c]}};Gear.afterGame(g);check(S.gear.worn[id].left===1,'countdown');
+ Gear.afterGame(g);check(!S.gear.worn[id]&&tuned(c).a[7]===old,'expired');
+ S.gear.worn[id]={brand:1,r:4,left:null,mods:{7:2}};Gear.afterGame(g);check(S.gear.worn[id].left===null,'diamond');
+ for(const v of ['gear','packs','coach','set','lineup','coll','auction','home'])go(v);
+ return true;
+ }""")
+ print('gear, scans, badges and packs OK',errors)
+ assert not errors,errors
+ p.close()
+ p=setup('web',390,844)
+ p.wait_for_function("!document.body.innerText.includes('Loading listings')",timeout=20000)
+ p.locator('#nav-cards').click()
+ print('cards',p.locator('#binder-results .card').count(),errors[:3])
+ p.locator('#collection-search').fill('2362883')
+ p.locator('#binder-results .card').first.click()
+ p.locator('[data-tab=badges]').click()
+ print('badges',p.locator('.badge-cell').count(),p.locator('.up-arrow').count(),p.evaluate("()=>[document.documentElement.scrollWidth,innerWidth,document.querySelector('#card-dialog').scrollWidth,document.querySelector('#card-dialog').clientWidth]"))
+ assert p.locator('.badge-cell').count()==64 and p.locator('.up-arrow').count()==9
+ for tab in ['tendencies','animations','ratings']:
+  p.locator('[data-tab='+tab+']').click()
+  print(tab,p.locator('#card-detail section').inner_text()[:70])
+ p.locator('.dialog-x').click()
+ p.locator('#nav-market').click()
+ assert not errors,errors
+ b.close()

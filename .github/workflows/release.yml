@@ -19,6 +19,8 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Resolve release version
         id: version
@@ -32,6 +34,21 @@ jobs:
           }
           "tag=$tag" >> $env:GITHUB_OUTPUT
 
+      - name: Prepare release notes and validate the shared catalog
+        shell: pwsh
+        env:
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          $file = "packaging/notes/$env:RELEASE_TAG.md"
+          $notes = if (Test-Path -LiteralPath $file) { Get-Content -LiteralPath $file -Raw } else { "## Changes in $env:RELEASE_TAG" }
+          $last = git tag --merged HEAD --sort=-version:refname --list 'v*' | Where-Object { $_ -ne $env:RELEASE_TAG } | Select-Object -First 1
+          $range = if ($last) { "$last..HEAD" } else { 'HEAD' }
+          $changes = git log --no-merges --format='- %s (%h)' $range
+          @($notes, '', '### Commit history', '', $changes) | Set-Content -Encoding utf8 -Path RELEASE.md
+          foreach ($file in 'card-view.js','card-view.css','synced_card_data.json') {
+            if ((Get-FileHash "app/$file").Hash -ne (Get-FileHash "web/$file").Hash) { throw "Run python web/build_assets.py to sync $file" }
+          }
+
       - name: Build installer ZIP
         shell: pwsh
         run: ./packaging/Build-Release.ps1
@@ -42,6 +59,7 @@ jobs:
           tag_name: ${{ steps.version.outputs.tag }}
           target_commitish: ${{ github.sha }}
           name: MyTEAM Revival 2K23 ${{ steps.version.outputs.tag }}
+          body_path: RELEASE.md
           generate_release_notes: true
           fail_on_unmatched_files: true
           files: dist/MyTEAM-Revival-2K23-Setup.zip

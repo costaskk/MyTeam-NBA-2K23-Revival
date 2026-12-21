@@ -49,7 +49,7 @@ let fillEV; function costs(p) {   // what a pack is worth on average, times 1.35
   const one = r(4 * fillEV + HIT(p) * ev), dl = Math.max(one * 1.6, r(4 * fillEV + ev) * 1.1); return p.cost = { one, dlx: Math.ceil(dl / 250) * 250, opt: r(top * 1.1), b10: Math.ceil((one * 9 + dl) / 500) * 500, b20: Math.ceil((one * 17 + r(top)) / 500) * 500 };
 }
 const tiers = p => { const t = p.c.reduce((a, c) => a + wt(p, c), 0), o = {}; p.c.forEach(c => o[c.g] = (o[c.g] || 0) + wt(p, c) / t * 100); return Object.entries(o).sort((a, b) => GO.indexOf(b[0]) - GO.indexOf(a[0])); };
-const ripReal = (p, sure) => { const r = [filler(), filler(), filler(), filler()]; r.push(sure || Math.random() < HIT(p) ? drawFrom(p) : filler()); return r.sort((a, b) => a.o - b.o || sum(a) - sum(b)); };
+const ripReal = (p, sure) => { const r = sure||Math.random()<.28?[filler()]:[]; r.push(sure || Math.random() < HIT(p) ? drawFrom(p) : filler()); return Gear.pack(r,5); };
 
 // ---------- rotation ----------
 // One promo a day in release order, each stays three days. A season pack every week, a flash option pack every six hours, End Game class on weekends.
@@ -76,12 +76,12 @@ function packCard(x) {
 let calOpen = false;
 V.packs = () => {
   tick0(); const L = onSale(), held = Object.entries(S.held || {}), wait = held.length || S.free || optS().length || S.daily !== today();
-  const core = p => `<article class="pk core" style="--a:${COREW[p.id][0]};--b:${COREW[p.id][1]}"><div class="pkw">${wrapArt(coreP(p))}</div><div class="pkt"><h3>${p.n}</h3><p>${p.k} cards${p.min ? `, at least one ${GEMS[p.min][0]} or better` : ''}</p><div class="odds" role="img" aria-label="Pack odds">${Object.entries(p.odds).map(([g, w]) => `<i style="width:${w}%;background:${GEMS[g][1]}"></i>`).join('')}</div><details class="odl"><summary>Odds per card</summary>${Object.entries(p.odds).reverse().map(([g, w]) => `${GEMS[g][0]} ${w}%`).join('<br>')}</details><button class="go" data-a="buy" data-k="${p.id}" ${S.mt < p.c ? 'disabled' : ''}>${fmt(p.c)} MT</button></div></article>`;
+  const core = p => `<article class="pk core" style="--a:${COREW[p.id][0]};--b:${COREW[p.id][1]}"><div class="pkw">${wrapArt(coreP(p))}</div><div class="pkt"><h3>${p.n}</h3><p>${p.k} cards · ${p.min?(p.k===3?"2":"2–3"):"1–2"} players plus consumables${p.min ? `, at least one ${GEMS[p.min][0]} or better` : ''}</p><div class="odds" role="img" aria-label="Pack odds">${Object.entries(p.odds).map(([g, w]) => `<i style="width:${w}%;background:${GEMS[g][1]}"></i>`).join('')}</div><details class="odl"><summary>Odds per standard player</summary>${Object.entries(p.odds).reverse().map(([g, w]) => `${GEMS[g][0]} ${w}%`).join('<br>')}</details><button class="go" data-a="buy" data-k="${p.id}" ${S.mt < p.c ? 'disabled' : ''}>${fmt(p.c)} MT</button></div></article>`;
   return `<div class="row sp"><h1>Pack market</h1><span class="row"><label class="row dim" style="gap:8px">Cutscenes <select id="cutm" aria-label="Cutscenes">${[['full', 'full'], ['short', 'short'], ['off', 'off']].map(([k, n]) => `<option value="${k}" ${(S.cut || 'full') === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label><label class="row dim" style="gap:8px">Sound <input id="vol" type="range" min="0" max="1" step=".05" value="${Snd.vol()}" aria-label="Sound volume" style="width:110px;padding:0"></label></span></div>
   ${wait ? `<div class="wait mt">${S.daily !== today() ? `<button class="wtb" data-a="free">${wrapArt(coreP(FREE), 'xs')}<span><b>Daily free pack</b>Open it</span></button>` : ''}${S.free ? `<button class="wtb" data-a="freeD">${wrapArt(coreP(PACKS[1]), 'xs')}<span><b>${S.free} free Deluxe Pack${S.free > 1 ? 's' : ''}</b>Open one</span></button>` : ''}${optS().length ? `<button class="wtb" data-a="opt"><img alt="" src="look/fx/ring.webp" style="width:60px"><span><b>${esc(optS()[0].t)}</b>Choose your card</span></button>` : ''}${held.map(([k, n]) => `<button class="wtb" data-a="heldopen" data-k="${k}">${wrapArt(heldArt(heldP(k)), 'xs')}<span><b>${n} ${esc(heldName(heldP(k)))}${n > 1 ? 's' : ''} earned</b>Open one</span></button>`).join('')}</div>` : ''}
   <h2 class="mt">On sale now</h2><p>The packs NBA 2K23 released, back in their original order. A new one arrives every day and stays for three.</p><div class="pks mt">${L.map(packCard).join('')}</div>
   <h2 class="mt">Always available</h2><div class="pks three mt">${PACKS.map(core).join('')}</div>
-  <div class="row sp mt"><h2>Release calendar</h2><button data-a="cal">${calOpen ? 'Show the next six' : `Show all ${promos().length}`}</button></div><div class="cal mt">${promos().map(p => [p, dropDay(p)]).filter(([, d]) => d > 0).sort((a, b) => a[1] - b[1]).slice(0, calOpen ? 999 : 6).map(([p, d]) => `<button data-a="pkset" data-k="${esc(p.id)}">${wrapArt(p, 'xs')}<span><b>${esc(p.n)}</b>Season ${p.se}<br>${d === 1 ? 'Tomorrow' : new Date(mid() + d * DAY + HOUR * 2).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}</span></button>`).join('')}</div>`;
+  ${Gear.packs()}<div class="row sp mt"><h2>Release calendar</h2><button data-a="cal">${calOpen ? 'Show the next six' : `Show all ${promos().length}`}</button></div><div class="cal mt">${promos().map(p => [p, dropDay(p)]).filter(([, d]) => d > 0).sort((a, b) => a[1] - b[1]).slice(0, calOpen ? 999 : 6).map(([p, d]) => `<button data-a="pkset" data-k="${esc(p.id)}">${wrapArt(p, 'xs')}<span><b>${esc(p.n)}</b>Season ${p.se}<br>${d === 1 ? 'Tomorrow' : new Date(mid() + d * DAY + HOUR * 2).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}</span></button>`).join('')}</div>`;
 };
 After.packs = () => { $('#cutm').onchange = e => { S.cut = e.target.value; save(); }; $('#vol').onchange = e => { S.snd = +e.target.value; save(); Snd.play('packpreview-gold'); }; ['open-special-pack', 'open-pack'].forEach(n => Snd.vol() && Snd.load(n)); };
 Object.assign(A, {
@@ -96,7 +96,7 @@ Object.assign(A, {
 });
 
 // ---------- opening ----------
-const CUTS = ['amethyst', 'diamond', 'pink', 'opal', 'dark'], isTop = c => CUTS.includes(c.g) || c.g === 'fa' && c.o >= 90, gq = c => c.g === 'fa' ? gemOf(c.o) : c.g;
+const CUTS = ['amethyst', 'diamond', 'pink', 'opal', 'dark'], isTop = c => !c.item && (CUTS.includes(c.g) || c.g === 'fa' && c.o >= 90), gq = c => c.g === 'fa' ? gemOf(c.o) : c.g;
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches, nap = ms => new Promise(r => setTimeout(r, ms));
 // Sparks and shards on one canvas.
 const Fx = {
@@ -136,7 +136,7 @@ const Show = {
   async turn(e, c, isNew, quick) {
     if (e.dataset.on) return; e.dataset.on = 1; const q = gq(c), r = () => { const b = e.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; };
     if (isTop(c) && !quick && (S.cut || 'full') !== 'off') { this.busy = true; await this.cut(c, isNew); this.busy = false; } else if (!quick) this.play(isTop(c) ? `pack-player-reveal-${{ pink: 'pink-diamond', opal: 'galaxy-opal', dark: 'dark-matter' }[q] || q}-hide` : ['gold', 'emerald', 'sapphire', 'ruby'].includes(q) ? `pack-player-flip-${q}` : 'pack-flip-card-generic', { v: .8 });
-    e.querySelector('.ft').innerHTML = card(c, { a: 'nop' }) + (isNew ? '<em class="nw">New</em>' : ''); wantArt([c]); e.classList.add('on'); e.classList.remove('top'); if (!quick || isTop(c)) { const [x, y] = r(); setTimeout(() => Fx.burst(x, y, pal(q), quick ? 14 : GO.indexOf(q) > 4 ? 46 : 20, { v: 420, s: 7, k: 1 }), 180); }
+    e.querySelector('.ft').innerHTML = c.item ? Gear.face(c) : card(c, { a: 'nop' }) + (isNew ? '<em class="nw">New</em>' : ''); if(!c.item)wantArt([c]); e.classList.add('on'); e.classList.remove('top'); if (!quick || isTop(c)) { const [x, y] = r(); setTimeout(() => Fx.burst(x, y, pal(q), quick ? 14 : GO.indexOf(q) > 4 ? 46 : 20, { v: 420, s: 7, k: 1 }), 180); }
   },
   async cards(p, cards, news, o) {
     const n = cards.length, box = n > 10; this.theme(p); const idx = cards.map((_, i) => i), top = box ? idx.filter(i => isTop(cards[i])) : idx, low = box ? idx.filter(i => !isTop(cards[i])) : [];
@@ -150,8 +150,8 @@ const Show = {
     });
   },
   sum(p, cards, news) {
-    const b = cards.slice().sort((a, c) => c.o - a.o || sum(c) - sum(a))[0], dup = cards.filter((c, i) => !news[i]), v = dup.reduce((a, c) => a + Math.round(price(c) * QS), 0), a = p.again, can = a && S.mt >= costs(p)[a.dataset.f] && a.dataset.f !== 'opt';
-    return `<span><b>Best pull: ${b.o} ${esc(b.n)}, ${GEMS[b.g][0]}.</b> <span class="dim">${news.filter(Boolean).length} new of ${cards.length}.</span></span><span class="row">${dup.length ? `<button data-k="sell">Quick sell ${dup.length} duplicate${dup.length > 1 ? 's' : ''} for ${fmt(v)} MT</button><button data-k="auction">Send duplicates to My Auctions</button>` : ''}${can ? `<button data-k="more">Open another, ${fmt(costs(p)[a.dataset.f])} MT</button>` : ''}<button class="go" data-k="done">Done</button></span>`;
+    const players=cards.filter(c=>!c.item), items=cards.length-players.length; if(!players.length)return `<span><b>${items} consumables added to your locker.</b></span><button class="go" data-k="done">Done</button>`; const b = players.sort((a, c) => c.o - a.o || sum(c) - sum(a))[0], dup = cards.filter((c, i) => !news[i]), v = dup.reduce((a, c) => a + Math.round(price(c) * QS), 0), a = p.again, can = a && S.mt >= costs(p)[a.dataset.f] && a.dataset.f !== 'opt';
+    return `<span><b>Best pull: ${b.o} ${esc(b.n)}, ${GEMS[b.g][0]}.</b> <span class="dim">${news.filter(Boolean).length-items} new players · ${items} consumables.</span></span><span class="row">${dup.length ? `<button data-k="sell">Quick sell ${dup.length} duplicate${dup.length > 1 ? 's' : ''} for ${fmt(v)} MT</button><button data-k="auction">Send duplicates to My Auctions</button>` : ''}${can ? `<button data-k="more">Open another, ${fmt(costs(p)[a.dataset.f])} MT</button>` : ''}<button class="go" data-k="done">Done</button></span>`;
   },
   bind(p, cards, done) {
     const u = this.ui, b = k => u.querySelector(`[data-k=${k}]`); b('done').onclick = () => done(); b('done').focus();
@@ -167,7 +167,7 @@ const Show = {
     if (b('more')) b('more').onclick = () => { done('more'); };
   },
   async run(p, cards, o = {}) {
-    if (this.on) return; this.on = true; const seen = {}; this.news = cards.map(c => { const had = (S.own[c.id] || 0) > 0 || seen[c.id]; seen[c.id] = 1; return !had; }); cards.forEach(add); save(); hud(); let r; this.up();
+    if (this.on) return; this.on = true; const seen = {}; this.news = cards.map(c => { if(c.item)return true; const had = (S.own[c.id] || 0) > 0 || seen[c.id]; seen[c.id] = 1; return !had; }); cards.forEach(c=>c.item?Gear.collect(c):add(c)); save(); hud(); let r; this.up();
     try { if (o.box) await this.box(p, o.box); else if (o.pack) await this.pack(p); r = await this.cards(p, cards, this.news, o); } finally { this.on = false; this.next = null; this.down(); go(view); }
     if (r === 'more') A.buyreal(p.again);
   },

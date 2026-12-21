@@ -94,11 +94,17 @@
   A.cloudUseRemote=()=>{if(!state.conflict)return;const p=state.conflict;state.conflict=null;applyFull(p.save,p.revision);toast('Cloud progress loaded.')};
   A.cloudUseLocal=async()=>{if(!state.conflict)return;const p=state.conflict;state.conflict=null;try{await pushSave(false,p.revision);toast('This device’s progress synced; cloud MT and card ownership were kept.')}catch(e){toast(e.message,1)}};
   A.cloudSync=async()=>{try{const p=await getProfile();await reconcile(p,true);await syncCardCache()}catch(e){toast(e.message,1)}};
-  A.cloudStartOffline=()=>{setSession(null);$('#modal').hidden=true;if(!S.started)starter();else{go(VALID_VIEWS.includes(localStorage.getItem('mtr.local.view.v1'))?localStorage.getItem('mtr.local.view.v1'):'home');resume()}};
+  A.cloudStartOffline=()=>{setSession(null);$('#modal').hidden=true;if(!S.started)starter();else{go(view);resume()}};
   A.cloudStartSignout=async()=>{await A.cloudSignout();renderStartGate()};
   A.cloudStartContinue=async()=>{try{if(state.session){const p=await getProfile();state.revision=p.revision;if(p.save&&!S.started){applyFull(p.save,p.revision);toast('Cloud progress loaded on this device.');return}if(p.save){await reconcile(p);if(state.conflict)return}else if(S.started){await pushSave(true,p.revision)}else{state.ready=true}}$('#modal').hidden=true;if(!S.started)starter();else{go('home');resume()}}catch(e){toast(e.message,1)}};
   A.cloudSignout=async()=>{try{if(state.session)await request(`${baseUrl()}/auth/v1/logout`,{},authHeaders()).catch(()=>{});setSession(null);toast('Signed out. This device’s local save stays here.');if(view==='market')go('market')}catch(e){toast(e.message,1)}};
-  function cardCacheSnapshot() { return {v:4,art:DB.art,st:DB.st,sets:DB.sets,an:DB.an}; }
+  function cardCacheSnapshot() {
+    // Every installation has the release library. Sync just the owner's changes.
+    const seed=Library.seed, delta={v:4,sets:DB.sets};
+    for(const k of ['art','st','an'])delta[k]=Object.fromEntries(Object.entries(DB[k]).filter(([id,v])=>
+      JSON.stringify(v)!==JSON.stringify(seed[k]?.[id])));
+    return delta;
+  }
   function packCache(data) {
     const json=JSON.stringify(data);
     if(json.length<1700000)return data;
@@ -115,7 +121,7 @@
     const remote=raw?.gz?JSON.parse(pako.ungzip(Uint8Array.from(atob(raw.gz),c=>c.charCodeAt(0)),{to:'string'})):raw;
     const merged=CardData.merge(Library.seed,remote,cardCacheSnapshot());
     DB=merged;Object.entries(DB.st).forEach(([id,x])=>{if(BY[id])exact(BY[id],x)});
-    const hash=stable(merged), payload=hash!==stable(remote)?packCache(merged):null;
+    const delta=cardCacheSnapshot(), hash=stable(delta), payload=hash!==stable(remote)?packCache(delta):null;
     await api('cache',DB);
     if(payload && owner===state.session?.user?.id)await authorizedRpc('save_my_card_data',{p_data:payload});
     state.cardCacheHash=hash;
@@ -131,7 +137,14 @@
   function queue2KDBPages(keys,label){if(Library.scanning)return toast('Pause the current scan first.');const known=new Set(jobs),added=[];keys.forEach(k=>{if(!known.has(k)){jobs.push(k);known.add(k);added.push(k)}});if(!added.length){toast('Your 2KDB cache is already complete for these cards.');return}toast(`${added.length.toLocaleString()} 2KDB ${label} queued. Requests run one at a time with the launcher’s 1.2 second pause.`);const total=added.length,progress=document.getElementById('2kdb-sync-progress');let done=0;const timer=setInterval(()=>{if(progress)progress.textContent=dead?`Stopped by the 2KDB response. ${done.toLocaleString()} of ${total.toLocaleString()} completed; the saved cache is safe.`:`${Math.max(done,total-jobs.length).toLocaleString()} of ${total.toLocaleString()} ${label} pages completed.`;if(!working&&!jobs.length){if(progress)progress.textContent=`2KDB sync finished. ${total.toLocaleString()} ${label} pages processed.`;clearInterval(timer)}},1000);work()}
   A.cloudSyncAllArt=()=>queue2KDBPages(SETN.map((_,i)=>`s${i}`).filter(k=>!DB.sets[k.slice(1)]), 'collection art');
   A.cloudSyncOwnedStats=()=>A.scanMissing({dataset:{k:'owned'}});
-  window.MTCloud={startGate(){if(state.session?.user)return false;renderStartGate();return true},resumeCloud,renderHud,quickSellPackDuplicates,scheduleCardCache,scheduleSave(){if(!state.session||!state.ready)return;clearTimeout(state.timer);state.timer=setTimeout(()=>{if(state.busy){state.pending=true;return}syncSave().catch(e=>{if(/save_conflict|40001/i.test(e.message))syncNow().catch(x=>toast(x.message,1));else if(!/invalid refresh token|refresh token not found|invalid_grant|cloud session expired/i.test(e.message))toast('Cloud sync paused: '+e.message,1)})},1200)}};
+  window.MTCloud={async finishPending(){
+    if(!state.session||!state.ready)return;
+    const until=Date.now()+3200;
+    while(state.busy&&Date.now()<until)await new Promise(r=>setTimeout(r,80));
+    if(state.busy||!state.timer)return;
+    clearTimeout(state.timer);state.timer=0;
+    await Promise.race([syncSave().catch(()=>{}),new Promise(r=>setTimeout(r,3000))]);
+  },startGate(){if(state.session?.user)return false;renderStartGate();return true},resumeCloud,renderHud,quickSellPackDuplicates,scheduleCardCache,scheduleSave(){if(!state.session||!state.ready)return;clearTimeout(state.timer);state.timer=setTimeout(()=>{state.timer=0;if(state.busy){state.pending=true;return}syncSave().catch(e=>{if(/save_conflict|40001/i.test(e.message))syncNow().catch(x=>toast(x.message,1));else if(!/invalid refresh token|refresh token not found|invalid_grant|cloud session expired/i.test(e.message))toast('Cloud sync paused: '+e.message,1)})},1200)}};
   async function syncSave(){if(!state.session||!state.ready||state.busy)return;state.busy=true;try{const d=await pushSave(false,state.revision);if(view==='auction')drawAuctions()}finally{state.busy=false;if(state.pending){state.pending=false;window.MTCloud.scheduleSave()}}}
   async function resumeCloud(){if(!state.session||!S?.started||!configured())return;try{await syncCardCache().catch(()=>{});const p=await getProfile();const local=cloneSave(),previous=read(snapKey(),null),l=stable(local),r=p.save?stable(p.save):null,old=previous?stable(previous):null;if(!p.save){await pushSave(true,p.revision);toast('This device’s progress uploaded to your cloud profile.');return}if(l===r){snapStore(p.save,p.revision);return}if(old&&l===old&&r!==old){applyFull(p.save,p.revision,true);return}if(old&&r===old&&l!==old){await pushSave(false,p.revision);return}conflictPrompt(p)}catch(e){if(!state.session&&/cloud session expired/i.test(e.message))return;toast('Cloud profile needs attention: '+e.message,1)}}
   window.addEventListener('DOMContentLoaded',()=>setTimeout(renderAccount,600));
