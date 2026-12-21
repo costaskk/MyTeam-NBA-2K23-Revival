@@ -7,7 +7,13 @@ const squadC = {}, squad = (t, k) => squadC[t + '/' + k] || (squadC[t + '/' + k]
 const domKey = (t, k) => k * 100 + t, domWon = k => TEAMS.filter((_, t) => S.dom[domKey(t, k)]).length, domStars = () => Object.values(S.dom).reduce((a, b) => a + b, 0);
 const tierOpen = (t, k) => !k || !!S.dom[domKey(t, k - 1)];
 // Opponents always bring 13 players, so nobody from the default roster is left on their bench.
-function full13(cards) { const L = cards.slice(0, 13), o = Math.min(...L.map(c => c.o)); if (L.length >= 13) return L; const pool = ALL.filter(c => c.o <= o && c.o >= o - 4); while (L.length < 13 && pool.length) { const c = pool.splice(rnd(pool.length), 1)[0]; if (!L.some(x => x.n === c.n)) L.push(c); } return L; }
+function full13(cards) { const L = cards.filter((c,i,a)=>a.findIndex(x=>x.n===c.n)===i).slice(0,13), o = L.length?Math.min(...L.map(c => c.o)):75; if (L.length >= 13) return L; const pool = ALL.filter(c => c.o <= o && c.o >= o - 4); while (L.length < 13 && pool.length) { const c = pool.splice(rnd(pool.length), 1)[0]; if (!L.some(x => x.n === c.n)) L.push(c); }
+  if(L.length<13) for(const c of ALL.slice().sort((a,b)=>Math.abs(a.o-o)-Math.abs(b.o-o))) {
+    if(!L.some(x=>x.n===c.n))L.push(c);
+    if(L.length===13)break;
+  }
+  return L;
+}
 
 // ---------- time ----------
 const DAY = 864e5, HOUR = 36e5, mid = (d = new Date()) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();

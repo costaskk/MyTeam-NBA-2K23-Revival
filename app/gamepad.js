@@ -5,7 +5,7 @@
   const guide = document.createElement('aside');
   guide.id = 'pad-guide';
   document.body.append(guide);
-  const scope = () => $('dialog[open]') || $('#show:not([hidden])') || $('#modal:not([hidden])') || document.body;
+  const scope = () => Array.from(document.querySelectorAll('dialog[open]')).at(-1) || $('#show:not([hidden])') || $('#modal:not([hidden])') || document.body;
   const selector = 'button,a[href],input,select,textarea,summary,[role=button],.ac,.dr,.opc,[tabindex="0"]';
   const usable = e => e && !e.matches(':disabled,[data-a=nop],.fc.on:not(.opc,.selectable),.ac.on,.wl2 .fc,[aria-disabled=true]') &&
     !e.closest('[inert],[hidden]') && e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden';
@@ -162,7 +162,8 @@
     if (!el || !padMode && !wasFocused) return;
     if (moved) return move(el,list,x,y);
     if (!tap(0)) return;
-    if (el.matches('select,input[type=range],input[type=number]')) editing=el;
+    if (el.matches('.move-field select')) el.parentElement.querySelector('button').click();
+    else if (el.matches('select,input[type=range],input[type=number]')) editing=el;
     else if (el.matches('textarea,input:not([type=checkbox],[type=radio],[type=button],[type=file],[type=submit])')) keyboard(el);
     else el.click();
   }

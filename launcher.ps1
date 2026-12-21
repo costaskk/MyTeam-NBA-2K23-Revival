@@ -202,6 +202,29 @@ function Stop-Auto { if ($script:Auto -and -not $script:Auto.HasExited) { $f = J
 function Test-Running { [bool](Get-Process -Name 'NBA2K23' -ErrorAction SilentlyContinue) }
 
 $types = @{ '.html'='text/html; charset=utf-8'; '.js'='text/javascript; charset=utf-8'; '.css'='text/css; charset=utf-8'; '.png'='image/png'; '.jpg'='image/jpeg'; '.webp'='image/webp'; '.ogg'='audio/ogg'; '.json'='application/json' }
+# Optional public-page reader. Choose a client before the request, never retry a refusal.
+$readerPath = Join-Path $App 'read-card.py'
+$readerPython = (Get-Command python.exe -CommandType Application -ErrorAction SilentlyContinue | Where-Object { $_.Source -notmatch '\\WindowsApps\\' } | Select-Object -First 1).Source
+function Read-PublicCard([string]$number) {
+  if ($number -notmatch '^23[0-9]{3,7}$') { throw 'Invalid NBA 2K23 ID.' }
+  $proc = New-Object Diagnostics.Process
+  $proc.StartInfo.FileName = $readerPython
+  $proc.StartInfo.Arguments = '-I "' + $readerPath + '" ' + $number
+  $proc.StartInfo.UseShellExecute = $false
+  $proc.StartInfo.CreateNoWindow = $true
+  $proc.StartInfo.RedirectStandardOutput = $true
+  $buf = New-Object IO.MemoryStream
+  try {
+    [void]$proc.Start()
+    $copy = $proc.StandardOutput.BaseStream.CopyToAsync($buf)
+    if (-not $proc.WaitForExit(22000)) { $proc.Kill(); throw '2KDB request timed out.' }
+    $copy.Wait()
+    if ($proc.ExitCode -eq 12) { $script:readerPython = $null; return }
+    if ($proc.ExitCode -ge 300) { throw "2KDB HTTP $($proc.ExitCode)" }
+    if ($proc.ExitCode -ne 0) { throw 'Public player page unavailable.' }
+    return ,$buf.ToArray()
+  } finally { $proc.Dispose(); $buf.Dispose() }
+}
 function Send-Bytes($ctx, [byte[]]$b, $type, $code = 200) {
   $r = $ctx.Response; $r.StatusCode = $code; $r.ContentType = $type; $r.Headers['Cache-Control'] = $(if ($type -in 'image/webp', 'audio/ogg') { 'max-age=604800' } else { 'no-store' })
   $r.ContentLength64 = $b.Length; $r.OutputStream.Write($b, 0, $b.Length); $r.Close()
@@ -247,7 +270,15 @@ while ($true) {
       }
       'POST /api/cache' {
         $b = Read-Body $ctx; if ($b.Length -lt 10) { throw 'empty cache refused' }
-        [IO.File]::WriteAllBytes((Join-Path $Save '2kdb_cache.json'), $b); Send-Json $ctx @{ ok = $true }
+        $cachePath = Join-Path $Save '2kdb_cache.json'
+        $tmp = "$cachePath.tmp"
+        [IO.File]::WriteAllBytes($tmp,$b)
+        if ([IO.File]::Exists($cachePath)) {
+          $old = Join-Path $Save 'pre-v4-card-cache.json'
+          if (-not [IO.File]::Exists($old)) { [IO.File]::Copy($cachePath,$old) }
+          [IO.File]::Replace($tmp,$cachePath,"$cachePath.previous")
+        } else { [IO.File]::Move($tmp,$cachePath) }
+        Send-Json $ctx @{ ok = $true }
       }
       'GET /api/2kdb' {
         # Reads one public set or card page at a time, never the site's /api/ (its robots.txt asks for that).
@@ -255,6 +286,11 @@ while ($true) {
         if ($p -notmatch "^/(player/\d{5,9}|collections/23/[A-Za-z0-9_%'.()!*~-]+/[A-Za-z0-9_%'.()!*~-]+)$") { throw 'page not allowed' }
         $wait = 1200 - ((Get-Date) - $script:LastWeb).TotalMilliseconds
         if ($wait -gt 0) { Start-Sleep -Milliseconds ([int]$wait) }
+        if ($readerPython -and (Test-Path $readerPath) -and $p -match '^/player/(23[0-9]{3,7})$') {
+          $script:LastWeb = Get-Date
+          $page = Read-PublicCard $Matches[1]
+          if ($page) { Send-Bytes $ctx $page 'text/plain; charset=utf-8'; continue }
+        }
         $w = [Net.WebRequest]::Create("https://2kdb.net$p"); $w.UserAgent = 'MyTEAM-Revival/1.0 (personal offline launcher)'; $w.Timeout = 15000; $w.AutomaticDecompression = 'GZip, Deflate'
         $w.Accept = 'text/html,application/xhtml+xml'; $w.Headers.Add('Accept-Language', 'en')
         $ms = New-Object IO.MemoryStream; $why = ''

@@ -98,12 +98,39 @@
   A.cloudStartSignout=async()=>{await A.cloudSignout();renderStartGate()};
   A.cloudStartContinue=async()=>{try{if(state.session){const p=await getProfile();state.revision=p.revision;if(p.save&&!S.started){applyFull(p.save,p.revision);toast('Cloud progress loaded on this device.');return}if(p.save){await reconcile(p);if(state.conflict)return}else if(S.started){await pushSave(true,p.revision)}else{state.ready=true}}$('#modal').hidden=true;if(!S.started)starter();else{go('home');resume()}}catch(e){toast(e.message,1)}};
   A.cloudSignout=async()=>{try{if(state.session)await request(`${baseUrl()}/auth/v1/logout`,{},authHeaders()).catch(()=>{});setSession(null);toast('Signed out. This device’s local save stays here.');if(view==='market')go('market')}catch(e){toast(e.message,1)}};
-  function cardCacheSnapshot(){return {v:3,art:DB.art||{},st:DB.st||{},sets:DB.sets||{},an:DB.an||{}}}
-  async function syncCardCache(){if(!state.session?.user||!configured())return;const remote=await authorizedRpc('get_my_card_data',{}),local=cardCacheSnapshot(),an={...(remote?.an||{})};Object.entries(local.an||{}).forEach(([k,v])=>{an[k]={...(an[k]||{}),...(v||{})}});const merged={v:3,art:{...(remote?.art||{}),...(local.art||{})},st:{...(remote?.st||{}),...(local.st||{})},sets:{...(remote?.sets||{}),...(local.sets||{})},an};DB=merged;Object.entries(DB.st).forEach(([id,x])=>{if(BY[id])exact(BY[id],x)});api('cache',DB).catch(()=>{});state.cardCacheHash=stable(cardCacheSnapshot());if(stable(merged)!==stable(remote))await authorizedRpc('save_my_card_data',{p_data:merged})}
-  function scheduleCardCache(){if(!state.session?.user||state.cardCacheTimer)return;if(stable(cardCacheSnapshot())===state.cardCacheHash)return;state.cardCacheTimer=setTimeout(()=>{state.cardCacheTimer=0;syncCardCache().catch(()=>{})},working?60000:2500)}
-  function queue2KDBPages(keys,label){const known=new Set(jobs),added=[];keys.forEach(k=>{if(!known.has(k)){jobs.push(k);known.add(k);added.push(k)}});if(!added.length){toast('Your 2KDB cache is already complete for these cards.');return}toast(`${added.length.toLocaleString()} 2KDB ${label} queued. Requests run one at a time with the launcher’s 1.2 second pause.`);const total=added.length,progress=$('#2kdb-sync-progress');let done=0;const timer=setInterval(()=>{if(progress)progress.textContent=dead?`Stopped by the 2KDB response. ${done.toLocaleString()} of ${total.toLocaleString()} completed; the saved cache is safe.`:`${Math.max(done,total-jobs.length).toLocaleString()} of ${total.toLocaleString()} ${label} pages completed.`;if(!working&&!jobs.length){if(progress)progress.textContent=`2KDB sync finished. ${total.toLocaleString()} ${label} pages processed.`;clearInterval(timer)}},1000);work()}
+  function cardCacheSnapshot() { return {v:4,art:DB.art,st:DB.st,sets:DB.sets,an:DB.an}; }
+  function packCache(data) {
+    const json=JSON.stringify(data);
+    if(json.length<1700000)return data;
+    const zipped=pako.gzip(json);
+    let bytes='';
+    for(let i=0;i<zipped.length;i+=16384)bytes+=String.fromCharCode(...zipped.subarray(i,i+16384));
+    return {v:4,art:{},st:{},gz:btoa(bytes)};
+  }
+  async function syncCardCache(){
+    if(!state.session?.user||!configured())return;
+    const owner=state.session.user.id;
+    const raw=await authorizedRpc('get_my_card_data',{});
+    if(owner!==state.session?.user?.id)return;
+    const remote=raw?.gz?JSON.parse(pako.ungzip(Uint8Array.from(atob(raw.gz),c=>c.charCodeAt(0)),{to:'string'})):raw;
+    const merged=CardData.merge(Library.seed,remote,cardCacheSnapshot());
+    DB=merged;Object.entries(DB.st).forEach(([id,x])=>{if(BY[id])exact(BY[id],x)});
+    const hash=stable(merged), payload=hash!==stable(remote)?packCache(merged):null;
+    await api('cache',DB);
+    if(payload && owner===state.session?.user?.id)await authorizedRpc('save_my_card_data',{p_data:payload});
+    state.cardCacheHash=hash;
+  }
+  function scheduleCardCache(){
+    if(!state.session?.user||state.cardCacheTimer||Library.scanning)return;
+    state.cardCacheTimer=setTimeout(()=>{
+      state.cardCacheTimer=0;
+      if(Library.scanning||stable(cardCacheSnapshot())===state.cardCacheHash)return;
+      syncCardCache().catch(()=>toast('Card library saved locally. Cloud transfer is pending.',1));
+    },working?60000:2500);
+  }
+  function queue2KDBPages(keys,label){if(Library.scanning)return toast('Pause the current scan first.');const known=new Set(jobs),added=[];keys.forEach(k=>{if(!known.has(k)){jobs.push(k);known.add(k);added.push(k)}});if(!added.length){toast('Your 2KDB cache is already complete for these cards.');return}toast(`${added.length.toLocaleString()} 2KDB ${label} queued. Requests run one at a time with the launcher’s 1.2 second pause.`);const total=added.length,progress=document.getElementById('2kdb-sync-progress');let done=0;const timer=setInterval(()=>{if(progress)progress.textContent=dead?`Stopped by the 2KDB response. ${done.toLocaleString()} of ${total.toLocaleString()} completed; the saved cache is safe.`:`${Math.max(done,total-jobs.length).toLocaleString()} of ${total.toLocaleString()} ${label} pages completed.`;if(!working&&!jobs.length){if(progress)progress.textContent=`2KDB sync finished. ${total.toLocaleString()} ${label} pages processed.`;clearInterval(timer)}},1000);work()}
   A.cloudSyncAllArt=()=>queue2KDBPages(SETN.map((_,i)=>`s${i}`).filter(k=>!DB.sets[k.slice(1)]), 'collection art');
-  A.cloudSyncOwnedStats=()=>queue2KDBPages(Object.keys(S.own||{}).filter(id=>id[0]==='K'&&BY[id]&&!DB.st[id]).map(id=>`p${id}`),'card detail');
+  A.cloudSyncOwnedStats=()=>A.scanMissing({dataset:{k:'owned'}});
   window.MTCloud={startGate(){if(state.session?.user)return false;renderStartGate();return true},resumeCloud,renderHud,quickSellPackDuplicates,scheduleCardCache,scheduleSave(){if(!state.session||!state.ready)return;clearTimeout(state.timer);state.timer=setTimeout(()=>{if(state.busy){state.pending=true;return}syncSave().catch(e=>{if(/save_conflict|40001/i.test(e.message))syncNow().catch(x=>toast(x.message,1));else if(!/invalid refresh token|refresh token not found|invalid_grant|cloud session expired/i.test(e.message))toast('Cloud sync paused: '+e.message,1)})},1200)}};
   async function syncSave(){if(!state.session||!state.ready||state.busy)return;state.busy=true;try{const d=await pushSave(false,state.revision);if(view==='auction')drawAuctions()}finally{state.busy=false;if(state.pending){state.pending=false;window.MTCloud.scheduleSave()}}}
   async function resumeCloud(){if(!state.session||!S?.started||!configured())return;try{await syncCardCache().catch(()=>{});const p=await getProfile();const local=cloneSave(),previous=read(snapKey(),null),l=stable(local),r=p.save?stable(p.save):null,old=previous?stable(previous):null;if(!p.save){await pushSave(true,p.revision);toast('This device’s progress uploaded to your cloud profile.');return}if(l===r){snapStore(p.save,p.revision);return}if(old&&l===old&&r!==old){applyFull(p.save,p.revision,true);return}if(old&&r===old&&l!==old){await pushSave(false,p.revision);return}conflictPrompt(p)}catch(e){if(!state.session&&/cloud session expired/i.test(e.message))return;toast('Cloud profile needs attention: '+e.message,1)}}

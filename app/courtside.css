@@ -100,3 +100,28 @@ body.using-pad #show .sui{padding-bottom:18px}
 body.using-pad #main{padding-bottom:100px}
 body.using-pad #modal{scroll-padding-bottom:72px}
 @media(min-width:821px) and (min-height:840px){#modal .player-sheet>div:first-child{position:sticky;top:66px}}
+
+/* Card library and signature editor */
+.scan-tools{margin:16px 0;padding:16px 20px;border:1px solid #55457d;background:linear-gradient(112deg,#282449,#111629)}
+.scan-tools summary{cursor:pointer;color:#eadffd;font:700 19px var(--disp);letter-spacing:.015em}
+.scan-tools p,.scan-state p,.move-editor p{margin:10px 0;line-height:1.55}
+.scan-tools[open] summary{color:var(--gold)}
+#scan-progress{font-variant-numeric:tabular-nums;color:#8ef3bf}
+.scan-state{font-size:13px;margin:12px 0;padding:13px 10px;background:#0d0e20;border:1px solid #3d3a56;border-radius:12px}
+.scan-state strong{color:var(--gold)}.scan-state span{display:inline-block;margin-right:6px}
+.scan-state button{font-size:13px;padding:7px}.scan-state [aria-pressed=true]{border-color:#a6f36a}
+.scanned-tag{position:absolute;z-index:6;left:6px;bottom:6px;display:grid;place-items:center;background:#b4ff9a;color:#161c16;font:900 14px/1 system-ui;width:21px;height:21px;border-radius:50%;box-shadow:0 2px 6px #000b}
+.move-editor fieldset{margin:18px 0;border:1px solid #434460;border-radius:14px;min-width:0;padding:14px;display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,225px),1fr))}
+.move-editor legend{padding:0 9px;color:#cbbaff;font:700 19px var(--disp)}
+.move-field{display:grid;grid-template-columns:minmax(0,1fr) 40px;gap:5px;align-content:start;min-width:0}
+.move-field span,.move-field small{grid-column:1/-1}.move-field span{font-size:14px;font-weight:650}.move-field select{font-size:14px;width:100%;text-overflow:ellipsis}
+.move-field button{font-size:22px;padding:0}.move-field select:has(option:checked:not([value=""])){border-color:#86eeb1;color:#86eeb1}
+.move-field small,.move-warn{color:var(--gold)}
+dialog.move-picker{width:min(580px,94vw);padding:20px;overflow:hidden}
+.move-picker h2{margin:0}.move-picker input{width:100%;margin:12px 0}
+.move-options{max-height:50dvh;overflow:auto;overscroll-behavior:contain;display:grid;gap:7px;grid-template-columns:repeat(auto-fit,minmax(min(100%,185px),1fr));padding:5px}
+.move-options button{text-align:left;overflow-wrap:anywhere;transition:background .15s,transform .15s}
+.move-options button:hover,.move-options button:focus{background:#523c86}
+.move-options [aria-pressed=true]{border-color:var(--grn);background:#173539;color:var(--grn)}
+@media(prefers-reduced-motion:no-preference){dialog.move-picker[open],.move-editor,.scan-tools[open]>.row{animation:move-open .2s ease-out both}
+@keyframes move-open{from{opacity:0;transform:translateY(-9px) scale(.98)}to{opacity:1;transform:none}}}

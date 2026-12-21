@@ -182,7 +182,7 @@ function Step-Settings($Job, $s, $v) {
   if ((Get-Text $v.W .05 .14 .36 .215) -match 'CUSTOMI|2K23 EXPERIENCE') { Press 'down'; Wait-Ms 700; Press 'go'; Wait-Ms 3800 } else { Press 'down'; Wait-Ms 700 }; $true
 }
 
-function Test-Lineup($W, $Names) { $hit = 0; $seen = @($W | Where-Object { $_.x -gt .60 -and $_.x -lt .78 -and $_.y -gt .41 -and $_.y -lt .80 } | ForEach-Object { Get-Plain $_.t }); foreach ($n in @($Names)[0..4]) { $l = Get-Plain ($n -split ' ', 2)[-1]; $f = Get-Plain ($n -split ' ', 2)[0]; foreach ($q in $seen) { if ($q.Length -gt 2 -and ((Get-Edit $q $l) -le [math]::Floor($l.Length * .34) -or $q -eq $f)) { $hit++; break } } }; $hit }
+function Test-Lineup($W, $Names, $x0=.60, $x1=.78) { $hit = 0; $seen = @($W | Where-Object { $_.x -gt $x0 -and $_.x -lt $x1 -and $_.y -gt .41 -and $_.y -lt .80 } | ForEach-Object { Get-Plain $_.t }); foreach ($n in @($Names)[0..4]) { $l = Get-Plain ($n -split ' ', 2)[-1]; $f = Get-Plain ($n -split ' ', 2)[0]; foreach ($q in $seen) { if ($q.Length -gt 2 -and ((Get-Edit $q $l) -le [math]::Floor($l.Length * .34) -or $q -eq $f)) { $hit++; break } } }; $hit }
 function Open-Match($Job) {
   $other = 0; $down = 0; $tell = 0; $t0 = Get-Ms; $same = 0; $last = ''
   while ((Get-Ms) - $t0 -lt 420000) {
@@ -195,7 +195,18 @@ function Open-Match($Job) {
       'playnow' { Say 'menu' 'Opening Quick Play.'; $other = 0; if ($same -ge 3) { Press 'left'; Wait-Ms 500; Press 'left'; Wait-Ms 500; Press 'left'; Wait-Ms 500 }; Press 'go'; Wait-Ms 3500 }
       'teams' {
         Say 'teams' 'Choosing the teams.'; if ((Set-Matchup $Job) -ne 'ok') { return 'lost' }
-        $hit = 0; for ($i = 0; $i -lt 4 -and $hit -lt 2; $i++) { $v = Look; if ($v) { $hit = [math]::Max($hit, (Test-Lineup $v.W $Job.me)) }; if ($hit -lt 2) { Wait-Ms 700 } }
+        $hit = 0; $opponentHit = 0
+        for ($i = 0; $i -lt 4 -and $hit -lt 2; $i++) {
+          $v = Look
+          if ($v) {
+            $hit = [math]::Max($hit, (Test-Lineup $v.W $Job.me))
+            $opponentHit = [math]::Max($opponentHit, (Test-Lineup $v.W $Job.opp .22 .40))
+          }
+          if ($hit -lt 2) { Wait-Ms 700 }
+        }
+        # The away panel can be obscured. Log its OCR result without changing the menu sequence.
+        $script:St.opponentNamesSeen = $opponentHit
+        Write-Log "Starting lineup name matches: home $hit/5, away $opponentHit/5"
         if ($hit -lt 2) { return 'roster' }
         Say 'loading' 'Both teams are set. Starting the game.'; Press 'go'; return 'ok'
       }

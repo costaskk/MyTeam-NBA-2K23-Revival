@@ -66,6 +66,17 @@ Connect a standard gamepad, focus the Windows app and press a button.
 
 Press **A** on a text field for the on-screen keyboard. For lists and numbers, press **A**, change the value with the D-pad and press **A** or **B** to finish. Outside clicks dismiss player details and transaction confirmations.
 
+## Card library and animation editor
+
+Open **Collection → Card library → Scan all missing** to fill missing player records. Choose **Owned only** or **Current filters** for a smaller batch. A full scan reads one public 2KDB player page for ratings, badges, tendencies, hot zones, signatures and any published duo boost. The queue runs one request at a time. Pause and start again to skip completed records. A refusal or challenge stops the queue. The launcher can use an existing Python installation with Requests, or its Windows reader when Python or Requests is absent.
+
+- **Hide scanned & reviewed** hides cards with ratings, tendencies and animations, as well as cards explicitly marked reviewed. A **Full scan** also has badge levels and a Triple Threat Style. Scan completion describes source coverage. The animation editor separately flags any unknown code mappings.
+- **Scan this card** refreshes a specific edition even if it is marked reviewed. Search by the number on a 2KDB player URL to distinguish identical names and overalls. Rebuild lists accept those URLs or IDs. Ambiguous names stay in the input for review.
+- **Export library** saves card data only. **Import saved pages or library** accepts multiple saved player HTML pages or a library JSON file in one selection. Copying individual tabs also works when the card ID is present.
+- **Player → Animations** lets you select a style by name or game code. The search button opens a searchable picker. Changes save per edition for your own team and take effect on the next launch. **Reset this card** restores the original settings. Very Quick, Very Slow and Free Throw 20 use inferred codes. Unmapped moves retain a roster fallback. Some players lack a unique face scan or use a positional template.
+
+Before a game starts, Revival reopens its prepared roster and checks players, ratings, badge levels, tendencies, hot zones, assigned animations and dunk packages on both sides. Game codes can be checked in the file even when the visible animation still needs confirmation in play.
+
 ## Courts and balls
 
 Clutch Time uses its own arena and floor. Your chosen home court stays saved for regular five-on-five games. After Clutch Time, review the team, clock and score for detected three- and four-point changes. If a shot beyond the four-point line scored only three, mark it once to add the missing point. A scoreboard change alone cannot identify the shooter's position.
@@ -85,6 +96,8 @@ Check [GitHub Releases](https://github.com/costaskk/MyTeam-NBA-2K23-Revival/rele
 - Web companion: `web/`
 - Supabase schema and auction logic: `supabase/migrations/`
 
-Create a version tag such as `v1.0.1` and push it to publish a GitHub Release. The release workflow builds the Windows setup ZIP and attaches it automatically.
+Run `node tools/update-card-library.js` from the project root after new scans. It exports the shared card fields to the desktop and companion catalogs. Review and commit both catalogs with the new `packaging/VERSION` on main. The release workflow builds the Windows installer and attaches it to the new tag. Local scans are private until the maintainer publishes a catalog update.
+
+Run `python tools/verify_matchups.py` with Playwright, Chromium and the launcher's original roster backup to exercise all modes offline.
 
 Found a problem or have an idea? [Open an issue](https://github.com/costaskk/MyTeam-NBA-2K23-Revival/issues).

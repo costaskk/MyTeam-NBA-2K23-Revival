@@ -121,7 +121,11 @@
         if (c.w > 100) { fb.setFloat32(0, c.w); put(d, b + F.weight, 32, fb.getUint32(0)); }
         if (c.td) c.td.forEach((v, q) => put(d, b + 8339 + q * 8, 8, v));
         if (c.hz) M.HZ.forEach((o, q) => put(d, b + o, 2, +c.hz[q]));
-        if (c.sg) Object.values(M.F).forEach(([o, n], q) => put(d, b + o, n, c.sg[q]));
+        if (c.sg) Object.values(M.F).forEach(([o,n],q) => {
+          const v=c.sg[q]; if(v==null) return;
+          if(!Number.isInteger(v) || v<0 || v>=2**n) throw Error('Invalid animation code for '+c.id);
+          put(d,b+o,n,v);
+        });
         if (c.dk) M.DK.forEach((o, q) => put(d, b + o, 8, c.dk[q] || 0));
         if (c.b) for (let q = 0; q < 64; q++) put(d, b + F.badge + q * 3, 3, +c.b[q]);
         c.a.forEach((v, q) => put(d, b + (q < 35 ? F.attr + q * 8 : q === 35 ? F.hands : F.vision), 8, (Math.max(25, Math.min(99, v)) - 25) * 3));
@@ -144,10 +148,28 @@
       }
     }
     stale(d).forEach(p => w32(d, p + 36, sum(d, p))); build.log = log;
-    const out = close(iff, h, d, pako); open(out, pako);   // reads the finished file back and checks every checksum
+    const out = close(iff, h, d, pako); const verified=open(out,pako).raw;
+    // Refuse to install if any assigned player field changed in the finished file.
+    jobs.forEach((job,j)=>job.cards.forEach((c,i)=>{
+      if(spots[j][i]==null)throw Error('Missing roster slot for '+c.id);
+      const slot=spots[j][i], r=read(verified,slot), e=extras(verified,slot,M);
+      function check(type,actual,expected) {
+        if(!expected)return;
+        for(let k=0;k<expected.length;k++) if(expected[k]!=null && actual[k]!==expected[k])
+          throw Error('Roster mismatch for '+c.id+' · '+type+' '+k);
+      }
+      if(r.n!==c.n || c.f && r.f!==c.f || r.p!==c.p || r.j!==c.j ||
+         r.q!==(c.q??5)) throw Error('Player verification failed for '+c.id+' '+c.n);
+      check('rating',r.a,c.a.map(v=>Math.max(25,Math.min(99,v))));
+      check('badge',r.b,c.b);
+      check('tendency',e.td,c.td);
+      check('hot zone',e.hz,c.hz);
+      check('animation',e.sg,c.sg);
+      check('dunk',e.dk,c.dk);
+    }));
     return out;
   }
-  function read(d, i) { const b = at(i); return { n: (str(d, b + F.first) + ' ' + str(d, b + F.last)).trim(), t: get(d, b + F.team, 8), f: get(d, b + F.face, 16), q: get(d, b + F.pos2, 3), b: Array.from({ length: 64 }, (_, q) => get(d, b + F.badge + q * 3, 3)).join(''), w: (() => { const v = new DataView(new ArrayBuffer(4)); v.setUint32(0, get(d, b + F.weight, 32)); return v.getFloat32(0); })(), uid: get(d, b + 968, 16), tend: Array.from({ length: 102 }, (_, q) => get(d, b + 8339 + q * 8, 8)), j: get(d, b + F.jersey, 8), p: get(d, b + F.pos, 3), a: Array.from({ length: 35 }, (_, q) => get(d, b + F.attr + q * 8, 8) / 3 + 25) }; }
+  function read(d, i) { const b = at(i); return { n: (str(d, b + F.first) + ' ' + str(d, b + F.last)).trim(), t: get(d, b + F.team, 8), f: get(d, b + F.face, 16), q: get(d, b + F.pos2, 3), b: Array.from({ length: 64 }, (_, q) => get(d, b + F.badge + q * 3, 3)).join(''), w: (() => { const v = new DataView(new ArrayBuffer(4)); v.setUint32(0, get(d, b + F.weight, 32)); return v.getFloat32(0); })(), uid: get(d, b + 968, 16), tend: Array.from({ length: 102 }, (_, q) => get(d, b + 8339 + q * 8, 8)), j: get(d, b + F.jersey, 8), p: get(d, b + F.pos, 3), a: Array.from({ length: 37 }, (_, q) => get(d,b+(q<35 ? F.attr+q*8 : q===35 ? F.hands : F.vision),8)/3+25) }; }
   const extras = (d, i, M) => { const b = at(i); return { td: Array.from({ length: 99 }, (_, q) => get(d, b + 8339 + q * 8, 8)), hz: M.HZ.map(o => get(d, b + o, 2)).join(''), sg: Object.values(M.F).map(([o, n]) => get(d, b + o, n)), dk: M.DK.map(o => get(d, b + o, 8)) }; };
   // the one-per-player entries: signature, head, appearance, unique ID, source ID
   const ids = (d, i) => { const o = rec(i); return [[672, 32], [928, 32], [960, 32], [1328, 16], [5256, 32]].map(([a, n]) => get(d, o + a, n)); };
