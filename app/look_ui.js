@@ -64,7 +64,7 @@ const lookNow = t => { const L = look(); return { uni: UID[L.uni] ? L.uni : ownU
 const crest = () => { const l = look().logo; return LID[l] ? LIMG.logo(l) : 'art/myteam.png'; };
 const LNAME = { uni: u => `${UID[u][2]} ${UID[u][3]}`, arena: s => AID[s] ? AID[s][2] : '', ball: b => BID[b][1] + ' ball', logo: l => l ? LID[l][1] + ' logo' : 'MyTEAM logo' };
 const stage = (n, o = {}) => `<div class="stage ${o.cls || ''}"><img class="floor" src="${LIMG.arena(n.arena)}" alt="${esc(LNAME.arena(n.arena))} court"><img class="kit" src="${LIMG.uni(n.uni)}" alt="${esc(LNAME.uni(n.uni))} jersey"><img class="rock" src="${LIMG.ball(n.ball)}" alt="${esc(LNAME.ball(n.ball))}"></div>`;
-const lookLine = t => { const n = lookNow(t); return `<div class="lks">${['uni', 'arena', 'ball'].map(k => `<span><img alt="" src="${LIMG[k](n[k])}">${esc(LNAME[k](n[k]))}</span>`).join('')}</div>`; };
+const lookLine = (t, clutch) => { const n = lookNow(t); return `<div class="lks">${['uni', 'arena', 'ball'].map(k => clutch && k === 'arena' ? '<span><img alt="" src="look/fx/m_clutchtime.webp">Clutch Time arena</span>' : `<span><img alt="" src="${LIMG[k](n[k])}">${esc(LNAME[k](n[k]))}</span>`).join('')}</div>`; };
 const LT = [['uni', 'Jerseys'], ['arena', 'Home courts'], ['ball', 'Balls'], ['logo', 'Logos']], LGR = { uni: ['Current', 'Classic', 'All-Star and WNBA', 'MyTEAM and special', 'College, school and USA', 'Practice'], arena: ['NBA', 'Classic', 'All-Star', 'MyTEAM', 'Expansion cities', 'WNBA', 'College and summer'], ball: ['Official', 'Season and event', 'MyTEAM', 'Teams'], logo: ['Current', 'Classic', 'WNBA and expansion'] };
 let lkTab = 'uni', lkQ = '', lkG = { uni: 0, arena: 0, ball: '', logo: 0 };
 const lkRows = { uni: () => UNI.map(u => [u[1], u[2], u[3], u[4]]), arena: () => ARENA.map(a => [a[1], a[2], a[3], a[4]]), ball: () => BALLS.map(b => [b[0], b[1], '', b[2]]), logo: () => LOGOS.map(l => [l[0], l[1], '', l[2]]) };
@@ -87,8 +87,40 @@ Object.assign(A, {
 });
 // What patch.js writes for the host team. Nothing chosen: the team keeps its own.
 const lookJob = (t, court) => { const L = look(), r = { team: t }; if (UID[L.uni]) r.uni = UID[L.uni][0]; if (court !== undefined) r.arena = court; else if (AID[L.arena]) r.arena = AID[L.arena][0]; return r.uni === undefined && r.arena === undefined ? undefined : r; };
-async function useBall() {
-  const want = BID[look().ball] ? look().ball : 'nba_official', now = await api('ball'); if (now.len === undefined) throw new Error('Close the launcher and open it again to finish the update.'); if (now.cur === want && now.ok) return false;
-  if (want === 'nba_official') { await api('noball', {}); return true; }
-  const src = await api('ballsrc?name=' + want, undefined, true); await new Promise(r => setTimeout(r, 30)); const written = await api('ball?name=' + want, Ball.build(src, now.len, now.size, pako)); if (written.cur !== want || !written.ok) throw new Error('The selected ball was not verified in the NBA 2K23 game files.'); return true;
+async function useBall(five) {
+  const want = BID[look().ball] ? look().ball : 'nba_official';
+  const {slots} = await api('ball?mode=' + (five ? 'five' : 'regular'));
+  if (!slots) throw new Error('Restart MyTEAM Revival to update the ball selector.');
+  if (want === 'nba_official') {
+    await api('noball', {});
+    return;
+  }
+  if (slots.some(s => !s.cur)) throw new Error('A different mod changed a game ball. The files were left alone.');
+  const pending = slots.filter(s => s.cur !== want || !s.ok);
+  if (!pending.length) return;
+  const src = await api('ballsrc?name=' + want, undefined, true);
+  // Finish all size conversions before touching the archive.
+  const worker = new Worker('ball-worker.js');
+  try {
+    await new Promise((resolve, reject) => {
+      const status = $('#modal [role=dialog] p');
+      let done = 0;
+      const progress = () => {
+        if (status) status.textContent = 'Preparing ' + LNAME.ball(want) + ' · ' + done + ' of ' + pending.length + ' variants ready';
+      };
+      progress();
+      worker.onerror = () => reject(new Error('Ball preparation failed. Restart MyTEAM Revival and try again.'));
+      worker.onmessage = ({data}) => {
+        if (data.error) return reject(new Error(data.error));
+        pending[done++].bytes = data.bytes;
+        progress();
+        if (done === pending.length) resolve();
+      };
+      worker.postMessage({ src, want, slots: pending }, [src.buffer]);
+    });
+  } finally { worker.terminate(); }
+  for (const slot of pending) {
+    const written = await api('ball?name=' + want + '&target=' + slot.key, slot.bytes);
+    if (written.cur !== want || !written.ok) throw new Error('Ball verification failed for ' + slot.key);
+  }
 }

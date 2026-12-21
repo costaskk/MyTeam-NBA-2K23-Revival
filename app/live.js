@@ -26,7 +26,10 @@ function tick0() {
   const roll = (k, id) => { if (!S.per[k] || S.per[k].id !== id) { S.per[k] = { id, base: Object.assign({}, S.n), got: {} }; return true; } };
   const a = roll('d', today()), b = roll('w', week()), c = roll('s', monthKey()); if (c) S.per.s.xp = 0;
   if (a) { const y = new Date(); y.setDate(y.getDate() - 1); S.log = S.log && S.log.last === y.toLocaleDateString('sv') ? { last: today(), n: S.log.n + 1 } : { last: today(), n: 1 }; S.log.got = false; }
-  if (a || b || c) save();
+  const pins = S.track?.length || 0;
+  if (pins) S.track = S.track.filter(t => t.kind !== 'agenda' ||
+    (S.per[t.period]?.id === t.season && !S.per[t.period].got[t.id]));
+  if (a || b || c || pins !== (S.track?.length || 0)) save();
 }
 const num = (k, n = 1) => { S.n = S.n || {}; S.n[k] = (S.n[k] || 0) + n; };
 const since = (p, k) => (S.n[k] || 0) - (S.per[p].base[k] || 0);
@@ -140,7 +143,7 @@ Object.assign(V, {
     <div class="track">${Array.from({ length: 9 }, (_, i) => from + i).map(i => { const r = reward(i), g = S.per.s.got['l' + i], on = i <= s.l; return `<button class="lv ${g ? 'got' : on ? 'due' : ''} ${r.big ? 'big' : ''}" data-a="lvl" data-i="${i}" ${on && !g ? '' : 'disabled'}><small>Level ${i}</small><b>${r.n}</b>${r.pack !== undefined && r.tok ? `<small>and ${r.tok} tokens</small>` : ''}${r.pick ? `<small>and ${r.pick} pick${r.pick > 1 ? 's' : ''}</small>` : ''}<i>${g ? 'Claimed' : on ? 'Claim' : 'Locked'}</i></button>`; }).join('')}</div></section>
     <section class="mt"><div class="row sp"><h2>Login streak, day ${log.n}</h2>${log.got ? `<span class="dim">${clock(nextDay(), 'Next reward in')}</span>` : '<button class="go" data-a="login">Claim today</button>'}</div><div class="week">${LOGIN.map((r, i) => `<div class="dy ${i < ld || i === ld && log.got ? 'got' : i === ld ? 'due' : ''} ${r.big ? 'big' : ''}"><small>Day ${i + 1}</small><b>${r.n}</b></div>`).join('')}</div></section>
     <div class="agenda-switcher"><div class="row tabs" role="tablist" style="margin:0">${[['d', 'Today'], ['w', 'This week'], ['c', 'Career']].map(([k, t]) => `<button role="tab" aria-selected="${agTab === k}" data-a="agt" data-k="${k}">${t}${n(k) ? `<em class="dot">${n(k)}</em>` : ''}</button>`).join('')}</div><span class="agenda-refresh">${agTab === 'd' ? `<span class="pulse-dot"></span>${clock(nextDay(), 'Resets in')}` : agTab === 'w' ? `<span class="pulse-dot"></span>${clock(nextWeek(), 'Resets in')}` : 'Career milestones never expire'}</span></div>
-    <div class="tiles">${L.map(([p, x]) => tile(p, x)).join('')}</div><div class="tracker-note"><span class="tracker-note-icon">◎</span><div><b>Take your goals to the game</b><p>Pin up to five daily or weekly challenges here, then open the always-on-top tracker before you launch NBA 2K23. The score and game clock update live; player-stat and evolution progress update as soon as the launcher reads a box score.</p></div></div>`;
+    <div class="tiles">${L.map(([p, x]) => tile(p, x)).join('')}</div><div class="tracker-note"><span class="tracker-note-icon">◎</span><div><b>Take your goals to the game</b><p>Pin up to five goals. Hold L3 + R3 or press Ctrl + Shift + O during an automatic matchup. The tracker estimates progress from visible stats. Open Box Score for player totals. Rewards settle at the end.</p></div></div>`;
   },
   events() {
     tick0(); const E = events(), P = E.find(e => e.k === 'prime'), Q = E.find(e => e.k === 'vault'), hero = E.find(e => e.k === 'spot'), rest = E.filter(e => e.k === 'flash' || e.k === 'wk'), st = e => `<ol class="steps">${e.steps.map((t, i) => { const at = e.at ? e.at[i] : i + 1; return `<li class="${e.w >= at ? 'ok' : ''}">${t}</li>`; }).join('')}</ol>`;
@@ -254,7 +257,7 @@ Object.assign(A, {
     save(); again();
   },
   openTracker: async () => {
-    try { if (!S.track || !S.track.length) return toast('Track an agenda or card evolution first.', 1); await api('state', S); const r = await api('overlay', {}); if (!r.ok) throw new Error(r.error || 'Could not open the game tracker.'); toast('Game tracker opened. Ctrl+Shift+O hides or shows it.'); }
+    try { await api('state', S); const r = await api('overlay', {}); if (!r.ok) throw new Error(r.error || 'Could not open the game tracker.'); toast('Game tracker opened. Ctrl+Shift+O hides or shows it.'); }
     catch (x) { toast(x.message, 1); }
   },
   evf: e => { evF = e.dataset.k; again(); },

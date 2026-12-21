@@ -46,9 +46,31 @@ Profiles keep collection and MT balances in sync across devices. The desktop app
 
 The Agendas page now has daily, weekly, and career objectives with stat challenges for points, rebounds, assists, made threes, 25-point games, and double-doubles, alongside game-mode and collection goals. These use the same broad challenge patterns as NBA 2K23 MyTEAM Agendas; the Revival objectives and rewards are its own offline progression.
 
-Choose **Track in game** on up to five daily or weekly objectives, or pin an owned card's evolution goal from its card details or Evolutions page. Choose **Open game tracker** before starting NBA 2K23. The small always-on-top panel shows the live game score and clock, keeps the selected targets visible, and plays a completion alert when tracked progress reaches a target. Press **Ctrl + Shift + O** on the keyboard or hold **L3 + R3** on a connected controller for a moment to hide or show it.
+Choose **Track in game** on up to five daily or weekly objectives, or pin an owned card’s evolution from its profile. Starting a match with automatic game controls starts the tracker in standby. Use **Open game tracker**, **Ctrl + Shift + O**, or hold **L3 + R3** to show or hide it. Windowed or borderless mode works best.
 
-The launcher reads the live scoreboard and clock during play. It reads player-by-player box-score stats after the game, so stat agendas and evolutions update when that box score is processed; the overlay does not claim individual stats before then. Use NBA 2K23's borderless or windowed mode for the panel to stay visible over the game.
+The tracker reads the scoreboard and visible player totals. Leave the box score visible for a few seconds to refresh more players. A name must match a unique player, and totals need two matching readings. Alerts are provisional until the final game result is processed. Hidden stats, quick changes and hard-to-read text can be missed.
+
+## Controller navigation
+
+Connect a standard gamepad, focus the Windows app and press a button.
+
+| Control | Action |
+| --- | --- |
+| D-pad or left stick | Move focus |
+| Right stick | Scroll the current panel |
+| A / B | Select or go back |
+| LB / RB | Switch sections or player tabs |
+| LT / RT | Change tabs |
+| X / Y | Open the tracker or find a card |
+| Menu | Focus the navigation bar |
+
+Press **A** on a text field for the on-screen keyboard. For lists and numbers, press **A**, change the value with the D-pad and press **A** or **B** to finish. Outside clicks dismiss player details and transaction confirmations.
+
+## Courts and balls
+
+Clutch Time uses its own arena and floor. Your chosen home court stays saved for regular five-on-five games. After Clutch Time, review the team, clock and score for detected three- and four-point changes. If a shot beyond the four-point line scored only three, mark it once to add the missing point. A scoreboard change alone cannot identify the shooter's position.
+
+The Windows launcher prepares the selected ball for the standard, Spalding, default and playoff slots in regular five-on-five games. The first preparation can take a while. Originals are stored separately under `backup/ball`. Select the official NBA ball and prepare the next matchup to restore them. Keep that folder when updating.
 
 The online auction house and profiles are community services. They do not connect to NBA 2K's online servers, and the project does not provide live online matches. No real-money sales are supported.
 

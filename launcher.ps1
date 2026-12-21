@@ -128,25 +128,76 @@ function Set-Faces([bool]$on) {
   }
 }
 # ---- Game ball: another ball of the game is put into the slot of the official one. The original is kept in backup\ball ----
-$BallBak = Join-Path $Bak 'ball'; $BallSlot = 'ball_gameplay_official_nba_official.iff'; $BallOrig = Join-Path $BallBak $BallSlot; $BallLast = Join-Path $BallBak 'last_written.iff'; $BallName = Join-Path $BallBak 'current.txt'
+$BallBak = Join-Path $Bak 'ball'
 # A slot is rounded up to 8 bytes, the game reads only up to the end of the zip in the original file.
 function Get-ZipEnd([byte[]]$b) { for ($i = $b.Length - 22; $i -ge 0 -and $i -gt $b.Length - 70000; $i--) { if ($b[$i] -eq 0x50 -and $b[$i + 1] -eq 0x4B -and $b[$i + 2] -eq 5 -and $b[$i + 3] -eq 6) { return $i + 22 + $b[$i + 20] + 256 * $b[$i + 21] } }; 0 }
-function Get-Ball {
-  # cur: the ball in the slot now. Empty when the slot holds something this launcher did not write.
-  $s = Get-FaceSlot $BallSlot; $cur = 'nba_official'; $ok = $true; $len = Get-ZipEnd $(if (Test-Path $BallOrig) { [IO.File]::ReadAllBytes($BallOrig) } else { $s.Read() })
-  if (Test-Path $BallOrig) { $now = $s.Read(); if (-not [RosterSlot]::Same($now, [IO.File]::ReadAllBytes($BallOrig))) { $cur = ''; if ((Test-Path $BallLast) -and (Test-Path $BallName) -and [RosterSlot]::Same($now, [IO.File]::ReadAllBytes($BallLast))) { $cur = [IO.File]::ReadAllText($BallName).Trim(); $ok = (Get-ZipEnd $now) -eq $len } } }
-  @{ cur = $cur; size = $s.Length; len = $len; ok = $ok }
+# Official basketball variants in Quick Play use separate files. The first
+# target retains the legacy backup names so existing installs can restore it.
+$BallTargets = @('nba_official','nba_official_spalding','default','nba_playoffs')
+function Get-BallTarget([string]$key) {
+  if (-not $key) { $key = 'nba_official' }
+  if ($key -notin $BallTargets) { throw 'Unknown ball target.' }
+  $file = "ball_gameplay_official_$key.iff"
+  $dir = if ($key -eq 'nba_official') { $BallBak } else { Join-Path $BallBak $key }
+  @{ key=$key; slot=(Get-FaceSlot $file); dir=$dir; orig=(Join-Path $dir $file); last=(Join-Path $dir 'last_written.iff'); name=(Join-Path $dir 'current.txt') }
 }
-function Set-Ball($name, [byte[]]$b) {
+function Get-Ball($target) {
+  $now = $target.slot.Read()
+  $cur = $target.key
+  $len = Get-ZipEnd $now
+  if (Test-Path -LiteralPath $target.orig) {
+    $original = [IO.File]::ReadAllBytes($target.orig)
+    $len = Get-ZipEnd $original
+    if (-not [RosterSlot]::Same($now,$original)) {
+      $cur = ''
+      if ((Test-Path $target.last) -and (Test-Path $target.name) -and [RosterSlot]::Same($now,[IO.File]::ReadAllBytes($target.last))) {
+        $cur = [IO.File]::ReadAllText($target.name).Trim()
+      }
+    }
+  }
+  if ($len -le 0 -or $len -gt $target.slot.Length) { throw 'Invalid original game ball.' }
+  @{ key=$target.key; cur=$cur; size=$target.slot.Length; len=$len; ok=((Get-ZipEnd $now) -eq $len) }
+}
+function Set-Ball($target, $name, [byte[]]$b) {
   if (Test-Running) { throw 'Close NBA 2K23 first.' }
-  if (-not (Test-Path $BallBak)) { New-Item -ItemType Directory $BallBak | Out-Null }
-  $s = Get-FaceSlot $BallSlot; if ($b.Length -ne $s.Length) { throw 'This ball does not match this version of the game.' }
-  if (-not (Test-Path $BallOrig)) { $now = $s.Read(); [IO.File]::WriteAllBytes($BallOrig, $now); if (-not [RosterSlot]::Same($now, [IO.File]::ReadAllBytes($BallOrig))) { throw 'The backup could not be written.' } }
-  elseif ((Get-Ball).cur -eq '') { throw 'The game ball was changed by something else, so it was left alone.' }
-  [IO.File]::WriteAllBytes($BallLast, $b); [IO.File]::WriteAllText($BallName, $name); $s.Put($b)
+  $info = Get-Ball $target
+  if (-not $info.cur) { throw 'Another mod changed a game ball. That file was left alone.' }
+  $slot = $target.slot
+  if ($b.Length -ne $slot.Length -or (Get-ZipEnd $b) -ne $info.len) { throw 'Unexpected game ball length.' }
+  $before = $slot.Read()
+  if (-not (Test-Path $target.orig)) {
+    New-Item -ItemType Directory -Force -Path $target.dir | Out-Null
+    [IO.File]::WriteAllBytes($target.orig,$before)
+    if (-not [RosterSlot]::Same($before,[IO.File]::ReadAllBytes($target.orig))) { throw 'Ball backup failed.' }
+  }
+  try {
+    $slot.Put($b)
+    [IO.File]::WriteAllBytes($target.last,$b)
+    [IO.File]::WriteAllText($target.name,$name)
+  } catch { $slot.Put($before); throw }
 }
-function Reset-Ball { if (-not (Test-Path $BallOrig)) { return }; if (Test-Running) { throw 'Close NBA 2K23 first.' }; $s = Get-FaceSlot $BallSlot; $o = [IO.File]::ReadAllBytes($BallOrig); if (-not [RosterSlot]::Same($s.Read(), $o)) { $s.Put($o) } }
-$script:Auto = $null; $script:Overlay = $null
+function Reset-Ball {
+  if (Test-Running) { throw 'Close NBA 2K23 first.' }
+  foreach ($key in $BallTargets) {
+    $target = Get-BallTarget $key
+    if (-not (Test-Path $target.orig)) { continue }
+    $info = Get-Ball $target
+    if (-not $info.cur) { throw "Another mod changed $key. That file was left alone." }
+    $original = [IO.File]::ReadAllBytes($target.orig)
+    if (-not [RosterSlot]::Same($target.slot.Read(),$original)) { $target.slot.Put($original) }
+  }
+}
+function Start-Tracker([bool]$standby) {
+  $scriptPath = Join-Path $Root 'overlay.ps1'
+  if (-not (Test-Path -LiteralPath $scriptPath)) { throw 'The game tracker overlay file is missing.' }
+  if ($script:Overlay -and -not $script:Overlay.HasExited) {
+    if (-not $standby) { [IO.File]::WriteAllText((Join-Path $Save 'overlay-show'),'show') }
+    return
+  }
+  $params = @('-NoProfile','-STA','-ExecutionPolicy','Bypass','-File',('"' + $scriptPath + '"'),'-Root',('"' + $Root + '"'),'-LauncherId',$PID)
+  if ($standby) { $params += '-Standby' }
+  $script:Overlay = Start-Process powershell.exe -WindowStyle Hidden -PassThru -ArgumentList $params
+}
 function Stop-Auto { if ($script:Auto -and -not $script:Auto.HasExited) { $f = Join-Path $Save 'auto_stop'; [IO.File]::WriteAllText($f, 'stop'); if (-not $script:Auto.WaitForExit(6000)) { try { $script:Auto.Kill() } catch {} } ; if (Test-Path $f) { Remove-Item $f -Force } } }
 function Test-Running { [bool](Get-Process -Name 'NBA2K23' -ErrorAction SilentlyContinue) }
 
@@ -257,14 +308,15 @@ while ($true) {
         # Opens the matchup in the game and reads the result. Runs beside the launcher so this window stays quick.
         $b = Read-Body $ctx; Stop-Auto; [IO.File]::WriteAllBytes((Join-Path $Save 'auto_job.json'), $b)
         $f = Join-Path $Save 'auto_status.json'; if (Test-Path $f) { Remove-Item $f -Force }
-        if (-not $NoBrowser) { $script:Auto = Start-Process powershell.exe -WindowStyle Hidden -PassThru -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"' + (Join-Path $Root 'auto.ps1') + '"'), '-Root', ('"' + $Root + '"') }
+        if (-not $NoBrowser) {
+          try { Start-Tracker $true } catch { Write-Warning $_ }
+          $script:Auto = Start-Process powershell.exe -WindowStyle Hidden -PassThru -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"' + (Join-Path $Root 'auto.ps1') + '"'), '-Root', ('"' + $Root + '"') }
         Send-Json $ctx @{ ok = $true }
       }
       'POST /api/autostop' { $null = Read-Body $ctx; Stop-Auto; Send-Json $ctx @{ ok = $true } }
       'POST /api/overlay' {
-        $null = Read-Body $ctx; $scriptPath = Join-Path $Root 'overlay.ps1'
-        if (-not (Test-Path -LiteralPath $scriptPath)) { Send-Json $ctx @{ ok = $false; error = 'The game tracker overlay file is missing.' } 404; break }
-        if (-not $script:Overlay -or $script:Overlay.HasExited) { $script:Overlay = Start-Process powershell.exe -WindowStyle Hidden -PassThru -ArgumentList '-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', ('"' + $scriptPath + '"'), '-Root', ('"' + $Root + '"') }
+        $null = Read-Body $ctx
+        Start-Tracker $false
         Send-Json $ctx @{ ok = $true }
       }
       'POST /api/closegame' {
@@ -275,10 +327,28 @@ while ($true) {
       'GET /api/faces' { Send-Json $ctx (Test-Faces) }
       'POST /api/faces' { $null = Read-Body $ctx; Set-Faces $true; Send-Json $ctx (Test-Faces) }
       'POST /api/nofaces' { $null = Read-Body $ctx; Set-Faces $false; Send-Json $ctx (Test-Faces) }
-      'GET /api/ball' { Send-Json $ctx (Get-Ball) }
-      'GET /api/ballsrc' { $n = [string]$q.QueryString['name']; if ($n -notmatch '^[a-z0-9_]{3,60}$') { throw 'unknown ball' }; Send-Bytes $ctx ([RosterSlot]::Locate($Cfg.game, "ball_gameplay_official_$n.iff").Read()) 'application/octet-stream' }
-      'POST /api/ball' { $b = Read-Body $ctx; $n = [string]$q.QueryString['name']; if ($n -notmatch '^[a-z0-9_]{3,60}$') { throw 'unknown ball' }; Set-Ball $n $b; Send-Json $ctx (Get-Ball) }
-      'POST /api/noball' { $null = Read-Body $ctx; Reset-Ball; Send-Json $ctx (Get-Ball) }
+      'GET /api/ball' {
+        $targets = if ($q.QueryString['mode'] -eq 'five') { $BallTargets } else { 'nba_official' }
+        $info = @(foreach ($key in $targets) { Get-Ball (Get-BallTarget $key) })
+        Send-Json $ctx @{ slots=$info }
+      }
+      'GET /api/ballsrc' {
+        $n = [string]$q.QueryString['name']
+        if ($n -notmatch '^[a-z0-9_]{3,60}$') { throw 'Unknown ball.' }
+        $source = Join-Path $BallBak "ball_gameplay_official_$n.iff"
+        if ($n -in $BallTargets) { $source = (Get-BallTarget $n).orig }
+        if (Test-Path $source) { $bytes = [IO.File]::ReadAllBytes($source) }
+        else { $bytes = [RosterSlot]::Locate($Cfg.game, "ball_gameplay_official_$n.iff").Read() }
+        Send-Bytes $ctx $bytes 'application/octet-stream'
+      }
+      'POST /api/ball' {
+        $b = Read-Body $ctx; $n = [string]$q.QueryString['name']
+        if ($n -notmatch '^[a-z0-9_]{3,60}$') { throw 'Unknown ball.' }
+        $target = Get-BallTarget $q.QueryString['target']
+        Set-Ball $target $n $b
+        Send-Json $ctx (Get-Ball $target)
+      }
+      'POST /api/noball' { $null = Read-Body $ctx; Reset-Ball; Send-Json $ctx @{ ok=$true } }
       'POST /api/launch' { if (-not $NoBrowser) { Start-Process 'steam://rungameid/1919590' }; Send-Json $ctx @{ ok = $true } }
       'POST /api/quit' { Stop-Auto; Send-Json $ctx @{ ok = $true }; $stop = $true }
       default {

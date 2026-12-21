@@ -133,6 +133,15 @@
       const L = opt.look, o = sect(0xe34fad55) + L.team * 33325; if (get(src, o + 23472, 16) > 31 || L.team > 29) throw new Error('Unexpected team table.');
       if (L.uni !== undefined) for (let i = 0; i < 30; i++) if (i < 2 || get(src, o + 22224 + i * 32, 32) !== 0xffffffff) put(d, o + 22224 + i * 32, 32, L.uni);
       if (L.arena !== undefined) put(d, o + 23248, 32, L.arena);
+      // The stock Clutch Time row names s790 but references a nonexistent f941.
+      // Keep the arena and any custom floor supplied by an alternate roster.
+      if (L.clutch) {
+        const row = sect(0x6226b174) / 8 + L.arena * 4860;
+        const field = (offset, width) => Array.from({ length: 4 }, (_, i) =>
+          String.fromCharCode(get(src, (row + offset + i * width) * 8, width * 8))).join('');
+        if (field(194, 2) !== 's790') throw new Error('Clutch Time arena missing from this roster.');
+        if (field(204, 1) === 'f941') d.set([102, 55, 57, 48], row + 204); // f790
+      }
     }
     stale(d).forEach(p => w32(d, p + 36, sum(d, p))); build.log = log;
     const out = close(iff, h, d, pako); open(out, pako);   // reads the finished file back and checks every checksum

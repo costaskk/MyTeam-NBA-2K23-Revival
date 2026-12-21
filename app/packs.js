@@ -63,7 +63,7 @@ function onSale() {
 }
 const dropDay = p => { const P = promos(), i = P.indexOf(p), d = modn(i - modn(dayNo() - CY0, P.length), P.length); return d; };
 const FORM = { one: ['Pack', p => `5 cards, ${Math.round(HIT(p) * 100)}% to hold a ${p.n} card`], dlx: ['Deluxe', p => `5 cards, one ${p.n} card guaranteed`], b10: ['10-pack box', p => `10 packs and a guaranteed ${p.n} topper`], b20: ['20-pack box', p => `20 packs and a topper from the best half of ${p.n}`], opt: ['Option pack', p => `See three ${p.n} cards, keep one`] };
-const wrapArt = (p, cls = '') => `<div class="wrp ${cls}" style="--a:${p.w[0]};--b:${p.w[1]};--t:url(look/fx/${p.w[2]}.webp)"><i class="wt"></i><i class="cr"></i><i class="cr b"></i><small>${p.se ? `Season ${p.se}` : 'MyTEAM'}</small>${p.c && p.c[0] ? card(p.c[0], { sm: 1, a: 'nop' }).replace('<button', '<div').replace(/<\/button>$/, '</div>') : '<img class="wl" alt="" src="art/myteam.png">'}<b>${esc(p.n)}</b><i class="sh"></i></div>`;
+const wrapArt = (p, cls = '') => `<div class="wrp ${cls}" style="--a:${p.w[0]};--b:${p.w[1]};--t:url(look/fx/${p.w[2]}.webp)"><i class="wt"></i><i class="seal"></i><i class="cr"></i><i class="cr b"></i><small>${p.se ? `Season ${p.se}` : 'MyTEAM'}</small>${p.c && p.c[0] ? card(p.c.find(x => DB.art[x.id]) || p.c[0], { sm: 1, a: 'nop' }).replace('<button', '<div').replace(/<\/button>$/, '</div>') : '<img class="wl" alt="" src="art/myteam.png">'}<b>${esc(p.n)}</b><i class="sh"></i></div>`;
 const COREW = { base: ['#b49cff', '#3a1e8a', 'purple_x'], deluxe: ['#7dffa0', '#0f4a2a', 'tx_gem'], diamond: ['#a8ecff', '#145a7a', 'tx_diamond'], end: ['#c47aff', '#0a0314', 'tx_nerve'], free: ['#ffd24a', '#5b3fc4', 'tx_holo'] };
 const coreP = p => ({ id: p.id, n: p.n, w: COREW[p.id] || COREW.free, se: 0, c: null });
 
@@ -122,12 +122,12 @@ const Show = {
 
   // A sealed pack: tilts with the pointer, one click tears it.
   async pack(p) {
-    const w = p.w ? p : coreP(p); this.theme(w); this.st.innerHTML = `<div class="spk"><div class="lite"></div><div class="p3"><div class="half t">${wrapArt(w, 'xl')}</div><div class="half b">${wrapArt(w, 'xl')}</div></div></div><p class="hint">Click to tear it open</p>`; this.play('pack-open-cards-animate-on', { v: .7 });
+    const w = p.w ? p : coreP(p); this.theme(w); this.st.innerHTML = `<div class="spk"><div class="lite"></div><div class="p3"><div class="half t">${wrapArt(w, 'xl')}</div><div class="half b">${wrapArt(w, 'xl')}</div></div></div><p class="hint">Select to tear it open</p>`; this.play('pack-open-cards-animate-on', { v: .7 });
     await this.wait(); const k = this.st.querySelector('.spk'); this.st.querySelector('.hint').remove(); this.play(p.se ? 'open-special-pack' : 'open-pack'); k.classList.add('rip'); await nap(calm() ? 60 : 420); const c = pal('gold').concat(w.w[0]); Fx.burst(innerWidth / 2, innerHeight * .3, c, 60, { up: 1, w: 2.2, v: 700, sx: 260 });
     await nap(calm() ? 60 : 900); this.flash(w.w[0]); Fx.burst(innerWidth / 2, innerHeight / 2, c, 90, { v: 900, k: 1, s: 11 }); await nap(160);
   },
   async box(p, n) {
-    this.theme(p); this.st.innerHTML = `<div class="sbx" style="--a:${p.w[0]};--b:${p.w[1]};--t:url(look/fx/${p.w[2]}.webp)"><div class="lite"></div><div class="cube"><i class="f fr"><small>Season ${p.se}</small><b>${esc(p.n)}</b><span>${n} packs</span></i><i class="f sd"><img alt="" src="art/myteam.png"></i><i class="f tp"></i><i class="f in"></i></div></div><p class="hint">Click to open the box</p>`; this.play('box-open-med-element');
+    this.theme(p); this.st.innerHTML = `<div class="sbx" style="--a:${p.w[0]};--b:${p.w[1]};--t:url(look/fx/${p.w[2]}.webp)"><div class="lite"></div><div class="cube"><i class="f fr"><small>Season ${p.se}</small><b>${esc(p.n)}</b><span>${n} packs</span></i><i class="f sd"><img alt="" src="art/myteam.png"></i><i class="f tp"></i><i class="f in"></i></div></div><p class="hint">Select to open the box</p>`; this.play('box-open-med-element');
     await this.wait(); this.st.querySelector('.hint').remove(); const b = this.st.querySelector('.sbx'), s = this.play('box-open-large', { len: 4.5 }); b.classList.add('rip'); await nap(calm() ? 60 : 1500); for (let i = 0; i < 4; i++) { Fx.burst(innerWidth / 2, innerHeight * .52, pal('gold').concat(p.w[0]), 45, { up: 1, w: 1.5, v: 1100, sx: 200, s: 10, k: 1 }); await nap(calm() ? 0 : 260); } this.flash(p.w[0]); await nap(160);
   },
   flash(c = '#fff') { if (calm()) return; const f = document.createElement('div'); f.className = 'sfl'; f.style.background = `radial-gradient(#fff,${c})`; this.el.append(f); setTimeout(() => f.remove(), 700); },
@@ -155,8 +155,15 @@ const Show = {
   },
   bind(p, cards, done) {
     const u = this.ui, b = k => u.querySelector(`[data-k=${k}]`); b('done').onclick = () => done(); b('done').focus();
-    if (b('sell')) b('sell').onclick = async () => { if (window.MTCloud?.quickSellPackDuplicates && await window.MTCloud.quickSellPackDuplicates(cards, this.news)) { b('sell').remove(); b('auction')?.remove(); return; } let m = 0, n = 0; cards.forEach((c, i) => { if (this.news[i]) return; if ((S.own[c.id] || 0) > 1) { S.own[c.id]--; m += Math.round(price(c) * QS); n++; } }); S.mt += m; save(); hud(); this.play('sell-card', { v: .6 }); toast(`Sold ${n} for ${fmt(m)} MT.`); b('sell').remove(); };
-    if (b('auction')) b('auction').onclick = () => { S.auctionQueue = Array.isArray(S.auctionQueue) ? S.auctionQueue : []; let n = 0; cards.forEach((c,i) => { if (this.news[i]) return; const staged = S.auctionQueue.filter(id => id === c.id).length; if (staged < Number(S.own[c.id] || 0)) { S.auctionQueue.push(c.id); n++; } }); save(); toast(`${n} duplicate card${n===1?'':'s'} sent to My Auctions.`); b('auction').remove(); if (b('sell')) b('sell').textContent = 'Quick sell remaining duplicates'; };
+    if (b('sell')) b('sell').onclick = () => {
+      const extras = cards.filter((_,i) => !this.news[i]);
+      const value = extras.reduce((total,c) => total + Math.round(price(c)*QS),0);
+      CourtUI.review('Sell pack duplicates?', extras.length + ' extra copies will leave your collection.', value, 'Sell duplicates', async () => {
+      if (!b('sell')) return;
+      b('sell').disabled = true; if (window.MTCloud?.quickSellPackDuplicates && await window.MTCloud.quickSellPackDuplicates(cards, this.news)) { b('sell')?.remove(); b('auction')?.remove(); return; } let m = 0, n = 0; cards.forEach((c, i) => { if (this.news[i]) return; if ((S.own[c.id] || 0) > 1) { S.own[c.id]--; m += Math.round(price(c) * QS); n++; } }); S.mt += m; save(); hud(); this.play('sell-card', { v: .6 }); toast(`Sold ${n} for ${fmt(m)} MT.`); b('sell')?.remove(); b('auction')?.remove();
+      });
+    };
+    if (b('auction')) b('auction').onclick = () => { S.auctionQueue = Array.isArray(S.auctionQueue) ? S.auctionQueue : []; let n = 0; cards.forEach((c,i) => { if (this.news[i]) return; const staged = S.auctionQueue.filter(id => id === c.id).length; if (staged < Number(S.own[c.id] || 0)) { S.auctionQueue.push(c.id); n++; } }); save(); toast(`${n} duplicate card${n===1?'':'s'} sent to My Auctions.`); b('auction').remove(); b('sell')?.remove(); };
     if (b('more')) b('more').onclick = () => { done('more'); };
   },
   async run(p, cards, o = {}) {
@@ -167,6 +174,7 @@ const Show = {
   async option(p, three) {
     this.on = true; this.up(); try {
       await this.pack(p); this.theme(p); this.st.innerHTML = `<div class="hand">${three.map((c, i) => this.face(c, i, 1)).join('')}</div>`; this.play('option-pack-open-show', { len: 4 }); await nap(700); for (const e of this.st.querySelectorAll('.fc')) { const c = three[+e.dataset.i]; await this.turn(e, c, !S.own[c.id], 1); this.play('pack-flip-card-generic'); await nap(380); }
+      this.st.querySelectorAll('.fc').forEach(e => e.classList.add('selectable'));
       this.ui.innerHTML = '<b>Choose the card you want to keep.</b>'; const c = await new Promise(r => { const f = e => { const x = e.target.closest('.fc'); if (x) { this.click = null; r(three[+x.dataset.i]); } }; this.click = f; this.rearm = () => { this.click = f; }; }); this.play('option-pack-card-redemption'); const isNew = !S.own[c.id]; add(c); save(); this.ui.innerHTML = ''; if (isTop(c) && (S.cut || 'full') !== 'off') await this.cut(c, isNew); toast(`${c.o} ${c.n} added to your collection.`);
     } finally { this.on = false; this.down(); go(view); }
   },
@@ -199,6 +207,6 @@ const Show = {
 // Every way to get cards ends here. Without a list the pack rolls its own.
 function openPack(p, cards, o) { const own = !cards; if (own) num('pack'); return Show.run(p, cards || rip(p), o || (own ? { pack: 1 } : {})); }
 addEventListener('keydown', e => {
-  if (!Show.el || Show.el.hidden) return; const sp = e.key === ' ' || e.key === 'Enter'; if (!sp && e.key !== 'Escape') return; if (Show.skip) { e.preventDefault(); e.stopPropagation(); return Show.skip(); }
+  if (!Show.el || Show.el.hidden || $('dialog[open]')) return; const sp = e.key === ' ' || e.key === 'Enter'; if (!sp && e.key !== 'Escape') return; if (Show.skip) { e.preventDefault(); e.stopPropagation(); return Show.skip(); }
   if (document.activeElement && document.activeElement.closest('.sui') && sp) return; e.preventDefault(); e.stopPropagation(); const f = document.activeElement; if (sp && f && f.classList.contains('fc')) return f.click(); if (Show.next) Show.next(); else if (Show.click && sp) Show.click({ target: Show.el });
 }, true);

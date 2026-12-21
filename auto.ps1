@@ -260,19 +260,106 @@ function Read-Game($Job) {
   Press 'back'; Wait-Ms 800; $o
 }
 function Get-Points($rows) { $t = 0; foreach ($r in @($rows)) { $t += [int]$r.pts }; $t }
+# Live readings are provisional. Only Read-Game and the final result award stats.
+function Add-ScoreSample($b) {
+  $last = $script:LastBoard
+  $script:LastBoard = @{ home=[int]$b.home; away=[int]$b.away; ms=(Get-Ms) }
+  if (-not $last -or $script:Mode -ne 'ct' -or $b.per -eq 'FINAL' -or
+      $script:LastBoard.ms - $last.ms -gt 5500) { return }
+  foreach ($side in 'home','away') {
+    $other = if ($side -eq 'home') { 'away' } else { 'home' }
+    $delta = [int]$b.$side - $last[$side]
+    if ($delta -notin 3,4 -or $last[$other] -ne $b.$other) { continue }
+    $key = "$side/$($b.home)/$($b.away)"
+    if ($script:SeenShots[$key]) { continue }
+    $script:SeenShots[$key] = $true
+    $script:St.shots += @{ side=$side; points=$delta; clock="$($b.per) $($b.clk)"; score="$($b.home)-$($b.away)" }
+  }
+}
+
+function Update-LivePlayer($name,$values) {
+  $plain = Get-Plain $name
+  if ($plain.Length -lt 4) { return }
+  $id = $script:PlayerKeys[$plain]
+  if (-not $id) { return }
+  if (-not $script:Samples[$id]) { $script:Samples[$id] = @{} }
+  foreach ($key in 'pts','reb','ast','stl','blk','tp') {
+    $v = [string]$values[$key]
+    if ($key -eq 'tp') { $v = ($v -split '[-/]')[0] }
+    if ($v -notmatch '^\d{1,2}$' -or ($key -ne 'pts' -and [int]$v -gt 40)) { continue }
+    if ($key -eq 'pts' -and $null -ne $script:St.home -and [int]$v -gt $script:St.home) { continue }
+    $prior = $script:Samples[$id][$key]
+    $script:Samples[$id][$key] = [int]$v
+    if ($null -eq $prior -or $prior -ne [int]$v) { continue }
+    if (-not $script:St.players[$id]) { $script:St.players[$id] = @{ name=$script:PlayerNames[$id] } }
+    $script:St.players[$id][$key] = [int]$v
+  }
+}
+
+function Read-LiveBanner($bmp) {
+  # Only accept a single unambiguous player with explicitly labeled totals.
+  $p = [Win]::Part($bmp,.62,0,1,.20,2)
+  try {
+    $words = @(Read-Words $p 0 0 1 1)
+    $text = ($words.t -join ' ').ToUpperInvariant()
+    if ($text -notmatch '\b(PTS|REB|AST|BLK|STL)\b') { return }
+    $plain = Get-Plain $text
+    $names = @($script:PlayerKeys.Keys | Where-Object { $script:PlayerKeys[$_] -and $plain.Contains($_) })
+    if (-not $names.Count -or @($names | ForEach-Object { $script:PlayerKeys[$_] } | Select-Object -Unique).Count -ne 1) { return }
+    $values = @{}
+    $pairs = [regex]::Matches($text,'\b(\d{1,2})\s+(PTS|REB|AST|BLK|STL)\b')
+    if ($pairs.Count -ge 2) {
+      foreach ($pair in $pairs) { $values[$pair.Groups[2].Value] = $pair.Groups[1].Value }
+    } else {
+      foreach ($label in $words) {
+        if ($label.t -notmatch '^(PTS|REB|AST|BLK|STL)$') { continue }
+        $below = @($words | Where-Object { $_.t -match '^\d{1,2}$' -and $_.y -gt $label.y -and $_.y - $label.y -lt .3 -and [Math]::Abs($_.x-$label.x) -lt .05 })
+        if ($below.Count -eq 1) { $values[$label.t] = $below[0].t }
+      }
+    }
+    if ($values.Count -ge 2) { Update-LivePlayer $names[0] $values }
+  } finally { $p.Dispose() }
+}
+
+function Start-LiveRead($Job) {
+  $script:St.players = @{}; $script:St.shots = @()
+  $script:LastBoard = $null; $script:SeenShots = @{}; $script:Samples = @{}
+  $script:PlayerKeys = @{}; $script:PlayerNames = @{}; $script:NextBanner = 0
+  foreach ($entry in @($Job.lineup) + @($Job.opp | ForEach-Object { @{ n=$_; id='' } })) {
+    if (-not $entry.n) { continue }
+    $id = [string]$entry.id
+    if ($id) { $script:PlayerNames[$id] = $entry.n }
+    foreach ($n in $entry.n,(Get-Swap $entry.n)) {
+      $short = $n -replace '^(\S)\S*\s+', '$1 '
+      foreach ($aliasName in $n,$short) {
+        $key = Get-Plain $aliasName
+        if ($script:PlayerKeys.ContainsKey($key) -and $script:PlayerKeys[$key] -ne $id) { $script:PlayerKeys[$key] = '' }
+        else { $script:PlayerKeys[$key] = $id }
+      }
+    }
+  }
+}
+
 # Follows the score until the final buzzer, then reads the box score. Pausing or leaving the window does not disturb it.
 function Watch-Match($Job) {
+  Start-LiveRead $Job
   $miss = 0; $prev = ''; $gone = 0; $endSeen = 0
   while ($true) {
     if (Test-Stop) { return 'stopped' }; if (-not (Test-Game)) { return 'closed' }
-    $b = Look-Bug $Job.mode; Save-Beat
-    if ($b) { $miss = 0; $gone = 0; $k = "$($b.away)-$($b.home)"; if ($k -eq $prev) { if ($b.per -eq 'FINAL' -and $b.away -ne $b.home) { $script:Over = $true; Set-Score $b 'board' } else { Set-Score $b }; $say = ''
+    $b = Look-Bug $Job.mode
+    if (-not $b -or "$($b.away)-$($b.home)" -ne $prev) { Save-Beat }
+    if ($b) { $miss = 0; $gone = 0; $k = "$($b.away)-$($b.home)"; if ($k -eq $prev) { Add-ScoreSample $b; if ($b.per -eq 'FINAL' -and $b.away -ne $b.home) { $script:Over = $true; Set-Score $b 'board' } else { Set-Score $b }; $say = ''
       if ($Job.mode -eq 'ct' -and -not $script:Over) { $c = Step-Clutch $b; if ($c -eq 'sudden') { $say = 'Sudden death. The first bucket wins.' } elseif ($c -eq 'over') { $script:Over = $true; Set-Score $b 'clutch'; Say 'playing' 'Clutch Time is over.'; return 'clutch' } }
       if ($Job.mode -eq 'tt' -and [math]::Max($b.away, $b.home) -ge 21 -and $b.away -ne $b.home) { $script:Over = $true; Set-Score $b 'board' }
-      Say 'playing' $say }; $prev = $k; Wait-Ms 2000; continue }
-    $miss++; if ($miss -eq 9) { Save-Picture 'board' }; if ($miss % 2) { Wait-Ms 1500; continue }
+      Say 'playing' $say }; $prev = $k; Wait-Ms 520; continue }
+    $prev = ''; $miss++; if ($miss -eq 9) { Save-Picture 'board' }; if ($miss % 2) { Wait-Ms 480; continue }
     $v = Look; if (-not $v) { Write-Seen 'window not in front'; Wait-Ms 2000; continue }; $s = Find-Screen $v.W; Write-Seen "screen $s"
-    if ($s -eq 'box') { $script:Over = $true; return 'final' }
+    if ($s -eq 'box') {
+      if ($script:Over -or $Job.read) { $script:Over = $true; return 'final' }
+      foreach ($row in @(Read-Box $v.W $v.E)) { Update-LivePlayer $row.n $row }
+      Say 'playing' 'Reading visible player totals. Resume play whenever ready.'
+      Wait-Ms 500; continue
+    }
     if ($s -in 'main', 'playnow', 'teams') { $gone++; if ($gone -ge 2) { return 'left' }; Wait-Ms 1500; continue }; $gone = 0
     if ($s -in 'pause', 'final') {
       $h = Read-Head $v.W $v.E; if ($Job.mode -eq 'tt') { $h = @{ away = ''; home = ''; q = ''; qn = ''; t = '' } }   # Blacktop menus show no score
@@ -460,7 +547,7 @@ public static class Win {
 $Keys = @{ go = @(0x20, 0x39, $false); back = @(0x1B, 0x01, $false); settingsback = @(0x1B, 0x01, $false); up = @(0x26, 0x48, $true); down = @(0x28, 0x50, $true); left = @(0x25, 0x4B, $true); right = @(0x27, 0x4D, $true); prev = @(0xDB, 0x1A, $false); next = @(0xDD, 0x1B, $false); prevcat = @(0xBC, 0x33, $false); start = @(0x0D, 0x1C, $false) }
 $StFile = Join-Path $Save 'auto_status.json'; $StopFile = Join-Path $Save 'auto_stop'; $LogFile = Join-Path $Save 'auto_log.txt'; $Watch = [Diagnostics.Stopwatch]::StartNew()
 function Write-Log([string]$t) { try { Add-Content -Path $LogFile -Value "$(Get-Date -Format s) $t" } catch {} }
-function Save-Status { $k = "$($script:St.state) $($script:St.msg)"; if ($k -ne $script:LastSay) { $script:LastSay = $k; Write-Log "$k $($script:St.away)-$($script:St.home)" }; $script:St.at = [int64]([DateTime]::UtcNow - [DateTime]'1970-01-01').TotalSeconds; try { $t = "$StFile.tmp"; [IO.File]::WriteAllText($t, ($script:St | ConvertTo-Json -Depth 6 -Compress)); Copy-Item $t $StFile -Force } catch {} }
+function Save-Status { $k = "$($script:St.state) $($script:St.msg)"; if ($k -ne $script:LastSay) { $script:LastSay = $k; Write-Log "$k $($script:St.away)-$($script:St.home)" }; $script:St.at = [int64]([DateTime]::UtcNow - [DateTime]'1970-01-01').TotalSeconds; try { $t = "$StFile.tmp"; [IO.File]::WriteAllText($t, ($script:St | ConvertTo-Json -Depth 6 -Compress)); if ([IO.File]::Exists($StFile)) { try { [IO.File]::Replace($t,$StFile,"$StFile.previous") } catch { if ([IO.File]::Exists($t)) { [IO.File]::Copy($t,$StFile,$true) } } } else { [IO.File]::Move($t,$StFile) } } catch {} }
 # A sign of life for the launcher: it starts a fresh reader when this stops.
 $script:Beat = 0; function Save-Beat { $script:Beat++; Save-Status; if ($script:Beat % 20 -eq 0) { [GC]::Collect(); [GC]::WaitForPendingFinalizers() }; if ($script:Beat % 150 -eq 0) { Write-Log "alive, $([int]((Get-Process -Id $PID).PrivateMemorySize64 / 1MB)) MB" } }
 # When the result is in, the launcher comes to the front with it and asks whether to close the game.
@@ -497,7 +584,11 @@ function Read-Words($bmp, $x0, $y0, $fx, $fy) {
 $script:Bmp = $null; $script:Nudge = 0
 function Get-Shot { $g = Get-Game; if (-not $g) { return $null }; if (-not (Test-Front $g)) { if ($script:St.state -in 'boot', 'start' -and $script:Nudge++ -in 6, 14, 24) { [void][Win]::SetForegroundWindow($g.MainWindowHandle) }; return $null }; try { [Win]::Shot([Win]::Front($g.Id)) } catch { $null } }
 function Look { $b = Get-Shot; if (-not $b) { return $null }; if ($script:Bmp) { $script:Bmp.Dispose() }; $script:Bmp = $b; $e = [Eye]::new([Win]::Raw($b), $b.Width, $b.Height); if ($e.Mean() -lt 2) { $script:Dark++; if ($script:Dark -eq 40) { Write-Log 'only black pictures' }; return $null }; $script:Dark = 0; try { $w = @(Read-Words $b 0 0 1 1) } catch { Write-Log "reading failed: $($_.Exception.GetBaseException().Message)"; return $null }; @{ W = $w; E = $e } }
-function Look-Bug($mode) { $b = Get-Shot; if (-not $b) { return $null }; if ($mode -eq 'tt') { $p = [Win]::Part($b, .70, .78, .98, .96, 3); try { return Read-BtBug @(Read-Words $p .70 .78 .28 .18) } catch { return $null } finally { $p.Dispose(); $b.Dispose() } }; $p = [Win]::Part($b, .80, .72, .97, .96, 2); try { Read-Bug @(Read-Words $p .80 .72 .17 .24) } catch { $null } finally { $p.Dispose(); $b.Dispose() } }
+function Look-Bug($mode) { $b = Get-Shot; if (-not $b) { return $null }; if ($mode -eq 'tt') { $p = [Win]::Part($b, .70, .78, .98, .96, 3); try { return Read-BtBug @(Read-Words $p .70 .78 .28 .18) } catch { return $null } finally { $p.Dispose(); $b.Dispose() } }; if ($script:St.state -eq 'playing' -and $script:PlayerKeys.Count -and (Get-Ms) -ge $script:NextBanner) {
+    $script:NextBanner = (Get-Ms) + 1150
+    try { Read-LiveBanner $b } catch { Write-Log2 'Player panel unavailable' }
+  }
+  $p = [Win]::Part($b, .80, .72, .97, .96, 2); try { Read-Bug @(Read-Words $p .80 .72 .17 .24) } catch { $null } finally { $p.Dispose(); $b.Dispose() } }
 
 try {
   if (Test-Path $StopFile) { Remove-Item $StopFile -Force }; if ((Test-Path $LogFile) -and (Get-Item $LogFile).Length -gt 400KB) { Remove-Item $LogFile -Force }

@@ -54,15 +54,37 @@ const Rw = {
 A.setclaim = e => { const x = sets().find(y => y.k === e.dataset.k); if (!x || S.sets[x.k] || have(x) < x.c.length) return; const b = snap(); S.sets[x.k] = 1; S.mt += x.mt; S.tok += x.tok; ascS().p += 2; save(); go(view); const L = gained(b); Rw.show(L, { title: 'Set complete', sub: x.n, quick: 1 }).then(() => openPack(PACKS[2])); };
 
 // ---------- right after a game in NBA 2K23: the score is in, close the game, collect ----------
-function ended(G, a, b, R) {
-  const how = S.exit || 'ask', v = [0, 0], made = k => R && R[k] ? R[k].reduce((s, x) => s + (parseInt(x.tp) || 0), 0) : 30, four = (k, n) => `<label class="four"><span>${esc(n)}</span><button type="button" data-a="f4" data-k="${k}" data-d="-1" aria-label="One less">-</button><b id="f4${k}">0</b><button type="button" data-a="f4" data-k="${k}" data-d="1" aria-label="One more">+</button></label>`;
+function ended(G, a, b, R, shots = []) {
+  const events = (Array.isArray(shots) ? shots : []).filter(x => x && [3,4].includes(x.points));
+  const review = events.map((x,i) => {
+    const team = x.side === 'home' ? G.me : G.opp;
+    return `<div class="shot-row"><span><b>${esc(team.name)}</b> · ${esc(x.clock)} · ${esc(x.score)}</span>${x.points === 4 ? '<span class="ok">+4 on board</span>' : `<button data-a="adjustShot" data-i="${i}" aria-pressed="false">+3 · Count as 4</button>`}</div>`;
+  }).join('');
+  const how = S.exit || 'ask', v = [0, 0], made = k => R && R[k]?.length ? R[k].reduce((s, x) => s + (parseInt(x.tp) || 0), 0) : 30, four = (k, n) => `<label class="four"><span>${esc(n)}</span><button type="button" data-a="f4" data-k="${k}" data-d="-1" aria-label="One less">-</button><b id="f4${k}">0</b><button type="button" data-a="f4" data-k="${k}" data-d="1" aria-label="One more">+</button></label>`;
   let closing = null, live = true; const shut = () => closing = closing || api('closegame', {}).catch(x => ({ ok: false, error: x.message }));
   modal(`<div class="fin2"><p class="finl">Final score read from NBA 2K23</p><div class="sb"><div><h2>${esc(G.me.name)}</h2><div class="d" id="fa">${a}</div></div><div class="finw" id="fw"></div><div><h2>${esc(G.opp.name)}</h2><div class="d" id="fb">${b}</div></div></div>
   <div class="finq" id="fq2">${how === 'ask' ? '<h2>Close NBA 2K23 now?</h2><p>The game has saved itself. It has to close before your next matchup.</p><div class="row"><button class="go" data-a="endclose">Close it and collect my rewards</button><button data-a="endstay">Keep it open and collect</button></div>' : `<div class="row"><button class="go" data-a="endstay">Collect my rewards</button></div>`}</div></div>
-  ${G.ct ? `<details class="box mt" ${R ? '' : 'open'}><summary>Correct the four-pointers</summary><p>If NBA 2K23 gave only three points for shots from behind the far line, add here how many went in. Each one is worth one more point.</p>${four(0, G.me.name)}${four(1, G.opp.name)}</details>` : ''}${R ? realBox(G, R) : '<p class="mt">The player stats could not be read this time. The score counts all the same.</p>'}`, true);
-  const score = () => { const p = a + v[0], q = b + v[1]; return [p === q && a > b ? p + 1 : p, p === q && a < b ? q + 1 : q]; }, draw = () => { const [p, q] = score(); $('#fa').textContent = p; $('#fb').textContent = q; $('#fw').textContent = p > q ? 'Win' : 'Loss'; $('#fw').className = 'finw ' + (p > q ? 'w' : ''); v.forEach((x, k) => { const e = $('#f4' + k); if (e) e.textContent = x; }); }; draw();
-  A.f4 = e => { const k = +e.dataset.k; v[k] = Math.max(0, Math.min(made(k), v[k] + +e.dataset.d)); draw(); };
-  const pay = close => { if (!live) return; live = false; if (close) shut(); const [p, q] = score(); S.pend = null; finish(G, p, q, null, 1.5, R, { asked: 1, closing: close ? closing : how === 'close' ? shut() : null }); };
+  ${G.ct ? `<details class="box mt" ${events.length || !R ? 'open' : ''}><summary>Review four-pointers</summary><p>These are changes on the scoreboard. Mark a +3 only if the shooter was behind the four-point line. Use the totals below for missed plays.</p>${review}${four(0, G.me.name)}${four(1, G.opp.name)}</details>` : ''}${R ? realBox(G, R) : '<p class="mt">The player stats could not be read this time. The score counts all the same.</p>'}`, true);
+  const score = () => [a + v[0], b + v[1]], draw = () => { const [p, q] = score(); $('#fa').textContent = p; $('#fb').textContent = q; $('#fw').textContent = p === q ? 'Tie · Review shots' : p > q ? 'Win' : 'Loss'; $('#fw').className = 'finw ' + (p > q ? 'w' : ''); v.forEach((x, k) => { const e = $('#f4' + k); if (e) e.textContent = x; }); }; draw();
+  const marked = new Set();
+  const side = i => events[i].side === 'home' ? 0 : 1;
+  const toggle = i => {
+    const k = side(i), on = !marked.has(i);
+    if (on && v[k] >= made(k)) return toast('Every recorded three is already included.', 1);
+    if (on) marked.add(i); else marked.delete(i);
+    v[k] += on ? 1 : -1;
+    const button = $('#modal [data-a=adjustShot][data-i="' + i + '"]');
+    button.setAttribute('aria-pressed',String(on));
+    button.textContent = on ? 'Counted as 4 · Undo' : '+3 · Count as 4';
+    draw();
+  };
+  A.adjustShot = e => toggle(+e.dataset.i);
+  A.f4 = e => {
+    const k = +e.dataset.k, markedTeam = [...marked].filter(i => side(i)===k);
+    if (+e.dataset.d < 0 && markedTeam.length && v[k] === markedTeam.length) return toggle(markedTeam.pop());
+    v[k] = Math.max(0, Math.min(made(k), v[k] + +e.dataset.d)); draw();
+  };
+  const pay = close => { if (!live) return; const [p, q] = score(); if (p === q) return toast('The adjusted score is tied. Review the four-pointers or undo the adjustment to keep the game result.', 1); live = false; if (close) shut(); S.pend = null; finish(G, p, q, null, 1.5, R, { asked: 1, closing: close ? closing : how === 'close' ? shut() : null }); };
   A.endclose = () => pay(true); A.endstay = () => pay(false); if (how === 'close') shut(); else if (how === 'ask') api('info').then(i => { if (!i.running && live && $('#fq2')) $('#fq2').innerHTML = '<div class="row"><button class="go" data-a="endstay">Collect my rewards</button></div>'; }).catch(() => { });
   const go1 = $('#fq2 .go'); if (go1) go1.focus(); Snd.play('level-up-overlay', { v: .4, len: 2.5 });
 }
