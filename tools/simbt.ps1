@@ -1,14 +1,16 @@
 param([string]$Boot='film,title,main',[int]$Target=21,[string]$Mode='tt',[int]$Qlen=300,[string]$Tie='no',[int]$Lag=0,[string]$Who='',[int]$Dead=0,[string]$Diff='',[string]$Qmin='',[int]$CurD=3,[int]$CurQ=4,[string]$Mem='',[string]$Mis='')
-. /home/claude/rev/auto.ps1 -Root /home/claude/rev -Lib
+$Case = $Mode   # the reader keeps its own $Mode
+$Root = Split-Path -Parent $PSScriptRoot; New-Item -ItemType Directory -Force -Path (Join-Path $Root "save") | Out-Null
+. (Join-Path $Root "auto.ps1") -Root $Root -Lib
 if(Test-Path $GsFile){Remove-Item $GsFile}; if($Mem){[IO.File]::WriteAllText($GsFile,$Mem)}
 $me='Dominique Wilkins','Scottie Pippen','Zion Williamson'; $op='Chris Paul','Luke Walton','Brandon Miller'
 $list='Scottie Pippen','Chris Paul','Brandon Miller','Dominique Wilkins','Zion Williamson','Luke Walton','Ish Smith','Grayson Allen','Brent Barry','Christian Braun','Chimezie Metu','Jaden Hardy','Thomas Bryant'
 if($Who){ $me[2]=$Who; $list[4]=$(if($Who -eq 'Yao Ming'){'Ming Yao'}else{'Xqzw Vvkj'}) }
-if($Mode -eq 'ct'){ $me='Stephen Curry','Klay Thompson','Michael Jordan','Scottie Pippen','Shaquille Oneal'; $op='LaMelo Ball','Manu Ginobili','Paul George','Lauri Markkanen','Dwight Howard' }
+if($Case -eq 'ct'){ $me='Stephen Curry','Klay Thompson','Michael Jordan','Scottie Pippen','Shaquille Oneal'; $op='LaMelo Ball','Manu Ginobili','Paul George','Lauri Markkanen','Dwight Howard' }
 $g=@{boot=[Collections.ArrayList]@($Boot -split ',');i=0;scr='';sel=0;tile=0;bt=0;side='middle';cond=$Target;crow=0;row=0;team=0;picks=@();ms=0;t=0;pm=1;box='right';brow=0;n=0;busy=0;home=0;away=0;d=$CurD;q=$CurQ;srow=0}
 $g.scr=$g.boot[0]
 function W($t,$x,$y){ foreach($w in ($t -split ' ')){ @{t=$w;x=$x;y=$y;w=.02;h=.02}; $x+=.03 } }
-function Wait-Ms([int]$ms){ $g.ms+=$ms; $g.t+=$ms; if($Dead -and $g.scr -eq 'btpick' -and $g.ms -gt 260000){$g.scr='load';$g.t=0}; if($g.scr -eq 'load' -and $g.t -gt 30000){$g.scr='play';$g.t=0}; if($Mode -eq 'tt' -and $g.scr -eq 'play' -and $g.t -gt 70000){$g.scr='after';$g.pm=2;$g.home=22;$g.away=20} }
+function Wait-Ms([int]$ms){ $g.ms+=$ms; $g.t+=$ms; if($Dead -and $g.scr -eq 'btpick' -and $g.ms -gt 260000){$g.scr='load';$g.t=0}; if($g.scr -eq 'load' -and $g.t -gt 30000){$g.scr='play';$g.t=0}; if($Case -eq 'tt' -and $g.scr -eq 'play' -and $g.t -gt 70000){$g.scr='after';$g.pm=2;$g.home=22;$g.away=20} }
 function Get-Ms{$g.ms}; function Test-Stop{$false}; function Test-Game{$true}; function Save-Picture($n){}; function Save-Beat{}; function Write-Seen($t){}
 function Save-Status{ $k="$($St.state) $($St.msg)"; if($k -ne $script:lk){$script:lk=$k;"   [$([int]($g.ms/1000))s] $k $($St.away)-$($St.home)"|Out-Host} }
 function Show-Launcher{ '   launcher to front'|Out-Host }
@@ -31,15 +33,15 @@ function Look { if($g.scr -eq 'load'){return @{W=@();E=$eye}}; $w=@(switch($g.sc
  'btstart'{W 'Start Remove Player' .05 .945} 'btadv'{W 'J. EMBIID' .2 .3; W 'Advance' .05 .945}
  'teams'{W 'CURRENT NBA TEAMS' .2 .264; W 'GOLDEN STATE WARRIORS' .15 .294; W 'CURRENT NBA TEAMS' .66 .264; W 'LOS ANGELES LAKERS' .66 .294; W 'Start Game Uniforms Random Team' .07 .956; W 'CURRY' .64 .46; W 'THOMPSON' .64 .537; W 'JORDAN' .66 .61}
  'play'{W 'crowd' .5 .5} {$_ -in 'after','pause'}{W 'QTR' .31 .04; W 'TIME' .36 .04; W 'QUIT' .3 .27; if($g.pm -eq 2){W 'GAME STATS' .37 .2625}else{W 'GAME STATS' (.37+.1117*(2-$g.pm)) .277}}
- 'box'{W $(if($Mode -eq 'tt'){@{right='BALLERZ';left='RINGERS'}[$g.box]}else{@{right='LAKERS';left='WARRIORS'}[$g.box]}) .165 .583; W 'TOTAL GAME' .45 .583; W 'REB AST INJURY' .28 .65} }); @{W=$w;E=$eye} }
-function Look-Bug($m){ if($g.scr -ne 'play'){return $null}; if($Mode -eq 'tt'){ $s=[int]($g.t/4000); return Read-BtBug @((W 'Ringers' .76 .83),(W 'Ballerz' .87 .83),(W ('{0:00}' -f $s) .755 .9),(W '33' .81 .91),(W ('{0:00}' -f ($s+2)) .87 .9)) }
+ 'box'{W $(if($Case -eq 'tt'){@{right='BALLERZ';left='RINGERS'}[$g.box]}else{@{right='LAKERS';left='WARRIORS'}[$g.box]}) .165 .583; W 'TOTAL GAME' .45 .583; W 'REB AST INJURY' .28 .65} }); @{W=$w;E=$eye} }
+function Look-Bug($m){ if($g.scr -ne 'play'){return $null}; if($Case -eq 'tt'){ $s=[int]($g.t/4000); return Read-BtBug @((W 'Ringers' .76 .83),(W 'Ballerz' .87 .83),(W ('{0:00}' -f $s) .755 .9),(W '33' .81 .91),(W ('{0:00}' -f ($s+2)) .87 .9)) }
  $el=[int]($g.t/400); $q=1+[math]::Floor($el/$Qlen); $c=$Qlen-($el%$Qlen); $a=[int]($el/25); $h=$a+$(if($Tie -eq 'yes'){0}else{3}); if($Tie -eq 'yes' -and $el -gt 340){$h+=2}; if($q -gt 4){throw 'TOO LATE'}; $g.away=$a;$g.home=$h; @{away=$a;home=$h;per=@('1ST','2ND','3RD','4TH')[$q-1];clk=('{0}:{1:00}' -f [math]::Floor($c/60),($c%60))} }
-function Press($k){ $g.n++; if($g.busy -gt $g.ms){return}; switch($g.scr){
+function Press($k){ if($k -eq "settingsback"){$k="back"}; $g.n++; if($g.busy -gt $g.ms){return}; switch($g.scr){
  {$_ -in 'film','title'}{ if($k -eq 'go'){$g.i++;$g.scr=$g.boot[$g.i];$g.t=0} }
- 'main'{ if($k -eq 'down'){$g.sel=($g.sel+1)%8}; if($k -eq 'up'){$g.sel=($g.sel+7)%8}; if($k -eq 'go'){ if($g.sel -eq 5){$g.scr='features'}elseif($g.sel -ne 3){throw 'WRONG MODE'}else{$g.scr='playnow'} } }
+ 'main'{ if($k -eq 'down'){if($g.sel -eq 5 -and -not $g.sub){$g.sub=1}else{$g.sel=($g.sel+1)%8;$g.sub=0}}; if($k -eq 'up'){if($g.sub){$g.sub=0}else{$g.sel=($g.sel+7)%8}}; if($k -eq 'go'){ if($g.sel -eq 5){$g.scr='features'}elseif($g.sel -ne 3){throw 'WRONG MODE'}else{$g.scr='playnow'} } }
  'features'{ if($k -eq 'go'){$g.scr='settings';$g.srow=0}; if($k -eq 'back'){$g.scr='main'} }
  'settings'{ if($k -eq 'down'){$g.srow++}; if($k -eq 'up'){$g.srow=[math]::Max(0,$g.srow-1)}; if($k -eq 'back'){$g.scr='features'}; if($k -in 'left','right'){ $s=$(if($k -eq 'right'){1}else{-1}); if($g.srow -eq 0){$g.d=($g.d+$s+6)%6}elseif($g.srow -eq 1){$g.q=[math]::Max(1,[math]::Min(12,$g.q+$s))}else{throw 'WRONG SETTING'} } }
- 'playnow'{ if($k -eq 'right'){$g.tile=($g.tile+1)%4}; if($k -eq 'go'){ if($Mode -eq 'ct'){$g.scr='teams'}elseif($g.tile -ne 3){throw 'WRONG TILE'}else{$g.scr='btmenu'} } }
+ 'playnow'{ if($k -eq 'right'){$g.tile=($g.tile+1)%4}; if($k -eq 'go'){ if($Case -eq 'ct'){$g.scr='teams'}elseif($g.tile -ne 3){throw 'WRONG TILE'}else{$g.scr='btmenu'} } }
  'btmenu'{ if($k -eq 'right'){$g.bt=[math]::Min(4,$g.bt+1)}; if($k -eq 'left'){$g.bt=[math]::Max(0,$g.bt-1)}; if($k -eq 'go'){ if($g.bt -ne 2){throw 'WRONG SIZE'}; $g.scr='btsides' } }
  'btsides'{ if($k -eq 'right'){$g.side=@{left='middle';middle='right';right='right'}[$g.side]}; if($k -eq 'start'){ if($g.side -ne 'right'){throw 'WRONG SIDE'}; $g.scr='btrules' } }
  'btrules'{ if($k -eq 'down'){$g.crow=1}; if($g.crow -eq 1){ if($k -eq 'right'){$g.cond++}; if($k -eq 'left'){$g.cond--} }; if($k -eq 'start'){ if($g.cond -ne 21){throw "COND $($g.cond)"}; $g.scr='btpick' } }
@@ -50,7 +52,7 @@ function Press($k){ $g.n++; if($g.busy -gt $g.ms){return}; switch($g.scr){
  {$_ -in 'after','pause'}{ if($k -eq 'right'){$g.pm=[math]::Min(6,$g.pm+1)}; if($k -eq 'left'){$g.pm=[math]::Max(0,$g.pm-1)}; if($k -eq 'go' -and $g.pm -ne 2){throw 'WRONG ITEM'}; if($k -eq 'go'){$g.scr='box'}; if($k -eq 'back' -and $g.scr -eq 'pause'){ throw 'RESUMED' } }
  'box'{ if($k -eq 'next'){$g.box=$(if($g.box -eq 'right'){'left'}else{'right'})}; if($k -eq 'back'){$g.scr='pause'} } } }
 
-$J=if($Mode -eq 'tt'){@{id='t';mode='tt';left=0;right=0;me=$me;opp=$op}}else{@{id='t';mode='ct';left=28;right=13;me=$me;opp=$op}}
+$J=if($Case -eq 'tt'){@{id='t';mode='tt';left=0;right=0;me=$me;opp=$op}}else{@{id='t';mode='ct';left=28;right=13;me=$me;opp=$op}}
 $J|%{ if($Diff -ne ''){$_.diff=[int]$Diff}; if($Qmin -ne ''){$_.qlen=[int]$Qmin} }
 Invoke-Job ([pscustomobject]$J)
 "SETTINGS now $($Levels[$g.d]) $($g.q) min, visits $($script:SetTry), warn '$($St.warn)', mem $(if(Test-Path $GsFile){[IO.File]::ReadAllText($GsFile)})"

@@ -30,6 +30,7 @@ function New-CardView {
   $window.Add_SourceInitialized({
     $hwnd=[Windows.Interop.WindowInteropHelper]::new($script:DeckWindow).Handle
     [OverlayNative]::MakePassive($hwnd)
+    if (Get-Command Hide-FromCapture -ErrorAction SilentlyContinue) { Hide-FromCapture $hwnd }
   })
   # Resolve online images only through the same packaged per-edition links
   # as the collection. Never interpret a save value as a path or a URL.

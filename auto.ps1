@@ -119,11 +119,13 @@ if (Test-Path $Shapes) { foreach ($l in [IO.File]::ReadAllLines($Shapes)) { if (
 
 function Save-Beat {}
 function Show-Launcher {}
+function Wait-Show {}
 function Write-Seen([string]$t) {}
 function Write-Log2([string]$t) {}
+function Write-Log([string]$t) {}
 # ---------- steps: they only use Look, Press, Wait-Ms and Say, so they can be tested without the game ----------
 $script:Over = $false
-$script:St = [ordered]@{ id = ''; state = 'start'; msg = ''; away = $null; home = $null; per = ''; clk = ''; box = $null; done = $false; warn = '' }
+$script:St = [ordered]@{ id = ''; state = 'start'; msg = ''; away = $null; home = $null; per = ''; clk = ''; box = $null; done = $false; warn = ''; mode = ''; ct = $null; feed = @(); run = $null; result = $null }
 function Say([string]$state, [string]$msg) { $script:St.state = $state; $script:St.msg = $msg; Save-Status }
 function Get-Side($E) { if ($E.Bright(.56, .824, .73, .857, 215) -gt .03) { 'right' } elseif ($E.Bright(.27, .824, .43, .857, 215) -gt .03) { 'left' } else { 'middle' } }
 function Set-Matchup($Job) {
@@ -275,8 +277,9 @@ function Get-Points($rows) { $t = 0; foreach ($r in @($rows)) { $t += [int]$r.pt
 function Add-ScoreSample($b) {
   $last = $script:LastBoard
   $script:LastBoard = @{ home=[int]$b.home; away=[int]$b.away; ms=(Get-Ms) }
-  if (-not $last -or $script:Mode -ne 'ct' -or $b.per -eq 'FINAL' -or
-      $script:LastBoard.ms - $last.ms -gt 5500) { return }
+  if (-not $last -or $b.per -eq 'FINAL') { return }
+  Add-Play $b $last
+  if ($script:Mode -ne 'ct' -or $script:LastBoard.ms - $last.ms -gt 5500) { return }
   foreach ($side in 'home','away') {
     $other = if ($side -eq 'home') { 'away' } else { 'home' }
     $delta = [int]$b.$side - $last[$side]
@@ -286,6 +289,19 @@ function Add-ScoreSample($b) {
     $script:SeenShots[$key] = $true
     $script:St.shots += @{ side=$side; points=$delta; clock="$($b.per) $($b.clk)"; score="$($b.home)-$($b.away)" }
   }
+}
+# Every change of the score, newest last, plus the current scoring run. The tracker over the game draws both.
+function Add-Play($b, $last) {
+  $dh = [int]$b.home - $last.home; $da = [int]$b.away - $last.away
+  if ($dh -lt 0 -or $da -lt 0 -or $dh + $da -eq 0 -or $dh -gt 9 -or $da -gt 9) { if ($dh -lt 0 -or $da -lt 0) { $script:St.run = $null }; return }
+  foreach ($side in 'home','away') {
+    $n = if ($side -eq 'home') { $dh } else { $da }; if ($n -lt 1) { continue }
+    $script:PlayNo++
+    $script:St.feed = @(@($script:St.feed) + @(@{ n=$script:PlayNo; side=$side; pts=$n; clk="$($b.per) $($b.clk)".Trim(); score="$($b.home)-$($b.away)" }) | Select-Object -Last 8)
+  }
+  if ($dh -and $da) { $script:St.run = $null; return }
+  $side = if ($dh) { 'home' } else { 'away' }
+  if ($script:St.run -and $script:St.run.side -eq $side) { $script:St.run = @{ side=$side; pts=$script:St.run.pts + $dh + $da } } else { $script:St.run = @{ side=$side; pts=$dh + $da } }
 }
 
 function Update-LivePlayer($name,$values) {
@@ -332,10 +348,27 @@ function Read-LiveBanner($bmp) {
   } finally { $p.Dispose() }
 }
 
+# After a basket the game shows a strip in the lower middle: "K. THOMPSON 8 3/4" over "WARRIORS 6 2/3".
+# The first number is points, the fraction is field goals. Only names from my own lineup count.
+function Read-ScoreStrip($W) {
+  $k = @($W | Where-Object { $_.x -gt .36 -and $_.x -lt .64 -and $_.y -gt .835 -and $_.y -lt .935 } | Sort-Object { $_.y }); if ($k.Count -lt 2) { return }
+  $rows = @(); foreach ($q in $k) { if ($rows.Count -and [math]::Abs($rows[-1].y - $q.y) -lt .014) { $rows[-1].w += $q } else { $rows += @{ y = $q.y; w = @($q) } } }
+  foreach ($r in $rows) {
+    $l = (($r.w | Sort-Object { $_.x } | ForEach-Object { $_.t }) -join ' ').ToUpperInvariant().Trim()
+    if ($l -notmatch "^([A-Z][A-Z .'\-]{3,}?)\s+([0-9OQIL|SBZ]{1,2})\s+([0-9OQIL|SBZ]{1,2})\s*[/1I|]\s*([0-9OQIL|SBZ]{1,2})$") { continue }
+    $who = Get-Plain $Matches[1]; $pts = Get-Fix $Matches[2]; $m = Get-Fix $Matches[3]; $n = Get-Fix $Matches[4]
+    if (-not $pts -or -not $m -or -not $n -or [int]$m -gt [int]$n -or [int]$pts -gt [int]$m * 4 + 40) { continue }
+    if (-not $script:PlayerKeys[$who]) { $near = @($script:PlayerKeys.Keys | Where-Object { $script:PlayerKeys[$_] -and $_.Length -ge 6 -and (Get-Edit $_ $who) -le 1 } | ForEach-Object { $script:PlayerKeys[$_] } | Select-Object -Unique); if ($near.Count -ne 1) { continue }; $who = @($script:PlayerKeys.Keys | Where-Object { $script:PlayerKeys[$_] -eq $near[0] })[0] }
+    $id = $script:PlayerKeys[$who]; Update-LivePlayer $who @{ pts=[string][int]$pts }
+    if ($script:St.players[$id] -and $script:St.players[$id].pts -eq [int]$pts) { $script:St.players[$id].fg = "$([int]$m)/$([int]$n)"; $script:St.hot = $id }
+    return
+  }
+}
+
 function Start-LiveRead($Job) {
-  $script:St.players = @{}; $script:St.shots = @()
+  $script:St.players = @{}; $script:St.shots = @(); $script:St.feed = @(); $script:St.run = $null; $script:PlayNo = 0
   $script:LastBoard = $null; $script:SeenShots = @{}; $script:Samples = @{}
-  $script:PlayerKeys = @{}; $script:PlayerNames = @{}; $script:NextBanner = 0
+  $script:PlayerKeys = @{}; $script:PlayerNames = @{}; $script:NextBanner = 0; $script:StripUntil = 0
   foreach ($entry in @($Job.lineup) + @($Job.opp | ForEach-Object { @{ n=$_; id='' } })) {
     if (-not $entry.n) { continue }
     $id = [string]$entry.id
@@ -388,16 +421,21 @@ function Update-CardCue($cue) {
 
 # Follows the score until the final buzzer, then reads the box score. Pausing or leaving the window does not disturb it.
 function Watch-Match($Job) {
-  Start-LiveRead $Job
+  Start-LiveRead $Job; if ($Job.mode -eq 'ct') { Reset-Clutch $Job }
   $miss = 0; $prev = ''; $gone = 0; $endSeen = 0
   while ($true) {
     if (Test-Stop) { return 'stopped' }; if (-not (Test-Game)) { return 'closed' }
     $b = Look-Bug $Job.mode
-    if (-not $b -or "$($b.away)-$($b.home)" -ne $prev) { Save-Beat }
+    if (-not $b -or "$($b.away)-$($b.home)" -ne $prev) { Save-Beat; if ($b) { $script:StripUntil = (Get-Ms) + 7000 } }
     if ($b) { Update-CardCue $null; $miss = 0; $gone = 0; $k = "$($b.away)-$($b.home)"; if ($k -eq $prev) { Add-ScoreSample $b; if ($b.per -eq 'FINAL' -and $b.away -ne $b.home) { $script:Over = $true; Set-Score $b 'board' } else { Set-Score $b }; $say = ''
-      if ($Job.mode -eq 'ct' -and -not $script:Over) { $c = Step-Clutch $b; if ($c -eq 'sudden') { $say = 'Sudden death. The first bucket wins.' } elseif ($c -eq 'over') { $script:Over = $true; Set-Score $b 'clutch'; Say 'playing' 'Clutch Time is over.'; return 'clutch' } }
+      if ($Job.mode -eq 'ct' -and -not $script:Over) { $c = Step-Clutch $b; if ($c -eq 'sudden') { $say = 'Sudden death. The next bucket wins.' } elseif ($c -eq 'buzzer') { $say = 'Time is up.' } elseif ($c -eq 'over') { if (Close-Clutch) { return 'clutch' }; $prev = ''; continue } }
       if ($Job.mode -eq 'tt' -and [math]::Max($b.away, $b.home) -ge 21 -and $b.away -ne $b.home) { $script:Over = $true; Set-Score $b 'board' }
       Say 'playing' $say }; $prev = $k; Wait-Ms 520; continue }
+    if ($Job.mode -eq 'ct' -and -not $script:Over -and (Test-Horn)) {
+      # The horn went while the board was already gone. A level score needs no check: the board of the next quarter opens sudden death.
+      if ($script:St.away -eq $script:St.home) { if ($script:St.ct.phase -ne 'sudden' -and (Test-Playing)) { $script:St.ct.phase = 'sudden'; Say 'playing' 'Level at the horn. The next bucket wins.' } }
+      elseif (Test-Playing) { if (Close-Clutch) { return 'clutch' } }
+    }
     $prev = ''; $miss++; if ($miss -eq 9) { Save-Picture 'board' }; if ($miss % 2) { Wait-Ms 480; continue }
     $v = Look; if (-not $v) { Write-Seen 'window not in front'; Wait-Ms 2000; continue }; $s = Find-Screen $v.W; Write-Seen "screen $s"
     if ($Job.cardNames) { Update-CardCue (Get-CardCue $v.W $s $Job.cardNames) }
@@ -416,6 +454,8 @@ function Watch-Match($Job) {
     $endSeen = 0; if ($script:St.cue) { Wait-Ms 450 } else { Wait-Ms 1500 }
   }
 }
+# The game is in front and shows no menu of its own.
+function Test-Playing { $v = Look; $v -and (Find-Screen $v.W) -in 'other', 'notice' }
 # The menu that opens by itself after the buzzer: no more clock, a decided score.
 function Test-Final($W, $h) {
   if ($h.away -and "$($h.away)" -eq "$($h.home)") { return $false }; $all = Get-Text $W 0 0 1 1; if ($all -match '\bFINAL\b|SCORE ?SUMMARY') { return $true }
@@ -521,29 +561,87 @@ function Read-BtBug($W) {
 }
 
 # ---------- Clutch Time: five minutes of play, then the first bucket if it is level ----------
-$script:CtTop = 0; $script:CtLen = 0; $script:CtSd = $false; $script:CtLast = $null
-function Get-Secs([string]$c) { if ($c -match '^(\d{1,2}):(\d\d)$') { [int]$Matches[1] * 60 + [int]$Matches[2] } elseif ($c -match '^(\d{1,2})[.,]\d$') { [int]$Matches[1] } else { -1 } }
-# Returns 'on', 'sudden' or 'over'. The length of a quarter comes from the highest clock seen in the first one.
-function Step-Clutch($b) {
-  $q = 0; if ($b.per -match '^([1-4])') { $q = [int]$Matches[1] } elseif ($b.per -eq 'HALF') { $q = 3 } elseif ($b.per -match 'OT|FINAL') { $q = 5 }; if (-not $q) { return 'on' }
-  $s = Get-Secs $b.clk; if ($q -eq 1 -and $s -gt $script:CtTop -and $s -le 720) { $script:CtTop = $s; $script:CtLen = [math]::Ceiling($s / 60) * 60 }
-  $len = $script:CtLen; if (-not $len) { $len = 300 }; $past = ($q - 1) * $len; if ($s -ge 0) { $past += [math]::Max(0, $len - $s) }
-  if ($script:CtSd) { if ($b.away -ne $b.home) { return 'over' }; return 'sudden' }
-  if ($past -lt 300) { return 'on' }; if ($b.away -ne $b.home) { return 'over' }; $script:CtSd = $true; 'sudden'
+$CtPlay = 300      # seconds of play
+$CtSettle = 2600   # a shot in the air at the horn still counts, so the score has to rest this long at 0.0
+function Reset-Clutch($Job) {
+  $len = 300; if ($Job.qlen -as [int]) { $len = [int]$Job.qlen * 60 }
+  $script:Ct = @{ len = $len; over = 0; last = -1; lastMs = 0; zero = 0; key = ''; keyMs = 0; sd = $false; base = $null; hold = $null; tries = 0; checked = -1 }
+  $script:St.ct = [ordered]@{ phase = 'play'; left = $CtPlay; sd = $false }
+  if ($Job.sd) { $script:Ct.sd = $true; $script:St.ct.phase = 'sudden'; $script:St.ct.left = 0; $script:St.ct.sd = $true }
 }
+function Get-Secs([string]$c) { if ($c -match '^(\d{1,2}):(\d\d)$' -and [int]$Matches[2] -lt 60) { [int]$Matches[1] * 60 + [int]$Matches[2] } elseif ($c -match '^(\d{1,2})[.,](\d)$') { [int]$Matches[1] + [int]$Matches[2] / 10 } else { -1 } }
+function Get-Quarter([string]$p) { if ($p -match '^([1-4])') { [int]$Matches[1] } elseif ($p -match 'HALF') { 3 } elseif ($p -match 'OT|FINAL') { 5 } else { 0 } }
+# Seconds of play left before the horn that ends Clutch Time, or -1 when the board does not say.
+function Get-ClutchLeft([int]$q, [double]$s) { if (-not $q) { return -1 }; if ($s -lt 0) { if (($q - 1) * $script:Ct.len -ge $CtPlay) { return 0 }; return -1 }; [math]::Max(0, $CtPlay - (($q - 1) * $script:Ct.len + [math]::Max(0, $script:Ct.len - $s))) }
+function Set-Sudden { $script:Ct.sd = $true; $script:St.ct.phase = 'sudden'; $script:St.ct.left = 0; $script:St.ct.sd = $true; 'sudden' }
+# One reading of the board. Returns 'on', 'buzzer' (time is up, the last shot may still drop), 'sudden' or 'over'.
+function Step-Clutch($b) {
+  $c = $script:Ct; $now = Get-Ms; $q = Get-Quarter $b.per; $s = Get-Secs $b.clk; $k = "$($b.away)-$($b.home)"
+  if ($k -ne $c.key) { $c.key = $k; $c.keyMs = $now }
+  if ($c.sd) {
+    # The level score that opened sudden death. After a restart of this reader the first level board sets it.
+    if ($b.away -eq $b.home) { $c.base = $b.home; return 'sudden' }
+    if ($null -ne $c.base -and ($b.home -lt $c.base -or $b.away -lt $c.base)) { return 'sudden' }
+    return 'over'
+  }
+  # The owner's own quarter length is only believed when several clocks in a row are above the one this launcher asked for.
+  if ($q -eq 1 -and $s -gt $c.len -and $s -le 720) { $c.over++; if ($c.over -ge 4) { $c.len = [int][math]::Ceiling($s / 60) * 60 }; return 'on' } elseif ($s -ge 0) { $c.over = 0 }
+  $left = Get-ClutchLeft $q $s; if ($left -lt 0) { return 'on' }
+  # A clock that jumps ahead by more than the time that really passed was misread.
+  if ($c.last -ge 0 -and $left -lt $c.last - 8 - ($now - $c.lastMs) / 1000 * 1.5 -and $c.tries -lt 3) { $c.tries++; return 'on' }; $c.tries = 0
+  $c.last = $left; $c.lastMs = $now; $script:St.ct.left = [int][math]::Ceiling($left)
+  if ($left -gt 0) { $c.zero = 0; $script:St.ct.phase = $(if ($left -le 60) { 'crunch' } else { 'play' }); return 'on' }
+  if (-not $c.zero) { $c.zero = $now }
+  # The next quarter is on the board: nothing is in the air any more.
+  $late = $q -gt 1 -and $s -ge 0 -and $s -lt $c.len
+  if (-not $late -and ($now - $c.zero -lt $CtSettle -or $now - $c.keyMs -lt $CtSettle)) { $script:St.ct.phase = 'buzzer'; return 'buzzer' }
+  if ($b.away -ne $b.home) { return 'over' }
+  Set-Sudden
+}
+# The board is gone. It goes away for good at the horn, so with next to nothing left on the last clock the quarter is over.
+function Test-Horn { $c = $script:Ct; if (-not $c -or $c.sd -or $c.last -lt 0 -or $c.checked -eq $c.last) { return $false }; $gone = ((Get-Ms) - $c.lastMs) / 1000; $c.last -le 2 -and $gone -ge 3 + $c.last }
+# Pauses the game and compares with the menu header, which always shows score, quarter and time. Returns 'over', 'level' or 'early'.
+function Confirm-Clutch {
+  if (-not (Enter-Pause)) { return 'over' }
+  # Two equal readings of the header beat the board. A single one only counts when it does not lose points against it.
+  $h = $null; $was = ''; $sure = $false
+  for ($i = 0; $i -lt 5 -and -not $sure; $i++) { $v = Look; if ($v -and (Find-Screen $v.W) -eq 'pause') { $n = Read-Head $v.W $v.E; if ($n.away -match '^\d+$' -and $n.home -match '^\d+$') { $h = $n; $sure = "$($n.away)-$($n.home)" -eq $was; $was = "$($n.away)-$($n.home)" } }; Wait-Ms 250 }
+  if (-not $h) { return 'over' }
+  $a = [int]$h.away; $o = [int]$h.home; $q = 0; if ("$($h.qn) $($h.q)" -match '([1-9])') { $q = [int]$Matches[1] } elseif ($h.q -match 'OT') { $q = 5 }
+  $t = $h.t; if ($t -match '(\d{1,2}[:.]\d{1,2})') { $t = $Matches[1] -replace '\.(\d\d)$', ':$1' }; $left = Get-ClutchLeft $q (Get-Secs $t)
+  Write-Log2 "clutch check: menu says $a-$o, quarter $q, $t, left $left"
+  if (-not $sure -and ($a -lt [int]$script:St.away -or $o -lt [int]$script:St.home)) { return 'over' }
+  Set-Score @{ away = $a; home = $o; per = ''; clk = '' }
+  if (-not $script:Ct.sd -and $left -gt 0) { return 'early' }
+  if ($a -eq $o) { return 'level' }
+  Set-Score @{ away = $a; home = $o; per = ''; clk = '' } 'clutch'; 'over'
+}
+# Closes the pause menu this script opened, so play goes on.
+function Exit-Pause { for ($i = 0; $i -lt 3; $i++) { $v = Look; if ($v -and (Find-Screen $v.W) -ne 'pause') { return }; Press 'back'; Wait-Ms 1300 } }
+# Time is up. Returns $true when the game is decided. Otherwise play goes on.
+function Close-Clutch {
+  $sd = $script:Ct.sd; $script:St.ct.phase = 'buzzer'; Say 'playing' 'Checking the final score.'
+  $r = Confirm-Clutch
+  if ($r -eq 'over' -and $script:St.away -ne $script:St.home) { $script:St.ct.phase = 'over'; $script:St.ct.sd = $sd; $script:Over = $true; if (-not @($script:Votes | Where-Object { $_.from -eq 'clutch' }).Count) { Set-Score @{ away = $script:St.away; home = $script:St.home; per = ''; clk = '' } 'clutch' }; return $true }
+  if ($r -eq 'early') { $script:Ct.checked = $script:Ct.last; $script:Ct.zero = 0; $script:St.ct.phase = 'crunch'; Say 'playing' 'There is still time on the clock.' }
+  else { $null = Set-Sudden; $script:Ct.base = [int]$script:St.home; Say 'playing' 'Level at the horn. The next bucket wins.'; Wait-Ms 1500 }
+  Exit-Pause; $false
+}
+# Who won, for the closing sequence over the game and for the launcher.
+function Set-Result { if ($null -eq $script:St.home -or $null -eq $script:St.away -or [int]$script:St.home -eq [int]$script:St.away -or $script:St.result) { return }; $script:St.result = [ordered]@{ win = ([int]$script:St.home -gt [int]$script:St.away); home = [int]$script:St.home; away = [int]$script:St.away; sudden = [bool]($script:St.ct -and $script:St.ct.sd); mode = $script:Mode; at = [int64]([DateTime]::UtcNow - [DateTime]'1970-01-01').TotalSeconds } }
 # Pauses the running game so its box score can be opened.
 function Enter-Pause { for ($i = 0; $i -lt 10; $i++) { $v = Look; if ($v) { $s = Find-Screen $v.W; if ($s -in 'pause', 'box') { return $true } }; Press 'back'; Wait-Ms 2200 }; $false }
 
 function Invoke-Job($Job) {
-  $script:St.id = $Job.id; $script:Mode = $Job.mode; $r = 'ingame'; if (-not $Job.read) { if ($Job.mode -eq 'tt') { $r = Open-Blacktop $Job } else { $r = Open-Match $Job } } elseif ($null -ne $Job.away) { $script:St.away = $Job.away; $script:St.home = $Job.home }
+  $script:St.id = $Job.id; $script:Mode = $Job.mode; $script:St.mode = [string]$Job.mode; $r = 'ingame'; if (-not $Job.read) { if ($Job.mode -eq 'tt') { $r = Open-Blacktop $Job } else { $r = Open-Match $Job } } elseif ($null -ne $Job.away) { $script:St.away = $Job.away; $script:St.home = $Job.home }
   if ($r -eq 'lost' -or ($r -eq 'roster' -and $Job.mode -eq 'tt' -and $script:Placed)) {
     $who = ''; if ($Job.mode -eq 'tt' -and $script:Stuck -and $script:Placed -lt 6) { $who = "Pick $($script:Stuck) yourself, then start the game." } elseif ($Job.mode -eq 'tt') { $who = 'Start the three on three yourself: Play Now, Blacktop.' } else { $who = 'Start the game yourself: Play Now, Quick Play.' }
     $r = Wait-Owner $Job "I got stuck in the menus. $who I keep watching and read the result."
   }
-  if ($r -eq 'ok' -or $r -eq 'ingame') { if ($r -eq 'ok') { Skip-Intro $Job.mode }; Say 'playing' ''; $r = Watch-Match $Job; if ($r -eq 'clutch') { Wait-Ms 800; $null = Enter-Pause; $r = 'final' }; if ($r -eq 'final') { $x = Read-Game $Job; if ($x) { $script:St.box = @(@($x.right), @($x.left)); $ph = Get-Points $x.right; $pa = Get-Points $x.left; $script:St.sum = "$pa-$ph"; if ($ph + $pa) { $script:Votes += @{ from = 'box'; k = "$pa-$ph" } } } } }
+  if ($r -eq 'ok' -or $r -eq 'ingame') { if ($r -eq 'ok') { Skip-Intro $Job.mode }; Say 'playing' ''; $r = Watch-Match $Job; if ($r -eq 'clutch') { $r = 'final' }; if ($r -eq 'final') { $q = Get-Verdict; if ($q) { $script:St.away = [int]($q -split '-')[0]; $script:St.home = [int]($q -split '-')[1] }; Set-Result; Say 'reading' 'Final score in.'; Wait-Show; if ($Job.mode -eq 'ct') { $null = Enter-Pause }; $x = Read-Game $Job; if ($x) { $script:St.box = @(@($x.right), @($x.left)); $ph = Get-Points $x.right; $pa = Get-Points $x.left; $script:St.sum = "$pa-$ph"; if ($ph + $pa) { $script:Votes += @{ from = 'box'; k = "$pa-$ph" } } } } }
   # The score is kept even if the game closes or crashes before the box score is open.
   if ($script:Over -and $r -in 'closed', 'left') { $r = 'final' }
-  if ($r -eq 'final') { $q = Get-Verdict; if ($q) { $script:St.away = [int]($q -split '-')[0]; $script:St.home = [int]($q -split '-')[1] } }
+  if ($r -eq 'final') { $q = Get-Verdict; if ($q) { $script:St.away = [int]($q -split '-')[0]; $script:St.home = [int]($q -split '-')[1] }; if ($script:St.result -and ($script:St.result.home -ne $script:St.home -or $script:St.result.away -ne $script:St.away)) { $script:St.result = $null }; Set-Result }
   $script:St.done = $true
   $m = @{ final = 'Final score read.'; left = 'You left the game before the end.'; closed = 'NBA 2K23 was closed.'; stopped = 'Stopped.'; roster = 'The game is not using the roster this launcher wrote. In NBA 2K23 open Features, Roster and load the default roster, then try again.'; lost = 'I could not find my way in the menus. Start the game yourself: Play Now, Quick Play.' }
   Say $r $m[$r]; if ($r -eq 'final') { Show-Launcher }
@@ -601,6 +699,8 @@ $script:Beat = 0; function Save-Beat { $script:Beat++; Save-Status; if ($script:
 function Show-Launcher { try { $g = Get-Game; $w = [Win]::Launcher(); if ($w -eq [IntPtr]::Zero) { Write-Log 'launcher window not found'; return }; $h = [IntPtr]::Zero; if ($g) { $h = $g.MainWindowHandle }; Write-Log "back to the launcher: $([Win]::Raise($w, $h))" } catch { Write-Log "could not switch: $($_.Exception.Message)" } }
 function Write-Seen([string]$t) { if ($t -ne $script:LastSeen) { $script:LastSeen = $t; Write-Log $t; if ($t -like 'menu *' -or $t -eq 'screen other') { Save-Picture ($t -split ' ')[0] } } }
 function Write-Log2([string]$t) { Write-Log $t }
+# The closing sequence covers the game. The tracker says whether Windows keeps its windows out of screen pictures. If not, reading waits for the end of it.
+function Wait-Show { try { $f = Join-Path $Save 'overlay_state.json'; if (-not $script:St.result -or -not (Test-Path $f)) { return }; $o = [IO.File]::ReadAllText($f) | ConvertFrom-Json; if ($o.hidden -or -not (Get-Process -Id $o.pid -ErrorAction SilentlyContinue)) { return }; Wait-Ms 7500 } catch {} }
 function Clear-Item2($o) { if ($null -eq $o) { return }; try { ([IDisposable]$o).Dispose() } catch { try { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($o) } catch {} } }
 function Wait-Ms([int]$ms) { Start-Sleep -Milliseconds $ms }
 function Get-Ms { $Watch.ElapsedMilliseconds }
@@ -634,6 +734,10 @@ function Look { $b = Get-Shot; if (-not $b) { return $null }; if ($script:Bmp) {
 function Look-Bug($mode) { $b = Get-Shot; if (-not $b) { return $null }; if ($mode -eq 'tt') { $p = [Win]::Part($b, .70, .78, .98, .96, 3); try { return Read-BtBug @(Read-Words $p .70 .78 .28 .18) } catch { return $null } finally { $p.Dispose(); $b.Dispose() } }; if ($script:St.state -eq 'playing' -and $script:PlayerKeys.Count -and (Get-Ms) -ge $script:NextBanner) {
     $script:NextBanner = (Get-Ms) + 1150
     try { Read-LiveBanner $b } catch { Write-Log2 'Player panel unavailable' }
+  }
+  # The strip under the players comes right after a basket, so it is only looked for then.
+  if ($script:St.state -eq 'playing' -and $script:PlayerKeys.Count -and (Get-Ms) -lt $script:StripUntil) {
+    $p = [Win]::Part($b, .36, .835, .64, .935, 2); try { Read-ScoreStrip @(Read-Words $p .36 .835 .28 .10) } catch { Write-Log2 'Scoring strip unavailable' } finally { $p.Dispose() }
   }
   $p = [Win]::Part($b, .80, .72, .97, .96, 2); try { Read-Bug @(Read-Words $p .80 .72 .17 .24) } catch { $null } finally { $p.Dispose(); $b.Dispose() } }
 

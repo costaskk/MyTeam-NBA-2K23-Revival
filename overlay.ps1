@@ -1,4 +1,4 @@
-﻿param([string]$Root = '', [int]$LauncherId = 0, [switch]$Standby)
+﻿param([string]$Root = '', [int]$LauncherId = 0, [switch]$Standby, [switch]$Lib)
 $ErrorActionPreference = 'Stop'
 if (-not $Root) { $Root = Split-Path -Parent $MyInvocation.MyCommand.Path }
 $Save = Join-Path $Root 'save'
@@ -22,6 +22,9 @@ public static class OverlayNative {
   public static void FitGame(IntPtr h,int[] box) {
     SetWindowPos(h,new IntPtr(-1),box[0],box[1],box[2],box[3],0x0010);
   }
+  // Keeps a window out of screen pictures, so the reader sees only the game (Windows 10 version 2004 and later).
+  [DllImport("user32.dll",SetLastError=true)] static extern bool SetWindowDisplayAffinity(IntPtr h,uint mode);
+  public static bool KeepOut(IntPtr h) { return SetWindowDisplayAffinity(h,0x11); }
   public static bool CardKey() { return GetAsyncKeyState(0x77)<0; }
   static uint gamePid;
   public static int[] GameBounds() {
@@ -67,46 +70,137 @@ public static class OverlayNative {
 }
 '@
 $xaml = @'
-<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="MyTEAM Game Tracker" Width="360" SizeToContent="Height" WindowStyle="None" ResizeMode="NoResize" AllowsTransparency="True" Background="Transparent" Topmost="True" ShowInTaskbar="False" ShowActivated="False" Opacity="0.96">
-  <Border x:Name="Frame" Background="#F20D0B18" BorderBrush="#FF8B5CF6" BorderThickness="1" CornerRadius="14" Padding="18">
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="MyTEAM Game Tracker" Width="352" SizeToContent="Height" WindowStyle="None" ResizeMode="NoResize" AllowsTransparency="True" Background="Transparent" Topmost="True" ShowInTaskbar="False" ShowActivated="False" FontFamily="Bahnschrift, Segoe UI" FontStretch="SemiCondensed" UseLayoutRounding="True">
+  <Border x:Name="Frame" BorderBrush="#66B5A7FF" BorderThickness="1" CornerRadius="16" ClipToBounds="True">
+    <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="0.6,1"><GradientStop Color="#F01B1536" Offset="0"/><GradientStop Color="#F00B0817" Offset="0.7"/></LinearGradientBrush></Border.Background>
     <StackPanel>
-      <Grid Margin="0,0,0,10"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><StackPanel><TextBlock Text="MYTEAM REVIVAL" Foreground="#FFB5A7FF" FontSize="10" FontWeight="Bold"/><TextBlock Text="GAME TRACKER" Foreground="#FFF7F4FF" FontSize="22" FontWeight="Bold"/></StackPanel><Button x:Name="Hide" Grid.Column="1" Content="×" Width="32" Height="30" Background="#FF211A39" Foreground="White" BorderBrush="#FF403463" FontSize="18"/></Grid>
-      <Border Background="#FF19142B" BorderBrush="#FF332950" BorderThickness="1" CornerRadius="10" Padding="12" Margin="0,0,0,10"><StackPanel><TextBlock x:Name="GameState" Text="Waiting for a game" Foreground="#FFB6ACD1" FontSize="11"/><TextBlock x:Name="Score" Text="—  :  —" Foreground="White" FontSize="27" FontWeight="Bold"/><TextBlock x:Name="Clock" Text="Launch from MyTEAM Revival" Foreground="#FFB6ACD1" FontSize="12"/></StackPanel></Border>
-      <TextBlock Text="PINNED OBJECTIVES" Foreground="#FFFFD45B" FontSize="11" FontWeight="Bold" Margin="0,2,0,5"/>
-      <TextBlock x:Name="Recent" Foreground="#FF97FBD4" TextWrapping="Wrap" FontSize="12"/>
-      <ScrollViewer x:Name="List" VerticalScrollBarVisibility="Auto"><StackPanel x:Name="Objectives"/></ScrollViewer>
-      <TextBlock x:Name="Foot" Text="Live score and clock · player stats update from the box score" TextWrapping="Wrap" Foreground="#FFAAA0C7" FontSize="10" Margin="0,8,0,0"/>
-      <TextBlock Text="Ctrl + Shift + O  ·  Hold L3 + R3  ·  hide / show" Foreground="#FFAAA0C7" FontSize="10" Margin="0,4,0,0"/>
+      <Border x:Name="Edge" Height="3" CornerRadius="16,16,0,0" Background="#FF8B5CF6"/>
+      <Grid Margin="16,11,12,0"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+        <StackPanel Orientation="Horizontal"><Image x:Name="Mark" Height="20" Margin="0,0,8,0"/><TextBlock Text="MyTEAM REVIVAL" Foreground="#FFB5A7FF" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/></StackPanel>
+        <Border x:Name="PillBox" Grid.Column="1" CornerRadius="9" Padding="9,2,9,3" Background="#33B5A7FF"><StackPanel Orientation="Horizontal"><Ellipse x:Name="Dot" Width="7" Height="7" Margin="0,1,6,0" Fill="#FFB5A7FF"/><TextBlock x:Name="GameState" Text="READY" FontSize="12" FontWeight="Bold" Foreground="#FFF1EEFC"/></StackPanel></Border>
+        <Button x:Name="Hide" Grid.Column="2" Content="&#x2715;" Width="26" Height="22" Margin="6,0,0,0" Background="Transparent" Foreground="#FFA9A0CF" BorderThickness="0" FontSize="12" Focusable="False"/>
+      </Grid>
+      <Grid x:Name="Board" Margin="16,8,16,0"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+        <StackPanel><TextBlock x:Name="Me" FontSize="12" Foreground="#FFC9C2E6" TextTrimming="CharacterEllipsis"/><TextBlock x:Name="Home" FontSize="50" FontWeight="Bold" Foreground="White" LineHeight="50" LineStackingStrategy="BlockLineHeight" RenderTransformOrigin="0.1,0.6"><TextBlock.RenderTransform><ScaleTransform x:Name="HomeS"/></TextBlock.RenderTransform></TextBlock></StackPanel>
+        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="8,10,8,0"><TextBlock x:Name="Clock" FontSize="17" FontWeight="SemiBold" Foreground="White" TextAlignment="Center"/><TextBlock x:Name="Lead" FontSize="12" Foreground="#FFA9A0CF" TextAlignment="Center"/></StackPanel>
+        <StackPanel Grid.Column="2"><TextBlock x:Name="Opp" FontSize="12" Foreground="#FFC9C2E6" TextAlignment="Right" TextTrimming="CharacterEllipsis"/><TextBlock x:Name="Away" FontSize="50" FontWeight="Bold" Foreground="#FFA9A0CF" LineHeight="50" LineStackingStrategy="BlockLineHeight" TextAlignment="Right" RenderTransformOrigin="0.9,0.6"><TextBlock.RenderTransform><ScaleTransform x:Name="AwayS"/></TextBlock.RenderTransform></TextBlock></StackPanel>
+      </Grid>
+      <TextBlock x:Name="Idle" Margin="16,10,16,4" FontSize="14" Foreground="#FFC9C2E6" TextWrapping="Wrap"/>
+      <Grid x:Name="TimeBar" Height="4" Margin="16,5,16,0"><Border Background="#33B5A7FF" CornerRadius="2"/><Border x:Name="TimeFill" HorizontalAlignment="Left" CornerRadius="2" Background="#FF8B5CF6"/></Grid>
+      <Border x:Name="SayBox" Margin="16,9,16,0" CornerRadius="8" Padding="10,5,10,6" Background="#22B5A7FF"><TextBlock x:Name="Recent" FontSize="13" Foreground="#FFF1EEFC" TextWrapping="Wrap" TextAlignment="Center"/></Border>
+      <StackPanel x:Name="Lines" Margin="16,8,16,0"/>
+      <StackPanel x:Name="Goals">
+        <TextBlock Text="OBJECTIVES" Foreground="#FFFFD45B" FontSize="12" FontWeight="Bold" Margin="16,12,16,2"/>
+        <StackPanel x:Name="Objectives" Margin="16,0,16,0"/>
+      </StackPanel>
+      <TextBlock x:Name="Foot" TextWrapping="Wrap" Foreground="#FF8F86B8" FontSize="11" Margin="16,9,16,12"/>
     </StackPanel>
   </Border>
 </Window>
 '@
+. (Join-Path $Root 'app\live-hud.ps1')
+. (Join-Path $Root 'app\stage.ps1')
 $reader = New-Object System.Xml.XmlNodeReader ([xml]$xaml); $win = [Windows.Markup.XamlReader]::Load($reader)
-$state = $win.FindName('GameState'); $score = $win.FindName('Score'); $clock = $win.FindName('Clock'); $items = $win.FindName('Objectives'); $foot = $win.FindName('Foot')
-$script:Hit = @{}
-$win.FindName('List').MaxHeight = [math]::Max(100, [Windows.SystemParameters]::WorkArea.Height - 325)
-$win.Left = [Windows.SystemParameters]::WorkArea.Left + 18
-$win.Top = [Windows.SystemParameters]::WorkArea.Top + 18
-$recent = $win.FindName('Recent')
+$ui = @{}; foreach ($n in 'Frame','Edge','Mark','PillBox','Dot','GameState','Board','Me','Home','HomeS','Clock','Lead','Opp','Away','AwayS','Idle','TimeBar','TimeFill','SayBox','Recent','Lines','Goals','Objectives','Foot') { $ui[$n] = $win.FindName($n) }
+try { $ui.Mark.Source = [Windows.Media.Imaging.BitmapImage]::new([Uri]::new((Join-Path $Root 'app\art\myteam.png'))) } catch {}
+$Mood = @{ idle='#FF8B5CF6'; wait='#FF8B5CF6'; live='#FF5FD04F'; read='#FF4FC3FF'; crunch='#FFFF9F43'; sudden='#FFFF3B57'; won='#FF5FD04F'; lost='#FFFF6B6B' }
+$script:Tone = @{}; foreach ($k in $Mood.Keys) { $script:Tone[$k] = New-Brush $Mood[$k] }
+$White = New-Brush '#FFFFFFFF'; $Soft = New-Brush '#FFA9A0CF'; $Gold = New-Brush '#FFFFD45B'; $Green = New-Brush '#FF5FD04F'
+$StateFile = Join-Path $Save 'overlay_state.json'; $PlaceFile = Join-Path $Save 'overlay_place.json'
+# Windows of this tracker stay out of the pictures the reader takes. The reader is told whether that works on this PC.
+$script:Unseen = $true
+function Hide-FromCapture($h) { if (-not [OverlayNative]::KeepOut($h)) { $script:Unseen = $false }; try { [IO.File]::WriteAllText($StateFile, (@{ pid=$PID; hidden=$script:Unseen } | ConvertTo-Json -Compress)) } catch {} }
+$script:Place = $null; try { if ([IO.File]::Exists($PlaceFile)) { $script:Place = [IO.File]::ReadAllText($PlaceFile) | ConvertFrom-Json } } catch {}
 $script:ChordSince = $null; $script:ChordLatched = $false
-$win.FindName('Hide').Add_Click({ $win.Hide() })
-$win.Add_MouseLeftButtonDown({ if ($_.ChangedButton -eq [Windows.Input.MouseButton]::Left) { $win.DragMove() } })
+$script:Away = $false      # hidden by the owner until the next game or the shortcut
+$script:Pinned = -not $Standby   # opened from the launcher: shows without a game too
+$script:Compact = [bool]$script:Place.compact
+$win.FindName('Hide').Add_Click({ $script:Away = $true; $script:Pinned = $false; $win.Hide() })
+$win.Add_MouseLeftButtonDown({ if ($_.ChangedButton -eq [Windows.Input.MouseButton]::Left) { try { $win.DragMove() } catch {}; Save-Place } })
 $win.Add_SourceInitialized({
   $handle = (New-Object System.Windows.Interop.WindowInteropHelper($win)).Handle
   $script:source = [Windows.Interop.HwndSource]::FromHwnd($handle)
   $script:hook = [Delegate]::CreateDelegate([Windows.Interop.HwndSourceHook],[OverlayNative].GetMethod('Handle'))
   $script:source.AddHook($script:hook)
   $script:registered = [OverlayNative]::RegisterHotKey($handle, 7742, 0x4006, 0x4F)
+  Hide-FromCapture $handle
 })
-$win.Add_Closed({ try { [void][OverlayNative]::UnregisterHotKey((New-Object System.Windows.Interop.WindowInteropHelper($win)).Handle, 7742) } catch {} })
+$win.Add_Closed({ try { [void][OverlayNative]::UnregisterHotKey((New-Object System.Windows.Interop.WindowInteropHelper($win)).Handle, 7742); [IO.File]::Delete($StateFile) } catch {} })
 function Read-Json($path) { try { if (Test-Path $path) { Get-Content -LiteralPath $path -Raw -Encoding UTF8 | ConvertFrom-Json } } catch { $null } }
-function Add-Objective([string]$title, [string]$detail, [double]$pct, [bool]$done) {
-  $box = New-Object Windows.Controls.Border; $box.CornerRadius = '8'; $box.Padding = '10,8'; $box.Margin = '0,3'; $box.Background = [Windows.Media.BrushConverter]::new().ConvertFromString($(if ($done) { '#FF14291D' } else { '#FF19142B' })); $box.BorderBrush = [Windows.Media.BrushConverter]::new().ConvertFromString($(if ($done) { '#FF54CC78' } else { '#FF332950' })); $box.BorderThickness = '1'
-  $panel = New-Object Windows.Controls.StackPanel; $head = New-Object Windows.Controls.TextBlock; $head.Text = $(if ($done) { "✓  $title" } else { $title }); $head.Foreground = [Windows.Media.Brushes]::White; $head.FontWeight = 'SemiBold'; $head.TextWrapping = 'Wrap'; $sub = New-Object Windows.Controls.TextBlock; $sub.Text = $detail; $sub.Foreground = [Windows.Media.BrushConverter]::new().ConvertFromString('#FFB6ACD1'); $sub.FontSize = 11; $sub.Margin = '0,3,0,0'; $panel.Children.Add($head) | Out-Null; $panel.Children.Add($sub) | Out-Null
-  $bar = New-Object Windows.Controls.ProgressBar; $bar.Minimum = 0; $bar.Maximum = 100; $bar.Value = [math]::Max(0, [math]::Min(100, $pct)); $bar.Height = 5; $bar.Margin = '0,7,0,0'; $bar.Foreground = [Windows.Media.BrushConverter]::new().ConvertFromString($(if ($done) { '#FF54CC78' } else { '#FFAE82FF' })); $panel.Children.Add($bar) | Out-Null; $box.Child = $panel; $items.Children.Add($box) | Out-Null
+# The place is kept as a share of the game window, so it fits after a change of resolution.
+function Get-GameArea {
+  $b = [OverlayNative]::GameBounds(); if (-not $b) { return $null }
+  $m = if ($script:source -and $script:source.CompositionTarget) { $script:source.CompositionTarget.TransformFromDevice } else { return $null }
+  @{ x=$b[0]*$m.M11; y=$b[1]*$m.M22; w=$b[2]*$m.M11; h=$b[3]*$m.M22; raw=$b }
 }
-# A modeless window keeps its dispatcher and hotkey alive while hidden.
-function Toggle-Tracker { if ($win.IsVisible) { $win.Hide() } else { $win.Show() } }
+function Set-Place($area) {
+  $a = $area; if (-not $a) { $r = [Windows.SystemParameters]::WorkArea; $a = @{ x=$r.Left; y=$r.Top; w=$r.Width; h=$r.Height } }
+  $x = .012; $y = .135; if ($null -ne $script:Place.x) { $x = [double]$script:Place.x; $y = [double]$script:Place.y }
+  $win.Left = $a.x + [math]::Max(0, [math]::Min($a.w - $win.Width, $x * $a.w)); $win.Top = $a.y + [math]::Max(0, [math]::Min($a.h - 120, $y * $a.h)); $script:Area = $a
+}
+function Save-Place { $a = $script:Area; if (-not $a) { return }; $script:Place = @{ x=[math]::Round(($win.Left - $a.x) / $a.w, 4); y=[math]::Round(($win.Top - $a.y) / $a.h, 4); compact=$script:Compact }; try { [IO.File]::WriteAllText($PlaceFile, ($script:Place | ConvertTo-Json -Compress)) } catch {} }
+function Show-Tracker { if (-not $win.IsVisible) { Set-Place (Get-GameArea); $win.Show(); Start-Move $win ([Windows.UIElement]::OpacityProperty) 0 .97 220 } }
+# The shortcut goes from the full tracker to the small scoreboard to nothing.
+function Toggle-Tracker {
+  if (-not $win.IsVisible) { $script:Away = $false; $script:Pinned = $true; $script:Compact = $false; $script:Face = ''; Show-Tracker }
+  elseif (-not $script:Compact) { $script:Compact = $true; $script:Face = '' }
+  else { $script:Away = $true; $script:Pinned = $false; $win.Hide() }
+  Save-Place
+}
+function New-Text([string]$t, [double]$size, $brush, [bool]$bold = $false) { $e = [Windows.Controls.TextBlock]::new(); $e.Text = $t; $e.FontSize = $size; $e.Foreground = $brush; $e.TextTrimming = 'CharacterEllipsis'; if ($bold) { $e.FontWeight = 'SemiBold' }; $e }
+# One row per objective. Rows stay while the game runs, so their bars can grow instead of jumping.
+$script:Rows = @{}
+function New-Row {
+  $p = [Windows.Controls.StackPanel]::new(); $p.Margin = '0,7,0,0'
+  $top = [Windows.Controls.DockPanel]::new(); $gain = New-Text '' 12 $Green $true; [Windows.Controls.DockPanel]::SetDock($gain, 'Right'); $name = New-Text '' 13.5 $White $true; [void]$top.Children.Add($gain); [void]$top.Children.Add($name)
+  $bar = [Windows.Controls.Grid]::new(); $bar.Height = 6; $bar.Margin = '0,4,0,3'
+  $back = [Windows.Controls.Border]::new(); $back.CornerRadius = '3'; $back.Background = New-Brush '#2EB5A7FF'; $ghost = [Windows.Controls.Border]::new(); $ghost.CornerRadius = '3'; $ghost.HorizontalAlignment = 'Left'; $ghost.Background = New-Brush '#665FD04F'; $ghost.Width = 0; $fill = [Windows.Controls.Border]::new(); $fill.CornerRadius = '3'; $fill.HorizontalAlignment = 'Left'; $fill.Width = 0; $fill.Background = New-Brush '#FFAE82FF'
+  foreach ($e in $back, $ghost, $fill) { [void]$bar.Children.Add($e) }; $note = New-Text '' 11.5 $Soft
+  foreach ($e in $top, $bar, $note) { [void]$p.Children.Add($e) }
+  @{ box=$p; name=$name; gain=$gain; fill=$fill; ghost=$ghost; note=$note; pct=0.0; hold=0.0 }
+}
+$BarWidth = 318.0; $WidthProp = [Windows.FrameworkElement]::WidthProperty
+function Set-Row($r, $o) {
+  $r.name.Text = $(if ($o.done) { "$([char]0x2713)  $($o.title)" } else { $o.title }); $r.name.Foreground = $(if ($o.done) { $Green } else { $White }); $r.note.Text = $o.note; $r.gain.Text = $(if ($o.gain -gt 0 -and -not $o.done) { "+$($o.gain)" } else { '' })
+  if ($o.done) { $r.fill.Background = $Green }
+  if ($r.pct -ne $o.pct) { Start-Move $r.fill $WidthProp ($BarWidth * $r.pct / 100) ($BarWidth * $o.pct / 100) 520; $r.pct = $o.pct }
+  if ($r.hold -ne $o.hold) { Start-Move $r.ghost $WidthProp ($BarWidth * $r.hold / 100) ($BarWidth * $o.hold / 100) 520; $r.hold = $o.hold }
+}
+function Set-Goals($list) {
+  $keys = @($list | ForEach-Object { $_.key }); $order = $keys -join '|'
+  if ($order -ne $script:Order) {
+    $script:Order = $order; $ui.Objectives.Children.Clear()
+    foreach ($k in $keys) { if (-not $script:Rows[$k]) { $script:Rows[$k] = New-Row }; [void]$ui.Objectives.Children.Add($script:Rows[$k].box) }
+    foreach ($k in @($script:Rows.Keys)) { if ($k -notin $keys) { $script:Rows.Remove($k) } }
+  }
+  foreach ($o in $list) { Set-Row $script:Rows[$o.key] $o }
+}
+function Set-Lines($list) {
+  $ui.Lines.Children.Clear()
+  foreach ($r in $list) {
+    $d = [Windows.Controls.DockPanel]::new(); $d.Margin = '0,3,0,0'
+    $n = New-Text "$($r.pts)" 17 $(if ($r.hot) { $Gold } else { $White }) $true; $n.Width = 28; $n.TextAlignment = 'Right'; [Windows.Controls.DockPanel]::SetDock($n, 'Right'); [void]$d.Children.Add($n)
+    if ($r.line) { $x = New-Text $r.line 11.5 $Soft; $x.VerticalAlignment = 'Center'; [Windows.Controls.DockPanel]::SetDock($x, 'Right'); [void]$d.Children.Add($x) }
+    $w = New-Text $r.name 13.5 $(if ($r.hot) { $Gold } else { $White }) $true; $w.VerticalAlignment = 'Center'; [void]$d.Children.Add($w); [void]$ui.Lines.Children.Add($d)
+  }
+}
+function Show-If($e, [bool]$on) { $want = if ($on) { 'Visible' } else { 'Collapsed' }; if ("$($e.Visibility)" -ne $want) { $e.Visibility = $want } }
+function Set-Number($e, $scale, $v) { if ($e.Text -eq "$v") { return }; $old = $e.Text; $e.Text = "$v"; if ($old) { foreach ($p in $SX, $SY) { Start-Move $scale $p 1.35 1 420 0 'back' } } }
+function Set-Hud($v, $goals, $lines) {
+  if ($script:Face -ne "$($v.mood)/$($script:Compact)") {
+    $script:Face = "$($v.mood)/$($script:Compact)"; $b = $script:Tone[$v.mood]; $ui.Edge.Background = $b; $ui.Dot.Fill = $b; $ui.TimeFill.Background = $b; $ui.Frame.BorderBrush = $(if ($v.mood -in 'sudden','crunch','won','lost') { $b } else { New-Brush '#66B5A7FF' })
+    $ui.Dot.BeginAnimation([Windows.UIElement]::OpacityProperty, $null); $ui.SayBox.Background = $(if ($v.mood -eq 'sudden') { New-Brush '#E6B3122A' } else { New-Brush '#22B5A7FF' }); $ui.Recent.FontSize = $(if ($v.mood -eq 'sudden') { 20 } else { 13 }); $ui.Recent.FontWeight = $(if ($v.mood -eq 'sudden') { 'Bold' } else { 'Normal' })
+    if ($v.mood -in 'live','crunch','sudden','read') { $a = [Windows.Media.Animation.DoubleAnimation]::new(1, .2, [Windows.Duration]::new([TimeSpan]::FromMilliseconds($(if ($v.mood -eq 'live') { 900 } else { 380 })))); $a.AutoReverse = $true; $a.RepeatBehavior = [Windows.Media.Animation.RepeatBehavior]::Forever; [Windows.Media.Animation.Timeline]::SetDesiredFrameRate($a, 15); $ui.Dot.BeginAnimation([Windows.UIElement]::OpacityProperty, $a) }
+  }
+  $ui.GameState.Text = $v.pill; Show-If $ui.Board $v.game; Show-If $ui.Idle (-not $v.game); Show-If $ui.TimeBar ($v.bar -ge 0); Show-If $ui.SayBox ([bool]$v.say -and (-not $script:Compact -or $v.mood -in 'sudden','read')); Show-If $ui.Lines (@($lines).Count -gt 0 -and -not $script:Compact); Show-If $ui.Goals (@($goals).Count -gt 0 -and -not $script:Compact); Show-If $ui.Foot (-not $script:Compact)
+  if ($v.game) {
+    $ui.Me.Text = $v.me; $ui.Opp.Text = $v.opp; Set-Number $ui.Home $ui.HomeS $v.home; Set-Number $ui.Away $ui.AwayS $v.away; $ui.Clock.Text = $v.clock
+    $d = $v.home - $v.away; $ui.Lead.Text = $(if ($d -gt 0) { "Up $d" } elseif ($d) { "Down $(-$d)" } else { 'Level' }); $ui.Home.Foreground = $(if ($d -ge 0) { $White } else { $Soft }); $ui.Away.Foreground = $(if ($d -le 0) { $White } else { $Soft })
+    if ($v.bar -ge 0 -and $script:Bar -ne $v.bar) { Start-Move $ui.TimeFill $WidthProp ($BarWidth * [math]::Max(0, [double]$script:Bar)) ($BarWidth * $v.bar) 480 0 'line'; $script:Bar = $v.bar }
+  } else { $ui.Idle.Text = $v.clock }
+  $ui.Recent.Text = $v.say; Set-Lines $lines; Set-Goals $goals
+  $ui.Foot.Text = $(if ($v.mood -in 'won','lost') { 'Your rewards are next in MyTEAM Revival.' } elseif ($v.game) { 'Read live from the screen. The box score settles it at the end.' } else { 'Progress is saved with each result.' }) + "`nCtrl+Shift+O or hold L3+R3: smaller, off, back. Drag to move."
+}
 $padTimer = New-Object Windows.Threading.DispatcherTimer
 $padTimer.Interval = [TimeSpan]::FromMilliseconds(90)
 $padTimer.Add_Tick({
@@ -126,6 +220,7 @@ $padTimer.Add_Tick({
       }
     } catch { break }
   }
+  try { Step-Stage ([OverlayNative]::GameBounds()) } catch { if (-not $script:StageError) { $script:StageError=$true; Add-Content -LiteralPath (Join-Path $Save 'overlay-error.log') -Value ($_ | Out-String) } }
   try { Step-Deck $cardsPressed } catch {
     Hide-Deck
     if (-not $script:CardError) {
@@ -153,93 +248,55 @@ $script:Files = @{}
 . (Join-Path $Root 'app\presentation.ps1')
 $signal = Join-Path $Save 'overlay-show'
 $launcher = if ($LauncherId) { [Diagnostics.Process]::GetProcessById($LauncherId) }
+$script:Moments = @{}
 function Draw-Tracker {
   if ($launcher -and $launcher.HasExited) { $win.Close(); return }
-  if ([IO.File]::Exists($signal)) { [IO.File]::Delete($signal); $win.Show() }
+  if ([IO.File]::Exists($signal)) { [IO.File]::Delete($signal); $script:Away = $false; $script:Pinned = $true; Show-Tracker }
   $s = Read-Cached 'auto_status.json'
   $c = Read-Cached 'collection.json'
   if (-not $c) { return }
-  $active = $s.id -and $c.pend.id -eq $s.id -and -not $s.done -and $s.state -in 'playing','reading'
-  $pending = $s.id -and $c.pend.id -eq $s.id -and $s.state -eq 'final'
-  $totals = @{ pts=0; reb=0; ast=0; tp=0; p25=0; dd=0 }
-  $rows = @{}
-  $recent.Text = ''
-  if ($active -or $pending) {
-    $totals.pts = [int]$s.home
-    foreach ($entry in $s.players.PSObject.Properties) {
-      if (-not $entry.Name) { continue }
-      $r = $entry.Value
-      $rows[$entry.Name] = $r
-      foreach ($k in 'reb','ast','tp') { $totals[$k] += [int]$r.$k }
-      if ($r.pts -ge 25) { $totals.p25 = 1 }
-      if (($r.pts -ge 10 -and ($r.reb -ge 10 -or $r.ast -ge 10 -or $r.stl -ge 10 -or $r.blk -ge 10)) -or
-          ($r.reb -ge 10 -and $r.ast -ge 10)) { $totals.dd = 1 }
-    }
-    $state.Text = if ($pending) { 'FINAL' } elseif ($s.state -eq 'reading') { 'READING BOX SCORE' } else { 'LIVE GAME' }
-    $score.Text = if ($null -ne $s.home) { "$($s.home)  :  $($s.away)" } else { 'Tip-off' }
-    $clock.Text = (@($s.per,$s.clk) -join ' ').Trim()
-    if ($s.shots.Count) {
-      $shot = $s.shots[-1]
-      $note = if ($shot.points -eq 4) { '+4 on scoreboard' } else { '+3 · review after game' }
-      $recent.Text = "$($shot.clock) · $($shot.side) $note"
-    }
-  } else {
-    $state.Text = 'GAME TRACKER'; $score.Text = 'Ready'; $clock.Text = 'Launch a matchup from Revival'
-  }
-  $track = @($c.track | Where-Object { $_ })
-  $sig = "$($script:Files['collection.json'].stamp):$($active):$($pending):$($totals.pts):" + ($s.players | ConvertTo-Json -Compress)
+  # Nothing new on disk: nothing to draw.
+  $sig = "$($script:Files['collection.json'].stamp)/$($script:Files['auto_status.json'].stamp)/$($script:Compact)/$($script:Pinned)"
+  $area = $null
   if ($script:Signature -ne $sig) {
-    $items.Children.Clear()
-    foreach ($t in $track) {
-      if ($t.kind -eq 'agenda') {
-        $p = $c.per.($t.period)
-        if ($p.got.($t.id) -or $p.id -ne $t.season) { continue }
-        $goal = [Math]::Max(1,[int]$t.target)
-        $now = [int]$c.n.($t.counter) - [int]$p.base.($t.counter) + [int]$totals[$t.counter]
-        $now = [Math]::Max(0,[Math]::Min($goal,$now))
-        $pct = 100.0*$now/$goal
-        $text = "$now / $goal"
-        $key = "a/$($t.id)/$($t.season)"
-      } elseif ($t.kind -eq 'evo' -and $t.goals.Count) {
-        $parts = @(); $pct = 0.0
-        foreach ($g in $t.goals) {
-          $v = [int]$c.cs.($t.card).($g.key) - [int]$g.start + [int]$rows[$t.card].($g.key)
-          $v = [Math]::Max(0,[Math]::Min([int]$g.target,$v))
-          $pct += 100.0*$v/[Math]::Max(1,[int]$g.target)/$t.goals.Count
-          $parts += "$($g.label) $v/$($g.target)"
-        }
-        $text = ($parts -join ' · ') + " · OVR $($t.targetOvr)"
-        $key = "e/$($t.card)/$($t.targetOvr)"
-      } else { continue }
-      $done = $pct -ge 99.999
-      Add-Objective $t.label $text $pct $done
-      if ($done -and -not $script:Hit[$key]) {
-        [System.Media.SystemSounds]::Asterisk.Play()
-        $script:Notice = "Target hit · $($t.label)"
-        $script:Until = [DateTime]::UtcNow.AddSeconds(5)
-      }
-      $script:Hit[$key] = $done
-    }
-    if (-not $items.Children.Count) { Add-Objective 'No objectives pinned' 'Pin an agenda or evolution in Revival.' 0 $false }
     $script:Signature = $sig
+    if (-not $s) { $s = [pscustomobject]@{ id='' } }
+    $v = Get-HudView $s $c
+    $goals = Get-LiveObjectives $s $c $v.game
+    if ($v.game -and $script:GameId -ne $s.id) { $script:GameId = $s.id; if ($c.hud -ne 'key') { $script:Away = $false } }
+    $script:InGame = $v.game -and $c.hud -ne 'key'
+    # Where Windows cannot keep the tracker out of pictures, it steps aside while the menus are read.
+    $script:Aside = -not $script:Unseen -and ($s.state -eq 'reading' -or $s.ct.phase -eq 'buzzer' -or ($s.result -and -not $s.done))
+    Set-Hud $v $goals (Get-LiveLines $s)
+    if ($c.stage -ne 'off') {
+      foreach ($x in (Get-HudMoments $s $c $goals $script:Moments)) {
+        if ($x.kind -eq 'result') {
+          $x.win = [bool]$s.result.win; $x.home = $s.result.home; $x.away = $s.result.away; $x.sudden = [bool]$s.result.sudden; $x.mode = $s.mode; $x.me = $v.me; $x.opp = $v.opp
+          $top = @(Get-LiveLines $s)[0]; $x.star = $(if ($top -and $top.pts) { "$($top.name)   $($top.pts) PTS   $($top.line)" } else { '' })
+          $x.next = 'Reading the box score. MyTEAM Revival opens next with your rewards and closes NBA 2K23 if you like.'
+        }
+        Add-Scene $x
+      }
+    }
   }
-  if ($script:Until -gt [DateTime]::UtcNow) { $state.Text = $script:Notice }
-  $foot.Text = if (-not $script:registered) { 'Ctrl+Shift+O in NBA 2K23 · hold L3 + R3' }
-    elseif ($active) { 'Live estimates · open Box Score for player totals. Confirmed at the end.' }
-    else { 'Progress saves when you collect the result.' }
+  if ($script:Aside) { if ($win.IsVisible) { $win.Hide() }; return }
+  if ($script:InGame -and -not $script:Away -and -not $win.IsVisible) { if ([OverlayNative]::GameBounds()) { Show-Tracker } }
+  elseif (-not $script:InGame -and -not $script:Pinned -and $win.IsVisible) { $win.Hide() }
+  # Over other programs the tracker of a running game steps back.
+  elseif ($win.IsVisible -and $script:InGame -and -not $script:Pinned -and -not [OverlayNative]::GameBounds() -and -not $win.IsMouseOver) { $win.Hide() }
 }
 $tick = New-Object Windows.Threading.DispatcherTimer
-$tick.Interval = [TimeSpan]::FromMilliseconds(520)
+$tick.Interval = [TimeSpan]::FromMilliseconds(260)
 $tick.Add_Tick({ try { Draw-Tracker } catch {
-  $foot.Text = 'Waiting for the next update'
   if (-not $script:Reported) {
     $script:Reported = $true
     Add-Content -LiteralPath (Join-Path $Save 'overlay-error.log') -Value "$($_.Exception.Message) at $($_.InvocationInfo.ScriptLineNumber)"
   }
 } })
-$win.Add_Closed({ $tick.Stop(); $padTimer.Stop(); if ($script:DeckWindow) { $script:DeckWindow.Close() }; $win.Dispatcher.BeginInvokeShutdown([Windows.Threading.DispatcherPriority]::Background) })
+if ($Lib) { return }
+$win.Add_Closed({ $tick.Stop(); $padTimer.Stop(); if ($script:DeckWindow) { $script:DeckWindow.Close() }; if ($script:StageWindow) { $script:StageWindow.Close() }; $win.Dispatcher.BeginInvokeShutdown([Windows.Threading.DispatcherPriority]::Background) })
 if ($Standby) { [void]([Windows.Interop.WindowInteropHelper]::new($win)).EnsureHandle() }
-else { $win.Show() }
+else { Show-Tracker }
 $padTimer.Start()
 $tick.Start()
 [Windows.Threading.Dispatcher]::Run()
