@@ -179,3 +179,26 @@ body:has(.cloud-start):has(#modal:not([hidden])) #window-tools{z-index:110}
 .local-texture[data-level="4"]{filter:hue-rotate(222deg) saturate(1.45)}
 .card.supply canvas.local-texture{width:53%;inset:20% auto auto 23.5%;padding:0}
 .trade-review p{white-space:pre-line}
+
+/* Reward archive */
+.mission-page{display:grid;gap:14px;min-width:0}
+.mission-banner{display:grid;grid-template-columns:1.5fr 1fr;align-items:center;gap:22px;padding:clamp(18px,3vw,38px);border:1px solid #7361bd;border-radius:16px;background:linear-gradient(112deg,#302070 0%,#201948eb 52%,#111127 80%),repeating-linear-gradient(124deg,#a596ff 0 2px,transparent 2px 13px);box-shadow:0 12px 40px #08071866}
+.mission-banner h1{margin:4px 0;font-size:clamp(38px,5vw,62px);font-style:italic;letter-spacing:-.03em}
+.mission-banner small:first-child,.mission-tile small:first-child{color:#d8caff;font-size:11px;letter-spacing:.11em;text-transform:uppercase;font-weight:800}
+.mission-banner label{display:flex;align-items:center;gap:16px;font-weight:700}
+.mission-tools{position:relative;gap:10px}
+.mission-tools input,.mission-tools select,.mission-tools form{max-width:100%;min-width:0}
+.mission-tools form{flex:1 1 270px}.mission-tools input{flex:1 1 145px}
+.mission-note,.mission-tile{padding:16px;border:1px solid #45416c;border-radius:12px;background:linear-gradient(120deg,#211f40,#15142b)}
+.mission-note{margin:10px 0;border-left:3px solid #baa1ff}
+.mission-page>p,.mission-page .mission-note p{max-width:none}.mission-note strong{color:#dacaFF}
+.mission-page p,.mission-note p{font-size:14px;line-height:1.45;margin:6px 0 10px;color:#c5c3de}
+.mission-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:14px}
+.mission-tile{min-width:0;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:16px;box-shadow:inset 3px 0 var(--gem);background:radial-gradient(ellipse at 0% 50%,color-mix(in srgb,var(--gem) 14%,transparent),transparent 65%),#15142b}
+.mission-tile.ready{border-color:#92df8c}
+.mission-tile h3{margin:6px 0;font-size:21px}
+.mission-tile .row{margin-top:10px}.mission-tile .mission-hint{color:#efcf86;font-size:13px}
+.mission-page progress{display:block;width:100%;height:7px;accent-color:#91e375;margin:10px 0 5px}
+.mission-page progress+small{font-variant-numeric:tabular-nums;color:#d9d8ee}
+@media(max-width:680px){.mission-banner{grid-template-columns:1fr}.mission-tile{gap:10px;padding:12px}}
+@media(max-width:390px){.mission-tile{grid-template-columns:1fr}}

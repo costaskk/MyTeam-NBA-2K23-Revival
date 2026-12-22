@@ -22,7 +22,7 @@ sets = json.loads(source[set_start:set_end])
 teams = "76ers,Bucks,Bulls,Cavaliers,Celtics,Clippers,Grizzlies,Hawks,Heat,Hornets,Jazz,Kings,Knicks,Lakers,Magic,Mavericks,Nets,Nuggets,Pacers,Pelicans,Pistons,Raptors,Rockets,Spurs,Suns,Thunder,Timberwolves,Trail Blazers,Warriors,Wizards".split(",")
 # The desktop catalog is the source. Never merge unverified profile caches here.
 from shutil import copyfile
-for filename in ("artwork.js","art-links.js","card-view.js","card-view.css","synced_card_data.json"):
+for filename in ("reward-cards.js","artwork.js","art-links.js","card-view.js","card-view.css","synced_card_data.json"):
     copyfile(ROOT / "app" / filename, WEB / filename)
 tendency_names = {str(v): k for k, v in meta.get("T", {}).items()}
 catalog = []
@@ -38,6 +38,7 @@ meta_json = json.dumps({"tendencyNames": tendency_names}, separators=(",", ":"),
 
 assets = {}
 for name, mime in (
+    ("reward-cards.js", "text/javascript; charset=utf-8"),
     ("artwork.js", "text/javascript; charset=utf-8"),
     ("art-links.js", "text/javascript; charset=utf-8"),
     ("badge-links.js", "text/javascript; charset=utf-8"),

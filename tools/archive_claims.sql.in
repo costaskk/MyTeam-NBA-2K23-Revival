@@ -1,0 +1,108 @@
+-- Called inside the profile row lock after the existing revision check.
+-- The client reports offline scores. Only documented card IDs can earn
+-- a single bound copy. No client-supplied wallet or quantity replaces the ledger.
+create table if not exists mtr_private.archive_rules(
+  card_id text primary key,
+  rule jsonb not null
+);
+revoke all on mtr_private.archive_rules from public,anon,authenticated;
+insert into mtr_private.archive_rules(card_id,rule) values
+__ROWS__
+on conflict(card_id) do update set rule=excluded.rule;
+
+create or replace function mtr_private.credit_archive(previous jsonb, incoming jsonb)
+returns jsonb language plpgsql security invoker set search_path='' as $$
+declare
+  owned jsonb := coalesce(previous->'own','{}');
+  a jsonb := coalesce(incoming->'archive',previous->'archive');
+  done jsonb := coalesce(previous#>'{archive,claimed}','{}');
+  bonus jsonb := coalesce(previous#>'{archive,bonus}','{}');
+  pending jsonb;
+  p jsonb;
+  card text;
+  r jsonb;
+  k text;
+  n integer;
+  ok boolean;
+  opt text := previous#>>'{archive,endChoice}';
+  output jsonb;
+begin
+  output := (incoming - 'mt' - 'own') || jsonb_build_object('mt',coalesce(previous->'mt','0'::jsonb),'own',owned);
+  if a is null then return output; end if;
+  if jsonb_typeof(a)<>'object' or jsonb_typeof(coalesce(a->'claimed','{}'))<>'object' then
+    raise exception 'invalid_archive';
+  end if;
+  p:=coalesce(a->'progress','{}');
+  pending:=coalesce(a->'claimed','{}') - array(select jsonb_object_keys(done));
+  for card,r in select card_id,rule from mtr_private.archive_rules where card_id in (select jsonb_object_keys(pending)) loop
+    if coalesce((incoming->'own'->>card)::integer,0)<1 then continue; end if;
+    k:=r->>'kind';
+    n:=(r->>'goal')::integer;
+    ok:=case k
+      when 'collect' then
+        not exists(select 1 from jsonb_array_elements_text(r->'ids') as req(id)
+          where coalesce((incoming->'own'->>req.id)::integer,0)<1)
+        and case when r?'rematch' then (p->>card)::int>=1
+                 when r?'team' then (incoming->'dom'->>(r->>'team'))::int>=1 else true end
+      when 'xp' then (a->'xp'->>(r->>'season'))::int>=n
+      when 'join' then a->>'season'=r->>'season'
+      when 'seasonWin' then (p->>('season'||(r->>'season')||(r->>'mode')))::int>=n
+      when 'moments' then not exists(select 1 from jsonb_object_keys(r->'stats') as st(stat)
+        where coalesce((p->>(card||stat))::int,0)<1)
+      when 'domTeam' then (incoming->'dom'->>(r->>'team'))::int>=1
+      when 'stars' then (select sum(value::int) from jsonb_each_text(incoming->'dom'))>=n
+      when 'count' then (select count(*) from jsonb_each_text(incoming->'own') where value::int>0)>=n
+      when 'wave' then (p->>card)::int>=5
+      when 'bracket' then (p->>card)::int>=1
+      when 'cross' then (p->>card)::int>=1
+      when 'tokens' then (incoming->>'tok')::integer>=0
+      when 'asc' then incoming->'asc'->'won' ? card
+      when 'vault' then (incoming->'vault'->>'n')::int>0
+      when 'takeover' then (p->>card)::int>=1 or (incoming->'rings'->>'n')::int>0 or (incoming->'n'->>'limw')::int>0
+      else coalesce((p->>k)::int,(incoming->'n'->>k)::int,0)>=n
+        or (k='play' and not coalesce((previous->>'started')::boolean,false))
+        or (k='evw' and (incoming->'n'->>'limw')::int>0 and r->>'group'='Bracket Busters')
+        or (k='unlw' and (incoming->'unl'->>'p')::int>=6000)
+    end;
+    if ok is true then
+      if coalesce((owned->>card)::int,0)=0 then owned:=jsonb_set(owned,array[card],'1');end if;
+      done:=jsonb_set(done,array[card],'1');
+    end if;
+  end loop;
+  foreach card in array array['K2362904','K2363085','K2362919','K2362937'] loop
+    if bonus?card or coalesce(a->'bonus'->>card,'0')<>'1' then continue;end if;
+    if card='K2362904' then
+      if not (owned?'K2361156') or coalesce((p->>'bird4')::int,0)<3 or coalesce((p->>'birdTT')::int,0)<21
+        or coalesce((p->>'birdUNL')::int,0)<10 then continue;end if;
+    else
+      if opt is not null or (a->>'endChoice') is distinct from card or exists(
+        select 1 from mtr_private.archive_rules where rule->>'group'='All-Time' and not (owned?card_id)
+      ) then continue;end if;
+      opt:=card;
+    end if;
+    bonus:=jsonb_set(bonus,array[card],'1');
+    owned:=jsonb_set(owned,array[card],to_jsonb(coalesce((owned->>card)::int,0)+1));
+  end loop;
+  a:=(a-'endChoice')||jsonb_build_object('claimed',done);
+  if bonus<>'{}'::jsonb or a?'bonus' then a:=jsonb_set(a,'{bonus}',bonus);end if;
+  if opt is not null then a:=jsonb_set(a,'{endChoice}',to_jsonb(opt));end if;
+  return output || jsonb_build_object('archive',a,'own',owned);
+end;
+$$;
+revoke all on function mtr_private.credit_archive(jsonb,jsonb) from public,anon,authenticated;
+
+__SAVE__
+
+do $check$
+declare
+  a jsonb := '{"mt":1234,"own":{"K2362158":1},"started":true}';
+  b jsonb := '{"mt":9999,"own":{"K2362158":9,"K2361493":20,"K2361494":1,"K2362988":1,"K2362883":2},"archive":{"season":8,"xp":{"8":150000},"claimed":{"K2361493":1,"K2361494":1,"K2362988":1,"K2362883":1},"progress":{"K2361493":1}}}';
+  result jsonb;
+begin
+  result:=mtr_private.credit_archive(a,b);
+  if (result->'own') is distinct from '{"K2362158":1,"K2361493":1,"K2362988":1}'::jsonb or result->>'mt'<>'1234'
+  or result#>'{archive,claimed}' is distinct from '{"K2361493":1,"K2362988":1}'::jsonb
+  or mtr_private.credit_archive(result,b) is distinct from result
+  then raise exception 'reward validation failed'; end if;
+  if (select count(*) from mtr_private.archive_rules)<>972 then raise exception 'catalog mismatch';end if;
+end $check$;

@@ -42,6 +42,27 @@ Profiles keep collection and MT balances in sync across devices. The desktop app
 - Syncs cloud profiles and collections across PCs and the web companion.
 - Runs the companion as a mobile-friendly progressive web app; it does not need NBA 2K23 installed.
 
+## Missions and reward archive
+
+**Agendas → Open Missions** opens the reward board. Choose an active season for new XP and wins. Each of the eight seasons keeps its own progress alongside the monthly ladder. Review player cards to see how to earn them. Use the group menu for special goals such as the Trophy Case Bird upgrade and the All-Time option pack.
+
+| Path | How to progress |
+| --- | --- |
+| Crossover | Beat Cole and Harlow, claim their cards and use both for the finale. |
+| Galactic | Win five Triple Threat games per team. Collect both conferences for Kevin Garnett. |
+| Bracket Busters | Beat 35 featured opponents on All-Star and collect the rewards for Pete Maravich. |
+| Trophy Case | Redeem Series 1 players under Tokens, beat their teams in Domination and collect division and conference prizes. |
+| Moments | Meet each single-game target with the eligible player. Different targets can be completed in separate games. |
+| All-Time | Finish the teams and choose a non-auctionable End Game player. |
+
+The companion shows acquisition hints. Play and claim on Windows. The roster and any existing collections stay intact. The board distinguishes documented goals from offline adaptations. **Revival rules** include custom team challenges, alternate stat goals and substitutes for retired online requirements. Opponents and secondary prizes can differ even when a classic target matches. A manually entered final score cannot supply player stats.
+
+The catalog reserves 972 edition IDs, including Series 1, for reward or token paths. A mixed-source reward reserves just one copy. Before hosting your own auction service, apply the [auction restriction](supabase/migrations/20261222_reward_cards.sql) and [cloud claim migration](supabase/migrations/20261222_reward_claims.sql) after the other market migrations. Run `python tools/build_rewards.py` and `python web/build_assets.py` together when the catalog changes.
+
+Historical references include the [Crossover](https://www.gamepur.com/guides/nba-2k23-how-to-unlock-j-cole-jack-harlow-in-myteam), [Galactic waves](https://www.gamepur.com/guides/nba-2k23-how-to-complete-galactic-conquerors-spotlight-challenges-and-get-98-ovr-kevin-garnett-in-myteam), [college challenges](https://www.gamepur.com/guides/nba-2k23-how-to-complete-bracket-busters-skill-challenges-and-get-98-ovr-pete-maravich), [holiday collection](https://www.gamepur.com/guides/nba-2k23-how-to-complete-happy-holidays-agenda-challenges-and-get-all-rewards-in-myteam), [Embiid objectives](https://www.gamepur.com/guides/nba-2k23-how-to-get-96-ovr-moments-joel-embiid-in-myteam), [Trophy Case](https://www.planetsport.com/basketball/news/nba-2k23-myteam-guide-every-trophy-case-agenda-30-teams), [Bird upgrade](https://www.reddit.com/r/MyTeam/comments/144jjz6) and [collector milestones](https://www.gamepur.com/guides/nba-2k23-all-collector-rewards-in-myteam).
+
+XP and mode rewards draw on the [first season ladder](https://www.videogameschronicle.com/guide/nba-2k23-myteam-season-1-all-rewards-free-packs-and-players/), [season one agendas](https://nba2kw.com/nba-2k23-myteam-new-cards-agendas-challenges-in-season-1), [second season](https://www.gamepur.com/guides/nba-2k23-myteam-season-2-rewards-all-levels-items-and-more), [fifth season](https://www.gamepur.com/guides/nba-2k23-myteam-season-5-rewards-all-levels-items-and-more), [sixth season](https://www.gamepur.com/guides/nba-2k23-myteam-season-6-rewards-all-levels-player-cards-and-more), [seventh season](https://nba2kw.com/nba-2k23-season-7-rewards-level-40-rewards-nba-mascot-invincible-zion-williamson-mycareer-myteam) and [eighth season](https://www.dexerto.com/nba-2k/nba-2k23-season-8-rewards-how-to-make-progress-in-myteam-and-the-city-level-40-rewards-and-more-2195859/).
+
 ## Agendas and in-game tracker
 
 The Agendas page now has daily, weekly, and career objectives with stat challenges for points, rebounds, assists, made threes, 25-point games, and double-doubles, alongside game-mode and collection goals. These use the same broad challenge patterns as NBA 2K23 MyTEAM Agendas; the Revival objectives and rewards are its own offline progression.

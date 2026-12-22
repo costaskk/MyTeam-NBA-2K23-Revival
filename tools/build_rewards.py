@@ -1,0 +1,237 @@
+"""Compile stable, edition-specific rewards for the desktop, companion and market.
+Run from the root with python tools/build_rewards.py, then python web/build_assets.py.
+"""
+from pathlib import Path
+import json
+from collections import Counter
+
+root = Path(__file__).resolve().parents[1]
+src = (root/'app/cards.js').read_text('utf8')
+def table(key):
+    return json.JSONDecoder().raw_decode(src.split('window.'+key+'=',1)[1])[0]
+sets, cards = table('SETN'), table('CARDS')
+teams = json.loads((root/'tools/reward_teams.json').read_text())
+names = "76ers,Bucks,Bulls,Cavaliers,Celtics,Clippers,Grizzlies,Hawks,Heat,Hornets,Jazz,Kings,Knicks,Lakers,Magic,Mavericks,Nets,Nuggets,Pacers,Pelicans,Pistons,Raptors,Rockets,Spurs,Suns,Thunder,Timberwolves,Trail Blazers,Warriors,Wizards".split(',')
+schools = {
+    "T.J. McConnell": "Arizona",
+    "Lamond Murray": "California",
+    "Ben Gordon": "Connecticut",
+    "Mike Dunleavy": "Duke",
+    "Corey Brewer": "Florida",
+    "Mfiondu Kabengele": "Florida State",
+    "Otto Porter": "Georgetown",
+    "Anthony Morrow": "Georgia Tech",
+    "Ronny Turiaf": "Gonzaga",
+    "Brian Cook": "Illinois",
+    "Steve Alford": "Indiana",
+    "Deonte Burton": "Iowa State",
+    "Nick Collison": "Kansas",
+    "Trey Lyles": "Kentucky",
+    "Gorgui Dieng": "Louisville",
+    "Garrett Temple": "LSU",
+    "Markus Howard": "Marquette",
+    "Larry Kenon": "Memphis",
+    "Nik Stauskas": "Michigan",
+    "Denzel Valentine": "Michigan State",
+    "Theo Pinson": "North Carolina",
+    "Pat Garrity": "Notre Dame",
+    "E.J. Liddell": "Ohio State",
+    "Eduardo Najera": "Oklahoma",
+    "Landry Fields": "Stanford",
+    "Hakim Warrick": "Syracuse",
+    "Admiral Schofield": "Tennessee",
+    "D.J. Augustin": "Texas",
+    "Danuel House": "Texas A&M",
+    "Arron Afflalo": "UCLA",
+    "Taj Gibson": "USC",
+    "Collin Gillespie": "Villanova",
+    "Kyle Guy": "Virginia",
+    "Randolph Childress": "Wake Forest",
+    "Marquese Chriss": "Washington"
+}
+divisions = {
+    'Patrick Ewing': [0,4,12,16,21], 'Jimmy Butler':[1,2,3,18,20],
+    'Gilbert Arenas':[7,8,9,14,29], 'Chris Paul':[6,15,19,22,23],
+    'Anthony Davis':[5,11,13,24,28], 'Clyde Drexler':[10,17,25,26,27]
+}
+east = sum(list(divisions.values())[:3],[])
+def team(c):
+    return next(i for i,n in enumerate(names) if teams[c['id']].endswith(n))
+def ids(s, pred=lambda c:True):
+    return [c['id'] for c in cards if c['s']==s and pred(c)]
+def squad(prefix,t):
+    return next(i for i,s in enumerate(sets) if s.startswith(prefix) and s.endswith('/ '+t))
+rewards = {}
+def rule(group,kind,goal,text,adapted=False,**data):
+    return dict(group=group,kind=kind,goal=goal,text=text,adapted=adapted,**data)
+def gather(group,required,text,adapted=False,**data):
+    assert required and len(required)==len(set(required))
+    return rule(group,'collect',len(required),text,adapted,ids=required,**data)
+season_sets = [98,115,131,146,164,173,199,212]
+xp = {1:{'Steve Kerr':1800,'Bill Cartwright':7200,'Toni Kukoc':23450,'Horace Grant':63850}}
+xp[2]={'Tre Jones':1800,'Bogdan Bogdanovic':7200,'Mychal Thompson':23450}
+xp[7]={'Steven Adams':2550,'Austin Carr':6100,'Jerami Grant':13400,'Elvin Hayes':26750,'Marques Johnson':50250,'Victor Oladipo':89850}
+xp[8]={'Keith Van Horn':2550,'Tony Allen':6100,'Carlos Boozer':13400,'Walter Davis':26750,'Joe Dumars':50250}
+for i,players in [(5,'Josh Hart|Bimbo Coles|Eric Money|Mark West|Gary Trent Jr.|Spencer Haywood'),
+                  (6,'Darrick Martin|Louie Dampier|Bob Dandridge|Kai Jones|Rod Strickland|Gus Gerard')]:
+    xp[i]=dict(zip(players.split('|'),[2550,6100,13400,26750,50250,100000]))
+level40=['Scottie Pippen','Devin Booker','Trae Young','Zach LaVine','Tyler Herro','Hakeem Olajuwon','Zion Williamson','Joel Embiid']
+for i,n in enumerate(level40,1):
+    xp.setdefault(i,{})[n]=150000
+collector=[30,250,350,550,750,950,1250,1800,2000,2200,2400,2600]
+holiday={
+    'Jaylen Brown':('play',1,'Finish a game.'),
+    'Tom Chambers':('tenReb',1,'Grab 10 team rebounds in one game.'),
+    'Wendell Carter Jr.':('fiveBlk',1,'Block 5 shots as a team in one game.'),
+    'James Harden':('dd',1,'Record a double-double.'),
+    'Michael Cooper':('margin',1,'Win by at least 10.'),
+    'Deandre Ayton':('fiveReb',2,'Get 5 rebounds with one player in 2 games.'),
+    'Jerome Kersey':('twenty',3,'Score 20 with one player in 3 games.'),
+    'Mark Aguirre':('fiveFG',4,'Make 5 two-pointers in 4 games.',True),
+    'Mike Miller':('seven',5,'Make 7 threes with one player in 5 games.'),
+    'Jerry Stackhouse':('fourFG',5,'Make 4 two-pointers in 5 games.',True),
+    'John Stockton':('ast',200,'Record 200 assists.'),
+    'Bradley Beal':('pts',300,'Score 300 points.'),
+    'Jaren Jackson Jr.':('blocks',40,'Block 40 shots.'),
+    'Michael Redd':('tp',150,'Make 150 threes.'),
+    'Glen Rice':('twoFG',100,'Make 100 two-pointers.',True)
+}
+def build(c,j):
+    s,n,o,id=c['s'],c['n'],c['o'],c['id']
+    season=season_sets.index(s)+1 if s in season_sets else {'K2362828':7,'K2362988':8}.get(id)
+    if season:
+        target=xp[season].get(n)
+        if target:
+            suffix=' · Level 40' if target==150000 else ''
+            return rule('Season XP','xp',target,f'Season {season}{suffix} · Earn {target:,} XP.',season=season)
+        if n in ['Monta Ellis','Isiah Thomas','B.J. Armstrong']:
+            return rule('Ascension','asc',1,'Find the grand prize on the final Ascension board.')
+        if n in ['Malik Sealy','Billy Knight']:
+            return rule('Vault','vault',1,'Win Triple Threat and open the Vault while this card is featured.')
+        if n in ['Chris Kaman','Jerry Lucas','Jamal Crawford','Bradley Beal']:
+            mode='tt' if n in ['Chris Kaman','Jerry Lucas'] else 'ct'
+            count,label=(250,'Triple Threat') if mode=='tt' else (100,'Clutch Time')
+            return rule('Season wins','seasonWin',count,f'Season {season} · Win {count} {label} games.',season=season,mode=mode)
+        if n=='Josh Giddey':return rule('Season XP','join',1,'Season 7 · Activate this season to claim the Level 1 player.',season=7)
+        if n=='Fred Jones':return rule('Season wins','win',10,'Win 10 games in any mode.')
+        if n in ['Jianlian Yi','Ray Allen','Russell Westbrook','Shawn Kemp']:
+            req={'Jianlian Yi':148,'Ray Allen':156,'Russell Westbrook':160,'Shawn Kemp':132}[n]
+            return gather('Events',ids(req),'Collect the players in '+sets[req]+'.',True)
+        if n in ['Bennedict Mathurin','Alex English','Shaun Livingston']:
+            mode='limw' if n=='Bennedict Mathurin' else 'unlw'
+            return rule('Season wins',mode,10,'Win 10 '+('Limited' if mode=='limw' else 'Unlimited')+' games.',True)
+        goal=max(1,(o-75)*2+j)
+        return rule('Season wins','seasonWin',goal,f'Season {season} · Win {goal} games.',True,season=season,mode='win')
+    if s<30:
+        cost=2 if o<80 else 5 if o<85 else 10
+        return rule('Series 1','tokens',cost,sets[s].split(' / ')[1]+f' · Redeem for {cost} tokens.',True)
+    if s==91:return rule('Starter','play',j+1,f'Pick at team creation or finish {j+1} games.',True)
+    if s==61:
+        if o<80:return rule('Domination','domTeam',1,'Defeat the '+teams[id]+' in current Domination.',True,team=team(c))
+        goal={82:(j-34)*9,91:66,92:99,93:135,94:180,95:225,97:270}[o]
+        return rule('Domination','stars',goal,f'Earn {goal} Domination stars.',True)
+    if s==113:
+        goal=collector[j]
+        return rule('Collector','count',goal,f'Own {goal:,} distinct player cards.',j in (4,5,6,10,11))
+    if s==95:
+        if o==96:
+            req=ids(squad("'23 NBA: Series 1",teams[id]))
+            return gather('Trophy Case',req,'Complete Series 1 for the '+teams[id]+' and beat them in Domination.',True,team=team(c))
+        if n in divisions:
+            return gather('Trophy Case',ids(s,lambda x:x['o']==96 and team(x) in divisions[n]),'Collect all five division Trophy Case players.')
+        members={'Julius Erving':list(divisions)[:3],'Tim Duncan':list(divisions)[3:],'Larry Bird':['Julius Erving','Tim Duncan']}[n]
+        return gather('Trophy Case',ids(s,lambda x:x['n'] in members),'Collect '+' · '.join(members)+'.')
+    if s==165:
+        return gather('Team collections',ids(squad("'23 NBA: Series 2",teams[id])),'Complete Series 2 for the '+teams[id]+'.')
+    if s in [109,130,142]:
+        req={109:97,130:126,142:141}[s]
+        return gather('Happy Holidays' if s==142 else 'Team collections',ids(req),'Collect all 15 holiday players.' if s==142 else 'Complete '+sets[req]+'.',s==109)
+    if s==141:return rule('Happy Holidays',*holiday[n])
+    if s==157:
+        if o==94:return rule('Galactic','wave',5,teams[id]+' · Win all 5 Triple Threat waves.',True,team=team(c),pool=squad('All-Time',teams[id]))
+        if o==96:return gather('Galactic',ids(s,lambda x:x['n']==n and x['o']==94),'Collect the '+teams[id]+' captain and win a Superstar rematch.',True,team=team(c),pool=squad('All-Time',teams[id]),rematch=True)
+        if o==97:
+            e=n=='Kyrie Irving'
+            return gather('Galactic',ids(s,lambda x:x['o']==94 and (team(x) in east)==e),'Collect the 15 '+('Eastern' if e else 'Western')+' captains.')
+        return gather('Galactic',ids(s,lambda x:x['o']==97),'Collect Kyrie Irving and Andrew Wiggins from Galactic Conquerors.')
+    if s==209:return rule('All-Time','wave',5,teams[id]+' · Win 5 All-Time Triple Threat challenges.',True,team=team(c),pool=squad('All-Time',teams[id]))
+    if s==96:
+        if n=='Pete Maravich':return gather('Bracket Busters',ids(s,lambda x:x['n'] in schools),'Collect all 35 Bracket Busters challenge rewards.')
+        if n in schools:return rule('Bracket Busters','bracket',1,schools[n]+' · Defeat the featured player on All-Star in 5-minute quarters.',True)
+        return rule('Bracket Busters','evw',j+1,f'Win {j+1} event games.',True)
+    if s==123:return rule('Crossover','cross',1,f'Beat {n} in Triple Threat · Semi-Pro · First to 21.',j>=2)
+    if s==122:
+        checks={'Joel Embiid':{'pts':59,'ast':8,'reb':11,'blk':7,'stl':1,'tp':1},
+                'Donovan Mitchell':{'pts':71,'reb':8,'blk':1,'tp':7,'ast':11},
+                'Keldon Johnson':{'pts':25,'ast':8,'stl':1,'blk':1,'tp':5},
+                'Jalen Duren':{'pts':23,'ast':1,'reb':15,'blk':2,'stl':2}}
+        stats=checks.get(n,{'pts':o-60,'ast' if c['p']<2 else 'reb':8})
+        return rule('Moments','moments',len(stats),('Series 1' if n=='Keldon Johnson' else 'Any edition')+' · Hit each target in one game. Separate games count.',n!='Joel Embiid',stats=stats,series=n=='Keldon Johnson')
+    if 'Takeover' in sets[s]:
+        return rule('Takeover','takeover',1,'Beat this captain in Triple Threat on All-Star or pick them in Limited.',True)
+    if s in (92,94,208):
+        return rule('Events','evw',j+1,f'Win {j+1} event games.',True)
+    assert 'Reward' not in sets[s], (id,sets[s])
+seen=Counter()
+for c in cards:
+    s=c['s']
+    r=build(c,seen[s])
+    seen[s]+=1
+    if r: rewards[c['id']]=r
+assert len([r for r in rewards.values() if r['kind']=='bracket'])==35
+assert sum(r['kind']=='xp' and r['goal']==150000 for r in rewards.values())==8
+assert all(r['goal']>0 for r in rewards.values())
+print(len(rewards),Counter(r['group'] for r in rewards.values()))
+helpers="""
+window.RewardReserve=(save,id)=>Number(save?.archive?.bonus?.[id]===1);
+window.RewardLocked=(save,id)=>!!RewardCards[id] || (RewardReserve(save,id)>0 && !(save.own?.[id]>1));
+window.TradableQueue=save=>{
+  const counts={};
+  return (Array.isArray(save.auctionQueue)?save.auctionQueue:[]).filter(id=>{
+    counts[id]=(counts[id]||0)+1;
+    return !RewardCards[id] && counts[id]<=Number(save.own?.[id]||0)-RewardReserve(save,id);
+  });
+};
+"""
+(root/'app/reward-cards.js').write_text('// Generated by tools/build_rewards.py\nwindow.RewardCards={\n'+',\n'.join(json.dumps(k)+':'+json.dumps(r,ensure_ascii=False,separators=(',',':')) for k,r in rewards.items())+'\n};\n'+helpers,encoding='utf8',newline='\n')
+blocked=',\n'.join("    '"+k+"'" for k in sorted(rewards))
+sql=f"""-- Generated by tools/build_rewards.py. Existing auctions can still settle.
+create or replace function public.reject_reward_listing() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  if new.card_id = any(array[
+{blocked}
+  ]::text[]) then
+    raise exception 'Reward cards cannot be auctioned';
+  end if;
+  -- The listing RPC deducts the copy in the same transaction before insert.
+  -- Keep the earned copy of otherwise tradable editions.
+  if new.card_id in ('K2362904','K2363085','K2362919','K2362937') and exists (
+    select 1 from public.player_profiles p
+    where p.user_id=new.seller_id and
+      (p.save->'archive'->'bonus'->>new.card_id)='1'
+      and coalesce((p.save->'own'->>new.card_id)::integer,0)<1
+  ) then raise exception 'Keep your earned reward copy'; end if;
+  return new;
+end;
+$$;
+revoke all on function public.reject_reward_listing() from public, anon, authenticated;
+drop trigger if exists block_reward_listing on public.market_listings;
+create trigger block_reward_listing before insert or update of card_id
+on public.market_listings for each row execute function public.reject_reward_listing();
+"""
+(root/'supabase/migrations/20261222_reward_cards.sql').write_text(sql,encoding='utf8',newline='\n')
+
+# Preserve the original RPC's authentication, revision and import checks.
+migrations=root/'supabase/migrations'
+rpc=(migrations/'20261219_profiles_auction.sql').read_text('utf8')
+rpc=rpc[rpc.index('create or replace function public.save_player_progress('):].split('$$;',1)[0]+'$$;'
+rpc=rpc.replace('public.save_player_progress','mtr_private.save_player_progress')
+rpc=rpc[:rpc.index('    -- Keep wallet')]+'    v_save := mtr_private.credit_archive(v_profile.save,p_save);\n'+rpc[rpc.index('  end if;\n  update public.player_profiles'):]
+rows=[]
+for id,r in rewards.items():
+    data={k:v for k,v in r.items() if k not in ('adapted','text','pool','series')}
+    value=json.dumps(data,separators=(',',':')).replace("'","''")
+    rows.append("('%s','%s')"%(id,value))
+template=(root/'tools/archive_claims.sql.in').read_text('utf8')
+(migrations/'20261222_reward_claims.sql').write_text(template.replace('__ROWS__',',\n'.join(rows)).replace('__SAVE__',rpc),encoding='utf8',newline='\n')

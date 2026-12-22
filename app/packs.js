@@ -30,7 +30,7 @@ const THEME = /Vol\. \d|Select|Eerie|New Frontier|World Showcase|Fire and Ice|De
 let rpC; function realPacks() {
   if (rpC) return rpC; const by = {};
   ALL.forEach(c => {
-    if (typeof c.s !== 'number') return; let n = SETN[c.s]; if (n.startsWith('Playoffs')) n = 'Season 6 / Playoffs'; if (n === 'Season 6 / Invincible') n = 'Season 7 / Invincible'; if (n === 'Season 7 / End Game') n = 'Season 7 / Encore';   // the first End Game card came with Encore
+    if (RewardCards[c.id] || typeof c.s !== 'number') return; let n = SETN[c.s]; if (n.startsWith('Playoffs')) n = 'Season 6 / Playoffs'; if (n === 'Season 6 / Invincible') n = 'Season 7 / Invincible'; if (n === 'Season 7 / End Game') n = 'Season 7 / Encore';   // the first End Game card came with Encore
     if (/^Season \d/.test(n) && !/Reward|Completion|Special Edition/.test(n)) (by[n] = by[n] || []).push(c);
   });
   rpC = Object.entries(by).map(([key, c]) => {
@@ -41,7 +41,7 @@ let rpC; function realPacks() {
 const promos = () => realPacks().filter(p => !p.theme), themes = () => realPacks().filter(p => p.theme);
 const wt = (p, c) => Math.pow(2, (p.c[p.c.length - 1].o - c.o) / (p.theme ? 4 : 1.3)), drawFrom = (p, L = p.c) => { let t = L.reduce((a, c) => a + wt(p, c), 0) * Math.random(); for (const c of L) if ((t -= wt(p, c)) <= 0) return c; return L[L.length - 1]; };
 const HIT = p => p.theme ? .5 : .16, sellV = c => price(c) * QS;
-let leagueC; const league = g => (leagueC = leagueC || {})[g] || (leagueC[g] = ALL.filter(c => c.g === g && SN(c).startsWith("'23 NBA")));
+let leagueC; const league = g => (leagueC = leagueC || {})[g] || (leagueC[g] = ALL.filter(c => c.g === g && !RewardCards[c.id] && SN(c).startsWith("'23 NBA")));
 const filler = () => { const g = roll(PACKS[0].odds), L = league(g).length ? league(g) : poolOf(g); return L[rnd(L.length)]; };
 let fillEV; function costs(p) {   // what a pack is worth on average, times 1.35
   if (p.cost) return p.cost; fillEV = fillEV || Object.entries(PACKS[0].odds).reduce((a, [g, w]) => a + w / 100 * (league(g).reduce((s, c) => s + sellV(c), 0) / (league(g).length || 1)), 0);
@@ -163,7 +163,7 @@ const Show = {
       b('sell').disabled = true; if (window.MTCloud?.quickSellPackDuplicates && await window.MTCloud.quickSellPackDuplicates(cards, this.news)) { b('sell')?.remove(); b('auction')?.remove(); return; } let m = 0, n = 0; cards.forEach((c, i) => { if (this.news[i]) return; if ((S.own[c.id] || 0) > 1) { S.own[c.id]--; m += Math.round(price(c) * QS); n++; } }); S.mt += m; save(); hud(); this.play('sell-card', { v: .6 }); toast(`Sold ${n} for ${fmt(m)} MT.`); b('sell')?.remove(); b('auction')?.remove();
       });
     };
-    if (b('auction')) b('auction').onclick = () => { S.auctionQueue = Array.isArray(S.auctionQueue) ? S.auctionQueue : []; let n = 0; cards.forEach((c,i) => { if (this.news[i]) return; const staged = S.auctionQueue.filter(id => id === c.id).length; if (staged < Number(S.own[c.id] || 0)) { S.auctionQueue.push(c.id); n++; } }); save(); toast(`${n} duplicate card${n===1?'':'s'} sent to My Auctions.`); b('auction').remove(); b('sell')?.remove(); };
+    if (b('auction')) b('auction').onclick = () => { S.auctionQueue = Array.isArray(S.auctionQueue) ? S.auctionQueue : []; let n = 0; cards.forEach((c,i) => { if (this.news[i] || RewardCards[c.id] || c.item) return; const staged = S.auctionQueue.filter(id => id === c.id).length; if (staged < Number(S.own[c.id] || 0)-RewardReserve(S,c.id)) { S.auctionQueue.push(c.id); n++; } }); save(); toast(`${n} duplicate card${n===1?'':'s'} sent to My Auctions.`); b('auction').remove(); b('sell')?.remove(); };
     if (b('more')) b('more').onclick = () => { done('more'); };
   },
   async run(p, cards, o = {}) {

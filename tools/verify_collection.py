@@ -117,4 +117,94 @@ with sync_playwright() as pw:
  p.locator('.dialog-x').click()
  assert not p.locator('#card-dialog').is_visible()
  assert not errors,errors
+ p.close()
+ p=setup('app',1080,740)
+ print(p.evaluate("""()=>{
+ const check=(x,s)=>{if(!x)throw Error(s)};
+ const id=(n,s)=>ALL.find(c=>c.s===s&&c.n===n).id;
+ const ev=id=>({dataset:{id}});
+ const list=Object.keys(RewardCards);
+ starter(); A.start(ev(id('Joel Embiid',91)));
+ check(S.started && Object.keys(S.own).length===13,'starter');
+ check(Object.keys(S.own).filter(i=>RewardCards[i]).length===1,'starter extras');
+ S.tt=S.line.slice(0,3);
+ go('missions');
+ check(list.length===972 && !RewardCards.K2362883 && RewardCards.K2362828,'edition flags');
+ check(list.every(i=>BY[i] && (RewardCards[i].ids||[]).every(k=>BY[k]&&k!==i)),'dependencies');
+ check(realPacks().every(p=>p.c.every(c=>!RewardCards[c.id])),'pack leak');
+ check(market().every(l=>!RewardCards[l.id]),'local listing');
+ check(spotSets().every(s=>s.c.every(c=>!RewardCards[c.id])),'spotlight');
+ for(let s=0;s<7;s++)check(takeSet(s).every(c=>!['bracket','collect'].includes(RewardCards[c.id].kind)),'limited');
+ for(const g of Object.keys(GEMS).filter(g=>g!=='fa')){
+   check(poolOf(g).every(c=>!RewardCards[c.id]),'pool '+g);
+ }
+ const old=Rw.show; Rw.show=()=>{};
+ for(const c of ['K2361493','K2361494']){
+   const G=setup(Missions.challenge(c));
+   check(G.opp.cards[0].id===c && G.size===3 && G.lv===1,'Crossover lineup');
+   Missions.finish(G,19,21);check(!Missions.status(c).ready,'lost game');
+   finish(G,21,17,null,1);
+   check(Missions.status(c).ready,'game win');
+   A.missionClaim(ev(c));A.missionClaim(ev(c));check(S.own[c]===1,'claim once');
+   A.view(ev(c));check(!document.querySelector('#lf')&&!document.querySelector('[data-a=quick]'),'blocked local listing');
+   check(!!document.querySelector('#modal .mission-note'),'card hint');go('missions');
+ }
+ S.tt=['K2361493','K2361494',S.line[0]];
+ const g=setup(Missions.challenge('duet')),t=S.tok,x=S.archive.xp[1];
+ Missions.finish(g,21,12);Missions.finish(g,21,12);
+ check(S.tok===t+10 && S.archive.xp[1]===x+750,'finale');
+ const joel=id('Joel Embiid',122),starterId=id('Joel Embiid',91);
+ for(const [k,v] of Object.entries(RewardCards[joel].stats)){
+   record({me:{cards:[BY[starterId]]}},true,null,[[{n:'J. Embiid',min:'12:00',[k]:k==='tp'?'1/1':v}]]);
+ }
+ check(Missions.status(joel).ready,'Embiid objectives');
+ check(!Missions.matchPlayer([BY[starterId],BY[joel]],{n:'J. Embiid'}),'ambiguous edition');
+ const wave=list.find(i=>RewardCards[i].group==='Galactic'&&RewardCards[i].kind==='wave');
+ for(const d of [1,2,2,3,4]){
+   const G=setup(Missions.challenge(wave));check(G.lv===d,'difficulty');
+   Missions.finish(G,21,5);Missions.finish(G,21,5);
+ }
+ check(Missions.status(wave).ready,'captain unlocked');
+ const bracket=list.filter(i=>RewardCards[i].kind==='bracket');
+ check(bracket.length===35,'35 teams');
+ for(const i of bracket){
+   const G=setup(Missions.challenge(i));check(G.ql===5&&G.lv===3&&G.opp.cards.length===13,'alumni game');add(BY[i]);
+ }
+ check(Missions.status(id('Pete Maravich',96)).ready,'bracket collection');
+ S.archive.season=5;Missions.xp(150000);
+ check(Missions.status(id('Tyler Herro',164)).ready&&!Missions.status(id('Hakeem Olajuwon',173)).ready,'season isolation');
+ check(vltStar().n==='Billy Knight','season 5 vault');
+ S.archive.season=6;check(vltStar().n==='Malik Sealy','season 6 vault');
+ for(const i of list)if(RewardCards[i].kind==='domTeam')S.dom[RewardCards[i].team]=3;
+ for(const i of list)if(RewardCards[i].kind==='tokens')add(BY[i]);
+ const trophy=list.filter(i=>RewardCards[i].group==='Trophy Case');
+ for(let j=0;j<4;j++)for(const i of trophy)if(Missions.status(i).ready)add(BY[i]);
+ check(trophy.every(i=>S.own[i]),'trophy path');
+ check(!RewardLocked(S,'K2362904'),'standard Invincible copy');
+ for(const [k,pts,fpm] of [['tt',21,0],['unl',10,0],['ct',0,3]])Missions.box([{id:'K2361156',pts,fpm}],{m:{k}});
+ A.missionInfo(ev('K2361156'));
+ A.missionBonus(ev('K2362904'));document.querySelector('dialog[open] .go')?.click();
+ check(RewardLocked(S,'K2362904')&&S.own.K2362904===1,'Trophy Case Bird agenda');
+ add(BY.K2362904);S.auctionQueue=['K2362904','K2362904','K2361493'];
+ check(!RewardLocked(S,'K2362904')&&TradableQueue(S).length===1,'only duplicate tradable');
+ for(const i of list)if(RewardCards[i].group==='All-Time')add(BY[i]);
+ A.missionBonus(ev('K2363085'));document.querySelector('dialog[open] .go')?.click();A.missionBonus(ev('K2362919'));
+ check(S.archive.endChoice==='K2363085'&&!S.own.K2362919&&RewardLocked(S,'K2363085'),'option pack');
+ Rw.show=old;
+ A.missionHome();
+ return [list.length,bracket.length,trophy.length,document.body.scrollWidth]
+ }"""))
+ for group in p.locator('#mission-group option').all_text_contents():
+  p.locator('#mission-group').select_option(label=group)
+  assert p.locator('.mission-tile').count()>0,group
+ p.wait_for_timeout(300)
+ p.close()
+ p=setup('web',390,844)
+ p.locator('#nav-cards').click()
+ p.locator('#collection-search').fill('2361493')
+ p.locator('#binder-results .card').first.click()
+ assert 'Non-auctionable' in p.locator('#card-detail').inner_text()
+ assert not p.locator('#card-detail [data-do=stageCard]').count()
+ assert not errors,errors
  b.close()
+ print('Mission and auction rules passed')

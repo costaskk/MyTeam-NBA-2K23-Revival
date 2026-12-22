@@ -70,3 +70,5 @@ main{width:min(1380px,96%);margin:auto}
  .binder-controls>*{min-width:0;flex:1 1 42%}
  .detail-tabs button{font-size:12px;padding:6px}
 }
+
+.reward-note{background:#282145;border-left:3px solid #b498ff;border-radius:8px;padding:12px;line-height:1.55}.reward-note strong{color:#dfd3ff}

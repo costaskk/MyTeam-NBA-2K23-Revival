@@ -242,11 +242,12 @@
     if(iff.length<64||u32(iff,0)!==0x04034b50||u32(iff,22)>24000000)
       throw Error('Choose an NBA 2K23 roster.iff file.');
     const data=open(iff,pako).raw;
-    if(sections(data)[2]!==1808||u32(data,1808+32)!==5044923)
+    const bytes=u32(data,1808+32), count=Math.floor(bytes*8/S);
+    if(sections(data)[2]!==1808||u32(data,1816)!==1926629204||!count||Math.ceil(count*S/8)!==bytes||bytes>u32(data,1812)||1868+bytes>data.length)
       throw Error('This roster does not use the 2K23 player layout.');
     const matches=new Map();
-    const names=c.id==='K2361493'?['jermaine cole','j cole']: [key(c.n)];
-    for(let i=0;i<COUNT;i++){
+    const names=c.id==='K2361493'?['jermaine cole','jermaine lamarr cole','j cole','jcole']: [key(c.n)];
+    for(let i=0;i<count;i++){
       if(!c.f || val(data,i,'face')!==c.f || !names.includes(key(nameOf(data,i))))continue;
       const sg=extras(data,i,meta).sg;
       const signature=Object.keys(meta.F).map((k,j)=>[k,sg[j]]).filter(([k])=>labels.includes(k));

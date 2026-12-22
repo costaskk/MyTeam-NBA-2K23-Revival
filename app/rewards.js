@@ -64,7 +64,7 @@ function ended(G, a, b, R, shots = []) {
   let closing = null, live = true; const shut = () => closing = closing || api('closegame', {}).catch(x => ({ ok: false, error: x.message }));
   modal(`<div class="fin2"><p class="finl">Final score read from NBA 2K23</p><div class="sb"><div><h2>${esc(G.me.name)}</h2><div class="d" id="fa">${a}</div></div><div class="finw" id="fw"></div><div><h2>${esc(G.opp.name)}</h2><div class="d" id="fb">${b}</div></div></div>
   <div class="finq" id="fq2">${how === 'ask' ? '<h2>Close NBA 2K23 now?</h2><p>The game has saved itself. It has to close before your next matchup.</p><div class="row"><button class="go" data-a="endclose">Close it and collect my rewards</button><button data-a="endstay">Keep it open and collect</button></div>' : `<div class="row"><button class="go" data-a="endstay">Collect my rewards</button></div>`}</div></div>
-  ${G.ct ? `<details class="box mt" ${events.length || !R ? 'open' : ''}><summary>Review four-pointers</summary><p>These are changes on the scoreboard. Mark a +3 only if the shooter was behind the four-point line. Use the totals below for missed plays.</p>${review}${four(0, G.me.name)}${four(1, G.opp.name)}</details>` : ''}${R ? realBox(G, R) : '<p class="mt">The player stats could not be read this time. The score counts all the same.</p>'}`, true);
+  ${G.ct ? `<details class="box mt" ${events.length || !R ? 'open' : ''}><summary>Review four-pointers</summary><p>These are changes on the scoreboard. Mark a +3 only if the shooter was behind the four-point line. Use the totals below for missed plays.</p>${review}${G.me.cards.some(c=>c.id==="K2361156")?`<label>Trophy Case Bird · four-pointers made <input type="number" id="bird-four" min="0" max="25" value="0"></label>`:""}${four(0, G.me.name)}${four(1, G.opp.name)}</details>` : ''}${R ? realBox(G, R) : '<p class="mt">The player stats could not be read this time. The score counts all the same.</p>'}`, true);
   const score = () => [a + v[0], b + v[1]], draw = () => { const [p, q] = score(); $('#fa').textContent = p; $('#fb').textContent = q; $('#fw').textContent = p === q ? 'Tie · Review shots' : p > q ? 'Win' : 'Loss'; $('#fw').className = 'finw ' + (p > q ? 'w' : ''); v.forEach((x, k) => { const e = $('#f4' + k); if (e) e.textContent = x; }); }; draw();
   const marked = new Set();
   const side = i => events[i].side === 'home' ? 0 : 1;
@@ -84,7 +84,7 @@ function ended(G, a, b, R, shots = []) {
     if (+e.dataset.d < 0 && markedTeam.length && v[k] === markedTeam.length) return toggle(markedTeam.pop());
     v[k] = Math.max(0, Math.min(made(k), v[k] + +e.dataset.d)); draw();
   };
-  const pay = close => { if (!live) return; const [p, q] = score(); if (p === q) return toast('The adjusted score is tied. Review the four-pointers or undo the adjustment to keep the game result.', 1); live = false; if (close) shut(); S.pend = null; finish(G, p, q, null, 1.5, R, { asked: 1, closing: close ? closing : how === 'close' ? shut() : null }); };
+  const pay = close => { if (!live) return; const [p, q] = score(); if (p === q) return toast('The adjusted score is tied. Review the four-pointers or undo the adjustment to keep the game result.', 1); live = false; if (close) shut(); S.pend = null; G.birdFours=Math.max(0,Math.min(v[0]+events.filter(e=>e.side==="home"&&e.points===4).length,parseInt($("#bird-four")?.value)||0)); finish(G, p, q, null, 1.5, R, { asked: 1, closing: close ? closing : how === 'close' ? shut() : null }); };
   A.endclose = () => pay(true); A.endstay = () => pay(false); if (how === 'close') shut(); else if (how === 'ask') api('info').then(i => { if (!i.running && live && $('#fq2')) $('#fq2').innerHTML = '<div class="row"><button class="go" data-a="endstay">Collect my rewards</button></div>'; }).catch(() => { });
   const go1 = $('#fq2 .go'); if (go1) go1.focus(); Snd.play('level-up-overlay', { v: .4, len: 2.5 });
 }
@@ -94,7 +94,7 @@ async function closedNote(p) { const r = await p, b = $('#exitb'); if (!b) retur
 // ---------- Triple Threat: ladder, rising difficulty, vault ----------
 // name, season wins that open it, opponents against your trio, points added to their ratings, pay
 const TTD = [['Rookie', 0, -5, 0, 1], ['Semi-Pro', 3, -3, 0, 1.15], ['Pro', 8, -1, 0, 1.3], ['All-Star', 15, 0, 1, 1.5], ['Superstar', 25, 1, 2, 1.8], ['Hall of Fame', 40, 1, 4, 2.2]];   // the names are NBA 2K23's own difficulty levels, auto.ps1 sets them in the game
-const TTL = [[1, { mt: 1500 }], [3, { tok: 10 }], [5, { pick: 2 }], [8, { mt: 4000 }], [10, { pack: 2 }], [15, { pick: 3 }], [20, { tok: 40 }], [25, { card: ['Rod Strickland', 'Season 6 Rewards'] }], [30, { pack: 3 }], [40, { pick: 5 }], [50, { card: ['Muggsy Bogues', 'Season 5 Rewards'] }], [60, { mt: 25000 }], [75, { pack: 3, tok: 60 }], [100, { card: ['Alonzo Mourning', 'Season 6 Rewards'] }], [125, { mt: 40000 }], [150, { pick: 10 }], [200, { tok: 150 }], [250, { card: ['Jerry Lucas', 'Season 6 Rewards'], pack: 3 }]];
+const TTL = [[1, { mt: 1500 }], [3, { tok: 10 }], [5, { pick: 2 }], [8, { mt: 4000 }], [10, { pack: 2 }], [15, { pick: 3 }], [20, { tok: 40 }], [25, { pack: 2, tok: 25 }], [30, { pack: 3 }], [40, { pick: 5 }], [50, { pack: 3, tok: 30 }], [60, { mt: 25000 }], [75, { pack: 3, tok: 60 }], [100, { pack: 3, tok: 50 }], [125, { mt: 40000 }], [150, { pick: 10 }], [200, { tok: 150 }], [250, { tok: 100, pack: 3 }]];
 const ttW = () => { tick0(); return since('s', 'tt'); }, ttMax = () => { const w = ttW(); let t = 0; TTD.forEach((d, i) => { if (w >= d[1]) t = i; }); return t; }, ttTier = () => Number.isInteger(S.ttd) && S.ttd < ttMax() ? S.ttd : ttMax();
 const lifted = (c, n) => n ? Object.assign({}, c, { a: c.a.map((v, i) => i === 34 ? v : Math.min(99, v + n)), b: n > 5 && c.b ? [...c.b].map(x => x > 0 && x < 4 ? +x + 1 : x).join('') : c.b, k: 0 }) : c;
 function ttRivals() {
@@ -131,7 +131,7 @@ function ttWin() {
   const v = vltS(); if (Math.random() < vltOdds()) { v.m = 0; v.wait++; v.n++; say.push('The Vault has opened.'); } else v.m++; return say.join(' ');
 }
 const MON = () => (new Date().getFullYear() - 2026) * 12 + new Date().getMonth() - 11;
-let starC; const vltStars = () => starC || (starC = [setCard('Malik Sealy', 'Season 6 Rewards')].concat(ALL.filter(c => c.o >= 99 && /Season [5-8] Rewards$/.test(SN(c)) && c.n !== 'Malik Sealy' && !ASCG.some(g => g[0] === c.n)).sort((a, b) => +b.id.slice(1) - +a.id.slice(1))).filter(Boolean)), vltStar = () => { const L = vltStars(); return L[modn(MON(), L.length)]; };
+const vltStars = () => [BY[Missions.featuredVault()]], vltStar = () => { const L = vltStars(); return L[modn(MON(), L.length)]; };
 function vltBoxes() {
   const any = L => L[rnd(L.length)], top = Math.random() < .5 ? { card: 1, c: vltStar().id } : { c: any(poolOf(any(['diamond', 'pink', 'opal']))).id }, L = [top, any([{ pack: 3 }, { tok: 80 }, { mt: 20000 }]), any([{ pick: 4 }, { pack: 2 }, { tok: 45 }]), { mt: any([6000, 8000, 10000]) }, any([{ tok: 25 }, { pick: 2 }, { pack: 1 }])];
   for (let i = L.length - 1; i; i--) { const j = rnd(i + 1); [L[i], L[j]] = [L[j], L[i]]; } return L;
@@ -164,7 +164,7 @@ V.tt = () => {
 After.tt = () => { const e = document.querySelector('.ld.nx'), l = document.querySelector('.lad'); if (e) l.scrollLeft = e.offsetLeft - l.offsetLeft - 160; };
 
 // ---------- Ascension: five floors, one prize at the top ----------
-const ASCG = [['Isiah Thomas', 'Season 6 Rewards'], ['Monta Ellis', 'Season 5 Rewards'], ['B.J. Armstrong', 'Season 1 / Season Rewards'], ['Devin Booker', 'Season 2 Rewards'], ['Trae Young', 'Season 3 Rewards'], ['Russell Westbrook', 'Season 4 Rewards'], ['Allan Houston', 'Season 7 Rewards'], ['Joe Dumars', 'Season 8 Rewards']];
+const ASCG = [['Isiah Thomas', 'Season 6 Rewards'], ['Monta Ellis', 'Season 5 Rewards'], ['B.J. Armstrong', 'Season 1 / Season Rewards']];
 const ascGrand = (n = ascS().n) => { const L = ASCG.map(g => setCard(...g)).filter(Boolean); return L[modn(MON() + n, L.length)]; };
 const ASCF = ['Street level', 'Second floor', 'Third floor', 'Skyline', 'The summit'];
 function ascBoard(lv) {

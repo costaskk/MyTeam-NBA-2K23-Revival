@@ -3,7 +3,7 @@
 // Pictures: look/fx/ring, ring0, limbg, limfloor (tools/art/fx2.py). Weekly rules marked with "from" were used by NBA 2K23 itself.
 
 // ---------- difficulty and quarter length per mode ----------
-const QLEN = { dom: 5, leg: 5, ct: 5, unl: 5, boss: 5, spot: 5, wk: 5, lim: 4, flash: 3 }, qlOf = m => QLEN[m.k], hasPerf = m => isDom(m) || m.k === 'unl' || m.k === 'boss';
+const QLEN = { archive: 5, dom: 5, leg: 5, ct: 5, unl: 5, boss: 5, spot: 5, wk: 5, lim: 4, flash: 3 }, qlOf = m => QLEN[m.k], hasPerf = m => isDom(m) || m.k === 'unl' || m.k === 'boss';
 const stepLv = (w, ...at) => 2 + at.filter(n => w >= n).length;
 function modeLv(m) {
   if (m.k === 'lim') return stepLv(limS().w, 2, 4, 6); if (m.k === 'unl') return UT[unlT()][3]; if (m.k === 'boss') return m.t < 2 ? 3 : m.t < 4 ? 4 : 5;
@@ -13,7 +13,7 @@ function modeLv(m) {
 // ---------- prizes that the other modes do not have ----------
 const promoNow = () => onSale().find(x => !x.p.theme && !x.flash).p, heldP = k => /^\d+$/.test(k) ? PACKS[k] : pk(k), heldArt = p => p.se ? p : coreP(p), heldName = p => p.se ? `${p.n} Pack` : p.n;
 const TAKE = ['Season 5 / Bracket Busters Takeover Rewards', 'Season 4 / S4 Takeover Rewards III', 'Season 4 / S4 Takeover Rewards II', 'Season 4 / S4 Takeover Rewards', 'Season 3 / S3 Takeover Rewards', 'Season 2 / S2 Takeover Rewards', 'Season 1 / Takeover Rewards'];
-const takeSet = (s = limWk().s) => ALL.filter(c => SN(c) === TAKE[modn(s, TAKE.length)]).sort(better).slice(0, 12);
+const takeSet = (s = limWk().s) => ALL.filter(c => SN(c) === TAKE[modn(s, TAKE.length)] && !['collect','bracket'].includes(RewardCards[c.id]?.kind)).sort(better).slice(0, 12);
 const optS = () => S.opts = S.opts || [], cupS = () => S.cups = S.cups || { ring: 0, six: 0, unl: 0 };
 function payMore(r) {
   if (r.promo) { const p = promoNow(); S.held = S.held || {}; S.held[p.id] = (S.held[p.id] || 0) + r.promo; }
@@ -95,7 +95,7 @@ const limT = () => { const e = eventBy('wk'); return { open: e.open, end: e.end 
 const LIMN = ['Weekend Warriors', 'Ring Chasers', 'Rulebook Regulars', 'Cap Space Kings', 'The Specialists', 'Short List', 'House Money'];
 const limRivals = () => { const r = limRule(); return { name: LIMN[(limS().w + limS().l) % LIMN.length], cards: limBuild(r, limPool(.3)) || limBuild(r, limPool(.7)) || limBuild(r, ALL) }; };
 function limEnd(win) {
-  const s = limS(); num(win ? 'limw' : 'liml'); if (!win) { s.l++; S.per.s.xp += 40; return `Limited: ${wl(s)} this weekend.`; } s.w++; s.doors++; S.per.s.xp += 150; return `Limited: ${wl(s)} this weekend. ${s.ring ? 'Choose a door for your prize.' : 'Choose a door, this weekend\'s ring may be behind it.'}`;
+  const s = limS(); num(win ? 'limw' : 'liml'); if (!win) { s.l++; Missions.xp(40); return `Limited: ${wl(s)} this weekend.`; } s.w++; s.doors++; Missions.xp(150); return `Limited: ${wl(s)} this weekend. ${s.ring ? 'Choose a door for your prize.' : 'Choose a door, this weekend\'s ring may be behind it.'}`;
 }
 function doorBoxes() {
   const s = limS(), any = L => L[rnd(L.length)], P = [{ mt: any([2500, 3500, 5000]) }, any([{ tok: 12 }, { pick: 1 }, { pack: 1 }]), any([{ tok: 25 }, { promo: 1 }, { mt: 8000 }, { pick: 2 }])], at = s.ring ? -1 : s.m >= 7 ? 3 : Math.random() < [.5, .65, .8, 1][Math.min(3, s.m)] ? rnd(3) : -1; for (let i = 2; i; i--) { const j = rnd(i + 1); [P[i], P[j]] = [P[j], P[i]]; } return P.map((p, i) => at === i || at === 3 ? { ring: 1 } : p);
@@ -148,7 +148,7 @@ const limLineup = top => {
 const UT = [['Gold', 0, 'gold', 1], ['Emerald', 400, 'emerald', 1, { mt: 3000, tok: 5 }], ['Sapphire', 900, 'sapphire', 2, { pack: 1 }], ['Ruby', 1500, 'ruby', 2, { tok: 20, pick: 1 }], ['Amethyst', 2200, 'amethyst', 3, { promo: 1 }], ['Diamond', 3000, 'diamond', 3, { ball: 'diamond' }], ['Pink Diamond', 3900, 'pink', 4, { tok: 40, pick: 3 }], ['Galaxy Opal', 4900, 'opal', 4, { pack: 3 }], ['Dark Matter', 6000, 'dark', 5, { star: 0, mt: 25000 }], ['Prestige 1', 7500, 'dark', 5, { mt: 10000, tok: 30 }], ['Prestige 2', 9000, 'dark', 5, { promo: 1, pick: 3 }], ['Prestige 3', 10500, 'dark', 5, { pack: 3 }], ['Prestige 4', 12000, 'dark', 5, { mt: 20000, tok: 60 }], ['Prestige 5', 13500, 'dark', 5, { star: 1, tok: 150 }]];
 const GEMF = { gold: 'gold', emerald: 'emerald', sapphire: 'sapphire', ruby: 'ruby', amethyst: 'amethyst', diamond: 'diamond', pink: 'pink_diamond', opal: 'galaxy_opal', dark: 'darkmatter' };
 const unlS = () => { const id = monthKey(); if (!S.unl || S.unl.id !== id) S.unl = { id, p: 0, w: 0, l: 0, st: 0, best: 0, h: [], m: 0 }; return S.unl; }, unlT = () => { const p = unlS().p; let t = 0; UT.forEach((x, i) => { if (p >= x[1]) t = i; }); return t; };
-const unlStar = k => { const L = vltStars(); return L[modn(MON() + 7 + k * 5, L.length)]; }, utPrize = r => r && (r.star !== undefined ? Object.assign({}, r, { c: unlStar(r.star) }) : r), unlOdds = () => { const m = unlS().m; return m >= 5 ? 1 : rushOn().on ? .6 : .25 + .12 * m; };
+const unlStar = k => { const L = [setCard('Alex English','Season 5 Rewards'),setCard('Shaun Livingston','Season 6 Rewards')]; return L[modn(MON()+k,L.length)]; }, utPrize = r => r && (r.star !== undefined ? Object.assign({}, r, { c: unlStar(r.star) }) : r), unlOdds = () => { const m = unlS().m; return m >= 5 ? 1 : rushOn().on ? .6 : .25 + .12 * m; };
 const UNLN = ['Rim Runners', 'Paint Patrol', 'Full Court Press', 'Midnight Run', 'Iso Kings', 'Baseline Bandits', 'Heat Check', 'Downtown Dozen', 'Glass Cleaners', 'Fast Break Five', 'Ankle Breakers', 'Sixth Men', 'Pick and Roll Society', 'Backdoor Cuts'];
 function unlRivals() { const t = unlT(), o = Math.max(70, Math.min(99, Math.round(lineOvr(mine(13)) - 5 + Math.min(8, t) * .7))), P = rivals(o - 1, o + 1, 13); if (t > 5) { const b = rivals(o - 1, 99, 40).sort(better); return { name: UNLN[(unlS().w + unlS().l) % UNLN.length], cards: bestFive(b, 13) }; } return { name: UNLN[(unlS().w + unlS().l) % UNLN.length], cards: P }; }
 function unlEnd(win, d, pf) {
