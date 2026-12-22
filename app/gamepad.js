@@ -71,7 +71,7 @@
       box = box.parentElement;
     }
     if (root.id === 'show' && (!box || box === root)) box = root.querySelector('.sst');
-    if (!box || box === document.body) box = root === document.body ? document.scrollingElement : root;
+    if (!box || box === document.body) box = root === document.body ? $('#main') : root;
     box.scrollBy({top:y*15,left:x*15,behavior:'instant'});
   }
   function adjust(el,d) {

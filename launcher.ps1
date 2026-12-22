@@ -274,6 +274,14 @@ function Send-Bytes($ctx, [byte[]]$b, $type, $code = 200) {
   $r = $ctx.Response; $r.StatusCode = $code; $r.ContentType = $type; $r.Headers['Cache-Control'] = $(if ($type -in 'image/webp', 'audio/ogg') { 'max-age=604800' } else { 'no-store' })
   $r.ContentLength64 = $b.Length; $r.OutputStream.Write($b, 0, $b.Length); $r.Close()
 }
+# The page's own files. The browser asks each time and gets an empty 304 while the file has not changed, so an update shows at once.
+function Send-File($ctx, [string]$file, $type) {
+  if ($type -in 'image/webp', 'audio/ogg') { Send-Bytes $ctx ([IO.File]::ReadAllBytes($file)) $type; return }
+  $i = New-Object IO.FileInfo $file; $tag = '"{0:x}-{1:x}"' -f $i.LastWriteTimeUtc.Ticks, $i.Length; $r = $ctx.Response
+  $r.Headers['ETag'] = $tag; $r.Headers['Cache-Control'] = 'no-cache'
+  if ($ctx.Request.Headers['If-None-Match'] -eq $tag) { $r.StatusCode = 304; $r.Close(); return }
+  $b = [IO.File]::ReadAllBytes($file); $r.ContentType = $type; $r.ContentLength64 = $b.Length; $r.OutputStream.Write($b, 0, $b.Length); $r.Close()
+}
 function Send-Json($ctx, $o, $code = 200) { Send-Bytes $ctx ([Text.Encoding]::UTF8.GetBytes((ConvertTo-Json $o -Depth 5 -Compress))) 'application/json' $code }
 # Optional locally supplied portraits. Write new hook overrides only, in a
 # range unused by the stock 2K23 portraits. Never replace a user's files.
@@ -591,7 +599,7 @@ while ($true) {
         $base = [IO.Path]::GetFullPath($App) + [IO.Path]::DirectorySeparatorChar
         if ($f.StartsWith($base) -and (Test-Path $f -PathType Leaf)) {
           $ty = $types[[IO.Path]::GetExtension($f).ToLower()]; if (-not $ty) { $ty = 'application/octet-stream' }
-          Send-Bytes $ctx ([IO.File]::ReadAllBytes($f)) $ty
+          Send-File $ctx $f $ty
         } else { Send-Json $ctx @{ error = 'not found' } 404 }
       }
     }

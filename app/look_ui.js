@@ -54,7 +54,7 @@ async function keepPic(c, blob) {
   try { const b = await createImageBitmap(blob), k = Math.min(1, 420 / b.width, 630 / b.height), v = document.createElement('canvas'); v.width = Math.round(b.width * k); v.height = Math.round(b.height * k); v.getContext('2d').drawImage(b, 0, 0, v.width, v.height); (DB.cimg = DB.cimg || {})[c.n] = v.toDataURL('image/webp', .86); saveDB(); toast(`Picture saved for ${c.n}.`); A.coachview({ dataset: { id: c.id } }); if (view === 'coach') softGo('coach'); } catch { toast('That file is not a picture.', 1); }
 }
 document.addEventListener('paste', e => { if ($('#modal').hidden || !$('#cpf') || !coachPaste) return; const f = [...(e.clipboardData || {}).files || []].find(x => /^image\//.test(x.type)); if (f) { e.preventDefault(); keepPic(coachPaste, f); } });
-const softGo = v => { const y = window.scrollY, m = $('#modal'), h = m.hidden; go(v); if (!h) m.hidden = false; window.scrollTo(0, y); };
+const softGo = v => { const y = Shell.y(), m = $('#modal'), h = m.hidden; go(v); if (!h) m.hidden = false; Shell.to(y); };
 
 // ---------- jersey, court, ball, logo ----------
 const UID = {}, AID = {}, BID = {}, LID = {}; UNI.forEach(u => UID[u[1]] = u); ARENA.forEach(a => AID[a[1]] = a); BALLS.forEach(b => BID[b[0]] = b); LOGOS.forEach(l => LID[l[0]] = l);

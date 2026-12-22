@@ -25,6 +25,17 @@ NBA 2K23's servers closed on 31 December 2024, which removed MyTEAM. The owner (
 | Head coaches | 103 coaches, eight systems, bonuses by gem. Applied in the launcher and written into the ratings |
 | Batch add | Rebuild page: filter, then "Add all matching cards" |
 
+## Added 22 December 2026: live tracker, Clutch Time ending, app frame
+Tested with recorded and pretend screens, in a browser with a pretend launcher, and drawn on the owner's Windows PC. **Not yet seen in a running NBA 2K23 game**: the horn, sudden death, the closing sequence and the scoring strip.
+- **`auto_status.json`** has new fields: `mode`, `ct` {phase: play, crunch, buzzer, sudden, over; left; sd}, `feed` (last 8 baskets), `run`, `hot`, `result` {win, home, away, sudden}. A job with `sd: true` continues in sudden death after a reader restart.
+- **The horn** (`Step-Clutch`, `Test-Horn`, `Confirm-Clutch` in `auto.ps1`): when the clock ran out or stayed away after its last seconds, the reader pauses and needs two equal header readings, which beat the board. Decided: result. Level: it closes the pause menu and waits for the next change of score. Too early: it plays on.
+- **Between pauses** `Read-ScoreStrip` reads the name strip NBA 2K23 shows after a basket ("K. THOMPSON 8 3/4").
+- **`overlay.ps1`** is the window, `app/live-hud.ps1` what it says, `app/stage.ps1` the full-screen moments (objective done, next bucket wins, victory, defeat). The windows are kept out of screen captures (`SetWindowDisplayAffinity`), so the reader never reads them. Where that fails it steps aside and `Wait-Show` in the reader waits.
+- **App frame**: `app/shell.js` and `app/shell.css` (loaded after the other styles). `#main` is what scrolls, not the window: use `Shell.y()` and `Shell.to()`. `#top` holds the section list, the bar and the wallet. `gamepad.js` needs `#top nav`.
+- **Sudden death prize**: `SDWIN` in `modes.js`, paid in `finish()` with `x.sudden`.
+- **Files over HTTP**: `Send-File` answers 304 while a file is unchanged.
+- **Tests**: `tools/simclutch.ps1` (14 endings), `tools/simhud.ps1` (tracker sums), `tools/verify_overlay.ps1 -Out <folder> [-Live]` (Windows, draws every state), `node tools/verify_app.js` (the whole ending in the launcher).
+
 ## Added 18 December 2026, 23:30 (`app/rewards.js`, loaded last)
 Finished and tested in a browser with a fake game. Not yet seen with the real game: the closing step after a real Triple Threat or Clutch Time game.
 - **After a game (`ended`)**: `follow()` gets `final` from `auto.ps1`, stores the result in `S.pend.r` (a reload brings the page back) and opens a page with the score, the box score and "Close NBA 2K23 now?". Same page for five-on-five, Triple Threat and Clutch Time. Both buttons call `finish(..., { asked, closing })`. `S.exit`: `ask`, `close` (closes by itself), `stay`. Clutch Time keeps its four-pointer correction on that page.
@@ -168,7 +179,7 @@ Own hidden process, started by `POST /api/auto` with `{id, mode, left, right, me
 - `btstart`, then `btadv`: Enter twice. The game loads in 40 seconds.
 - The board at the bottom right reads Ringers, shot clock, Ballerz (`Read-BtBug`). Baskets count one and two. The box score has the same layout as five-on-five.
 
-**Clutch Time (`ct`)**: a Quick Play game on the Clutch Time arena, row 202 of the arena table (file s790, floor f790), written through `opt.look.arena`. `Step-Clutch` adds up the playing time from quarter and clock, whatever quarter length the owner uses. At five minutes a decided score ends it; a level score means sudden death and the next change of score ends it. Then the game is paused and the box score read. Afterwards the owner can add made four-pointers (`fours`), because it is unknown whether the game itself gives four on that court. The launcher's own simulation has four-point shots and sudden death built in.
+**Clutch Time (`ct`)**: a Quick Play game on the Clutch Time arena, row 202 of the arena table (file s790, floor f790), written through `opt.look.arena`. `Step-Clutch` adds up the playing time from quarter and clock, whatever quarter length the owner uses. At five minutes a decided score ends it; a level score means sudden death and the next change of score ends it (see 22 December above). The game is paused for the check and the box score read. Afterwards the owner can add made four-pointers (`fours`), because it is unknown whether the game itself gives four on that court. The launcher's own simulation has four-point shots and sudden death built in.
 Lineups: `S.line` five on five, `S.cl` Clutch Time (null = same as five on five), `S.tt` three ids.
 Run rules (`clutch()` in `modes.js`): ten wins before three losses in a row, prizes at 2, 3, 5, 6, 8 and 10.
 
@@ -187,7 +198,7 @@ Run rules (`clutch()` in `modes.js`): ten wins before three losses in a row, pri
 - Tokens: Boss games (`BOSS`), upgrades (`S.up`), training camps and boosters (`S.boost`), daily cards, player picks.
 - `S.dom` keys: team, team + 100 for All-Time, team + 200 for Franchise Best.
 - Agendas now include single-game 25-point and double-double challenges, plus daily/weekly rebound, assist and three-point goals and career stat milestones. Their rewards and generated tasks are Revival progression inspired by NBA 2K23's Agenda patterns, not a copied live 2K agenda schedule.
-- `S.track` holds up to five local agenda/evolution targets for `overlay.ps1`. The always-on-top panel reads `auto_status.json` for the live score/clock and `collection.json` for progress. Toggle it with Ctrl+Shift+O or a 700 ms L3+R3 hold. Player stats currently arrive from the launcher after it reads the postgame box score; no public 2K Hook live-stat API is wired in.
+- `S.track` holds up to five pinned agenda/evolution targets, `S.pend.goals` (`liveGoals` in `app/shell.js`) every open one the running game can move. `overlay.ps1` reads both from `collection.json` and the live game from `auto_status.json`. `S.hud`: `key` = only with the shortcut. `S.stage`: `off` = no banners and no closing sequence. The sums are in `app/live-hud.ps1` (`Get-LiveObjectives`) and once more in `app/shell.js` (`liveObjectives`): change both.
 
 ## Crash notes
 - Crash report: `%APPDATA%\2K Sports\NBA 2K23\CrashReport.txt` and `.dmp`. Access violation at NBA2K23.exe+0xBDDFEE, just before the main menu, on both tries (18 December 2026, 13:57 and 15:09).
@@ -223,7 +234,7 @@ Run rules (`clutch()` in `modes.js`): ten wins before three losses in a row, pri
 1. See jersey, court and ball in the real game (none of the three has been seen there yet), first an NBA court, then the MyTEAM ones.
 2. Check the exit prompt against the real game: launcher comes to the front, the game closes.
 3. Most duo boosts still need a pasted 2KDB page.
-4. Check in the real game: Triple Threat and Clutch Time from start to the closing step, the repaired dark matter ball.
+4. Check in the real game: the Clutch Time horn, sudden death and closing sequence, Triple Threat from start to the closing step, the repaired dark matter ball.
 5. Write opponents' classic teams and jerseys into the roster too.
 
 ## Native mode

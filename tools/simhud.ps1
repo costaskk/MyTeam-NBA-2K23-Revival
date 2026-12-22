@@ -14,6 +14,7 @@ Is 'evolution counts live points' $o[1].note "28/40 points · 0/1 wins → 88 OV
 Is 'win is shown as what it would be' $o[2].note '0 / 1 · done if you hold on'
 Is 'held win fills the ghost bar' $o[2].hold 100
 $v = Get-HudView $s $c; Is 'live view' "$($v.pill) $($v.home)-$($v.away) $($v.clock) | $($v.say)" 'LIVE 12-9 1ST  2:31 | +3 Night Shift  ·  1ST 2:35'
+Is 'clock bar' ([math]::Round($v.bar,2)) 0.5
 Is 'nothing to announce at first' (Get-HudMoments $s $c $o $m).Count 0
 $s.home = 20; $s.run.pts = 11; $o = Get-LiveObjectives $s $c $true; $x = Get-HudMoments $s $c $o $m
 Is 'run and objective announced' (($x | ForEach-Object { $_.head }) -join ',') '11-0 RUN,OBJECTIVE COMPLETE'

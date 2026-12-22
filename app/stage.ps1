@@ -21,9 +21,9 @@ function New-StageWindow {
   <Viewbox Stretch="Uniform"><Grid Width="1920" Height="1080" ClipToBounds="False">
    <Canvas x:Name="Bits"/>
    <Grid x:Name="Bars" Opacity="0">
-    <Rectangle x:Name="BarA" Width="3000" Height="190" VerticalAlignment="Top" Margin="-540,330,-540,0" RenderTransformOrigin="0.5,0.5"><Rectangle.RenderTransform><TransformGroup><SkewTransform AngleX="-22"/><TranslateTransform x:Name="BarAX"/></TransformGroup></Rectangle.RenderTransform><Rectangle.Fill><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop x:Name="C1" Color="#005FD04F" Offset="0.1"/><GradientStop x:Name="C2" Color="#AA5FD04F" Offset="0.5"/><GradientStop x:Name="C3" Color="#005FD04F" Offset="0.9"/></LinearGradientBrush></Rectangle.Fill></Rectangle>
-    <Rectangle x:Name="LineA" Height="4" VerticalAlignment="Top" Margin="0,322,0,0" RenderTransformOrigin="0,0.5"><Rectangle.RenderTransform><ScaleTransform x:Name="LineAS"/></Rectangle.RenderTransform></Rectangle>
-    <Rectangle x:Name="LineB" Height="4" VerticalAlignment="Top" Margin="0,524,0,0" RenderTransformOrigin="1,0.5"><Rectangle.RenderTransform><ScaleTransform x:Name="LineBS"/></Rectangle.RenderTransform></Rectangle>
+    <Rectangle x:Name="BarA" Width="3000" Height="190" VerticalAlignment="Top" Margin="-540,292,-540,0" RenderTransformOrigin="0.5,0.5"><Rectangle.RenderTransform><TransformGroup><SkewTransform AngleX="-22"/><TranslateTransform x:Name="BarAX"/></TransformGroup></Rectangle.RenderTransform><Rectangle.Fill><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop x:Name="C1" Color="#005FD04F" Offset="0.1"/><GradientStop x:Name="C2" Color="#AA5FD04F" Offset="0.5"/><GradientStop x:Name="C3" Color="#005FD04F" Offset="0.9"/></LinearGradientBrush></Rectangle.Fill></Rectangle>
+    <Rectangle x:Name="LineA" Height="4" VerticalAlignment="Top" Margin="0,284,0,0" RenderTransformOrigin="0,0.5"><Rectangle.RenderTransform><ScaleTransform x:Name="LineAS"/></Rectangle.RenderTransform></Rectangle>
+    <Rectangle x:Name="LineB" Height="4" VerticalAlignment="Top" Margin="0,486,0,0" RenderTransformOrigin="1,0.5"><Rectangle.RenderTransform><ScaleTransform x:Name="LineBS"/></Rectangle.RenderTransform></Rectangle>
    </Grid>
    <StackPanel x:Name="Final" Opacity="0" VerticalAlignment="Top" Margin="0,212,0,0">
     <TextBlock x:Name="Kicker" FontSize="34" FontWeight="SemiBold" TextAlignment="Center" Opacity="0"/>

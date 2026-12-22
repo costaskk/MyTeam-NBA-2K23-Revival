@@ -67,7 +67,7 @@ XP and mode rewards draw on the [first season ladder](https://www.videogameschro
 
 The Agendas page now has daily, weekly, and career objectives with stat challenges for points, rebounds, assists, made threes, 25-point games, and double-doubles, alongside game-mode and collection goals. These use the same broad challenge patterns as NBA 2K23 MyTEAM Agendas; the Revival objectives and rewards are its own offline progression.
 
-Choose **Track in game** on up to five daily or weekly objectives, or pin an owned card’s evolution from its profile. Starting a match with automatic game controls starts the tracker in standby. Use **Open game tracker**, **Ctrl + Shift + O**, or hold **L3 + R3** to show or hide it. Windowed or borderless mode works best.
+Choose **Track in game** on up to five daily or weekly objectives, or pin an owned card’s evolution from its profile. The tracker opens by itself with every automatic matchup and shows the score, clock, recent baskets, your players and the open goals that game can move. **Ctrl + Shift + O** or holding **L3 + R3** makes it smaller, hides it and brings it back. Drag it anywhere, it remembers the place. **Settings → Tracker over the game** limits it to the shortcut or turns off the banners. Windowed or borderless mode works best. On Windows 10 (2004) and later the tracker is kept out of screen captures, so it can't disturb the reader. It will not appear in recordings or screenshots either.
 
 The tracker reads the scoreboard and visible player totals. Leave the box score visible for a few seconds to refresh more players. A name must match a unique player, and totals need two matching readings. Alerts are provisional until the final game result is processed. Hidden stats, quick changes and hard-to-read text can be missed.
 
@@ -83,7 +83,7 @@ Connect a standard gamepad, focus the Windows app and press a button.
 | LB / RB | Switch sections or player tabs |
 | LT / RT | Change tabs |
 | X / Y | Open the tracker or find a card |
-| Menu | Focus the navigation bar |
+| Menu | Focus the section list |
 
 Press **A** on a text field for the on-screen keyboard. For lists and numbers, press **A**, change the value with the D-pad and press **A** or **B** to finish. Outside clicks dismiss player details and transaction confirmations.
 
@@ -133,7 +133,7 @@ Before a game starts, Revival reopens its prepared roster and checks players, ra
 
 ## Courts and balls
 
-Clutch Time uses its own arena and floor. Your chosen home court stays saved for regular five-on-five games. After Clutch Time, review the team, clock and score for detected three- and four-point changes. If a shot beyond the four-point line scored only three, mark it once to add the missing point. A scoreboard change alone cannot identify the shooter's position.
+Clutch Time uses its own arena and floor. When the five minutes are up, Revival checks the final score by itself. A decided game ends there with a win or loss sequence. A level game goes to sudden death: the next bucket wins, and winning it pays 750 MT and 2 tokens extra. Revival then opens, asks whether to close NBA 2K23 and pays your rewards. Your chosen home court stays saved for regular five-on-five games. After Clutch Time, review the team, clock and score for detected three- and four-point changes. If a shot beyond the four-point line scored only three, mark it once to add the missing point. A scoreboard change alone cannot identify the shooter's position.
 
 The Windows launcher prepares the selected ball for the standard, Spalding, default and playoff slots in regular five-on-five games. The first preparation can take a while. Originals are stored separately under `backup/ball`. Select the official NBA ball and prepare the next matchup to restore them. Keep that folder when updating.
 

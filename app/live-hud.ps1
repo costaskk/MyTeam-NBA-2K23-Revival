@@ -48,7 +48,7 @@ function Get-LiveObjectives($s, $c, [bool]$game, [int]$most = 5) {
       $parts = @(); $pct = 0.0; $won = 0.0; $gain = 0; $row = if ($game -and $s.players) { $s.players.($t.card) }
       foreach ($g in $t.goals) {
         $goal = [Math]::Max(1,[int]$g.target); $base = [int]$c.cs.($t.card).($g.key) - [int]$g.start
-        $add = if ($g.key -eq 'w') { [int]$live.now['win'] } else { [int]$row.($g.key) }; $gain += $add
+        $add = if ($g.key -eq 'w') { [int]$live.now['win'] } else { [int]$row.($g.key) }; if ($g.key -ne 'w') { $gain += $add }
         $v = [Math]::Max(0,[Math]::Min($goal,$base + $add)); $pct += 100.0*$v/$goal; $won += 100.0*[Math]::Min($goal,$v + $(if ($g.key -eq 'w') { [int]$live.hold['win'] } else { 0 }))/$goal
         $parts += "$v/$goal $($g.label)"
       }
@@ -67,7 +67,7 @@ function Get-LiveLines($s, [int]$most = 4) {
   $rows = @($s.players.PSObject.Properties | Where-Object { $_.Name -and $_.Value.name } | ForEach-Object {
     $r = $_.Value; $bits = @(); foreach ($k in 'reb','ast','stl','blk','tp') { if ([int]$r.$k -gt 0) { $bits += "$($r.$k) $($HudWord[$k])" } }
     if ($r.fg) { $bits = @("$($r.fg) FG") + $bits }
-    @{ id=$_.Name; name=[string]$r.name; pts=[int]$r.pts; line=($bits -join '  '); hot=($s.hot -eq $_.Name); score=[int]$r.pts + 1.2*[int]$r.reb + 1.5*[int]$r.ast + 2*([int]$r.stl + [int]$r.blk) }
+    @{ id=$_.Name; name=[string]$r.name; pts=[int]$r.pts; line=($bits -join '  '); hot=($s.hot -eq $_.Name); score=[int]$r.pts + .6*[int]$r.reb + .8*[int]$r.ast + ([int]$r.stl + [int]$r.blk) }
   } | Sort-Object @{ e={ -$_.score } })
   if ($rows.Count -gt $most) { $rows = $rows[0..($most-1)] }; ,$rows
 }
@@ -81,7 +81,7 @@ function Get-HudView($s, $c) {
     $v.home = [int]$s.home; $v.away = [int]$s.away; $v.clock = (@($s.per,$s.clk) | Where-Object { $_ }) -join '  '; $v.mood = 'live'; $v.pill = 'LIVE'
     if ($s.mode -eq 'tt') { $v.clock = 'First to 21' }
     if ($s.ct) {
-      if ($s.ct.phase -in 'play','crunch') { $v.bar = [Math]::Max(0,[Math]::Min(1,$s.ct.left/300.0)) }
+      if ($s.ct.phase -in 'play','crunch') { $v.bar = [Math]::Max(0.0,[Math]::Min(1.0,[double]$s.ct.left/300.0)) }
       if ($s.ct.phase -eq 'crunch') { $v.mood='crunch'; $v.pill='CRUNCH TIME'; $v.say = if ($v.home -eq $v.away) { 'All square. The next stop matters.' } elseif ($v.home -gt $v.away) { "Up $($v.home-$v.away). Run the clock." } else { "Down $($v.away-$v.home). Push it." } }
       if ($s.ct.phase -eq 'buzzer') { $v.mood='crunch'; $v.pill='TIME IS UP'; $v.say='Checking the final score' }
       if ($s.ct.phase -eq 'sudden') { $v.mood='sudden'; $v.pill='SUDDEN DEATH'; $v.say='NEXT BUCKET WINS'; $v.bar = 0 }

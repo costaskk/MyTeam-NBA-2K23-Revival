@@ -25,6 +25,7 @@ public static class OverlayNative {
   // Keeps a window out of screen pictures, so the reader sees only the game (Windows 10 version 2004 and later).
   [DllImport("user32.dll",SetLastError=true)] static extern bool SetWindowDisplayAffinity(IntPtr h,uint mode);
   public static bool KeepOut(IntPtr h) { return SetWindowDisplayAffinity(h,0x11); }
+  public static bool LetIn(IntPtr h) { return SetWindowDisplayAffinity(h,0); }
   public static bool CardKey() { return GetAsyncKeyState(0x77)<0; }
   static uint gamePid;
   public static int[] GameBounds() {
@@ -73,7 +74,7 @@ $xaml = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="MyTEAM Game Tracker" Width="352" SizeToContent="Height" WindowStyle="None" ResizeMode="NoResize" AllowsTransparency="True" Background="Transparent" Topmost="True" ShowInTaskbar="False" ShowActivated="False" FontFamily="Bahnschrift, Segoe UI" FontStretch="SemiCondensed" UseLayoutRounding="True">
   <Border x:Name="Frame" BorderBrush="#66B5A7FF" BorderThickness="1" CornerRadius="16" ClipToBounds="True">
     <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="0.6,1"><GradientStop Color="#F01B1536" Offset="0"/><GradientStop Color="#F00B0817" Offset="0.7"/></LinearGradientBrush></Border.Background>
-    <StackPanel>
+    <StackPanel Margin="0,0,0,13">
       <Border x:Name="Edge" Height="3" CornerRadius="16,16,0,0" Background="#FF8B5CF6"/>
       <Grid Margin="16,11,12,0"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
         <StackPanel Orientation="Horizontal"><Image x:Name="Mark" Height="20" Margin="0,0,8,0"/><TextBlock Text="MyTEAM REVIVAL" Foreground="#FFB5A7FF" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/></StackPanel>
@@ -93,7 +94,7 @@ $xaml = @'
         <TextBlock Text="OBJECTIVES" Foreground="#FFFFD45B" FontSize="12" FontWeight="Bold" Margin="16,12,16,2"/>
         <StackPanel x:Name="Objectives" Margin="16,0,16,0"/>
       </StackPanel>
-      <TextBlock x:Name="Foot" TextWrapping="Wrap" Foreground="#FF8F86B8" FontSize="11" Margin="16,9,16,12"/>
+      <TextBlock x:Name="Foot" TextWrapping="Wrap" Foreground="#FF8F86B8" FontSize="11" Margin="16,9,16,0"/>
     </StackPanel>
   </Border>
 </Window>
@@ -105,7 +106,7 @@ $ui = @{}; foreach ($n in 'Frame','Edge','Mark','PillBox','Dot','GameState','Boa
 try { $ui.Mark.Source = [Windows.Media.Imaging.BitmapImage]::new([Uri]::new((Join-Path $Root 'app\art\myteam.png'))) } catch {}
 $Mood = @{ idle='#FF8B5CF6'; wait='#FF8B5CF6'; live='#FF5FD04F'; read='#FF4FC3FF'; crunch='#FFFF9F43'; sudden='#FFFF3B57'; won='#FF5FD04F'; lost='#FFFF6B6B' }
 $script:Tone = @{}; foreach ($k in $Mood.Keys) { $script:Tone[$k] = New-Brush $Mood[$k] }
-$White = New-Brush '#FFFFFFFF'; $Soft = New-Brush '#FFA9A0CF'; $Gold = New-Brush '#FFFFD45B'; $Green = New-Brush '#FF5FD04F'
+$White = New-Brush '#FFFFFFFF'; $Soft = New-Brush '#FFA9A0CF'; $Gold = New-Brush '#FFFFD45B'; $Green = New-Brush '#FF5FD04F'; $Violet = New-Brush '#FFAE82FF'
 $StateFile = Join-Path $Save 'overlay_state.json'; $PlaceFile = Join-Path $Save 'overlay_place.json'
 # Windows of this tracker stay out of the pictures the reader takes. The reader is told whether that works on this PC.
 $script:Unseen = $true
@@ -136,7 +137,7 @@ function Get-GameArea {
 function Set-Place($area) {
   $a = $area; if (-not $a) { $r = [Windows.SystemParameters]::WorkArea; $a = @{ x=$r.Left; y=$r.Top; w=$r.Width; h=$r.Height } }
   $x = .012; $y = .135; if ($null -ne $script:Place.x) { $x = [double]$script:Place.x; $y = [double]$script:Place.y }
-  $win.Left = $a.x + [math]::Max(0, [math]::Min($a.w - $win.Width, $x * $a.w)); $win.Top = $a.y + [math]::Max(0, [math]::Min($a.h - 120, $y * $a.h)); $script:Area = $a
+  $win.Left = $a.x + [math]::Max(0.0, [math]::Min([double]($a.w - $win.Width), [double]($x * $a.w))); $win.Top = $a.y + [math]::Max(0.0, [math]::Min([double]($a.h - 120), [double]($y * $a.h))); $script:Area = $a
 }
 function Save-Place { $a = $script:Area; if (-not $a) { return }; $script:Place = @{ x=[math]::Round(($win.Left - $a.x) / $a.w, 4); y=[math]::Round(($win.Top - $a.y) / $a.h, 4); compact=$script:Compact }; try { [IO.File]::WriteAllText($PlaceFile, ($script:Place | ConvertTo-Json -Compress)) } catch {} }
 function Show-Tracker { if (-not $win.IsVisible) { Set-Place (Get-GameArea); $win.Show(); Start-Move $win ([Windows.UIElement]::OpacityProperty) 0 .97 220 } }
@@ -162,7 +163,7 @@ function New-Row {
 $BarWidth = 318.0; $WidthProp = [Windows.FrameworkElement]::WidthProperty
 function Set-Row($r, $o) {
   $r.name.Text = $(if ($o.done) { "$([char]0x2713)  $($o.title)" } else { $o.title }); $r.name.Foreground = $(if ($o.done) { $Green } else { $White }); $r.note.Text = $o.note; $r.gain.Text = $(if ($o.gain -gt 0 -and -not $o.done) { "+$($o.gain)" } else { '' })
-  if ($o.done) { $r.fill.Background = $Green }
+  $r.fill.Background = $(if ($o.done) { $Green } else { $Violet })
   if ($r.pct -ne $o.pct) { Start-Move $r.fill $WidthProp ($BarWidth * $r.pct / 100) ($BarWidth * $o.pct / 100) 520; $r.pct = $o.pct }
   if ($r.hold -ne $o.hold) { Start-Move $r.ghost $WidthProp ($BarWidth * $r.hold / 100) ($BarWidth * $o.hold / 100) 520; $r.hold = $o.hold }
 }
@@ -196,7 +197,7 @@ function Set-Hud($v, $goals, $lines) {
   if ($v.game) {
     $ui.Me.Text = $v.me; $ui.Opp.Text = $v.opp; Set-Number $ui.Home $ui.HomeS $v.home; Set-Number $ui.Away $ui.AwayS $v.away; $ui.Clock.Text = $v.clock
     $d = $v.home - $v.away; $ui.Lead.Text = $(if ($d -gt 0) { "Up $d" } elseif ($d) { "Down $(-$d)" } else { 'Level' }); $ui.Home.Foreground = $(if ($d -ge 0) { $White } else { $Soft }); $ui.Away.Foreground = $(if ($d -le 0) { $White } else { $Soft })
-    if ($v.bar -ge 0 -and $script:Bar -ne $v.bar) { Start-Move $ui.TimeFill $WidthProp ($BarWidth * [math]::Max(0, [double]$script:Bar)) ($BarWidth * $v.bar) 480 0 'line'; $script:Bar = $v.bar }
+    if ($v.bar -ge 0 -and $script:Bar -ne $v.bar) { Start-Move $ui.TimeFill $WidthProp ($BarWidth * [math]::Max(0.0, [double]$script:Bar)) ($BarWidth * $v.bar) 480 0 'line'; $script:Bar = $v.bar }
   } else { $ui.Idle.Text = $v.clock }
   $ui.Recent.Text = $v.say; Set-Lines $lines; Set-Goals $goals
   $ui.Foot.Text = $(if ($v.mood -in 'won','lost') { 'Your rewards are next in MyTEAM Revival.' } elseif ($v.game) { 'Read live from the screen. The box score settles it at the end.' } else { 'Progress is saved with each result.' }) + "`nCtrl+Shift+O or hold L3+R3: smaller, off, back. Drag to move."
