@@ -11,8 +11,8 @@ using System.Runtime.InteropServices;
 using System.Text;
 // One picture of the game, with every position given as a fraction of its width and height.
 public class Eye {
-  public byte[] P; public int W, H;                      // 4 bytes per pixel: blue, green, red, alpha
-  public Eye(byte[] p, int w, int h) { P = p; W = w; H = h; }
+  public byte[] P; public int W, H, Full;                // 4 bytes per pixel: blue, green, red, alpha. Full: height of the whole picture when this is a part of it
+  public Eye(byte[] p, int w, int h) { P = p; W = w; H = h; Full = h; }
   public int G(int x, int y) { int i = (y * W + x) * 4; return (P[i] + P[i + 1] * 2 + P[i + 2]) >> 2; }
   public double Bright(double x0, double y0, double x1, double y1, int min) {
     int n = 0, k = 0; for (int y = (int)(y0 * H); y < (int)(y1 * H); y += 2) for (int x = (int)(x0 * W); x < (int)(x1 * W); x += 2) { n++; if (G(x, y) >= min) k++; }
@@ -61,6 +61,28 @@ public class Eye {
     }
     return o.ToString();
   }
+  // Reads the scoreboard in the corner or the head of the pause menu, clock included ("8", "2:49", "27.1").
+  // Windows' own text recognition leaves out numbers that stand alone, so an "8" on the board never arrived. Every glyph has to match well, or nothing is read.
+  public static Dictionary<char, List<float[]>> Board = new Dictionary<char, List<float[]>>(), Head = new Dictionary<char, List<float[]>>();
+  public static void LearnTo(char set, char c, string hex) { Dictionary<char, List<float[]>> k = Shapes; Shapes = set == 'b' ? Board : Head; Learn(c, hex); Shapes = k; }
+  static void Near(Dictionary<char, List<float[]>> set, float[] f, double[] d) {
+    foreach (KeyValuePair<char, List<float[]>> k in set) { if (k.Key < '0' || k.Key > '9') continue; foreach (float[] s in k.Value) { double m = 0; for (int i = 0; i < GW * GH; i++) { double e = f[i] - s[i]; m += e * e; } double a = f[GW * GH] - s[GW * GH]; m = m / (GW * GH) + a * a * 2; if (m < d[k.Key - '0']) d[k.Key - '0'] = m; } }
+  }
+  public string Read(double x0, double y0, double x1, double y1, bool board) {
+    int lo, hi; List<int[]> L = Glyphs(x0, y0, x1, y1, out lo, out hi); StringBuilder o = new StringBuilder(); int tall = 0, top = H, foot = 0;
+    foreach (int[] b in L) if (b[3] - b[1] > tall) { tall = b[3] - b[1]; top = b[1]; foot = b[3]; }
+    if (tall < Full * .010 || tall > Full * .055) return "";
+    foreach (int[] b in L) {
+      int h = b[3] - b[1], w = b[2] - b[0]; if (h < tall * .15 && w < tall * .15) continue;
+      if (h < tall * .35) { if (b[1] > top + tall * .6 && w < tall * .4) o.Append('.'); else return ""; continue; }
+      if (h < tall * .85) { if (w < tall * .35 && b[1] > top + tall * .1) { o.Append(':'); continue; } return ""; }
+      float[] f = Shape(b, lo, hi); double[] d = new double[10]; for (int i = 0; i < 10; i++) d[i] = 1e9;
+      if (board) Near(Board, f, d); else { Near(Head, f, d); Near(Shapes, f, d); }
+      int best = 0; double next = 1e9; for (int i = 1; i < 10; i++) if (d[i] < d[best]) best = i; for (int i = 0; i < 10; i++) if (i != best && d[i] < next) next = d[i];
+      if (d[best] > (board ? .08 : .12) || next < d[best] * (board ? 1.4 : 1.2)) return ""; o.Append(best);
+    }
+    return o.ToString();
+  }
 }
 '@
 
@@ -89,16 +111,25 @@ function Find-Screen($W) {
 }
 function Get-Fix([string]$s) { $s -creplace '[OQD]', '0' -creplace '[IL|]', '1' -creplace 'S', '5' -creplace 'B', '8' -creplace 'Z', '2' -replace '[^0-9]', '' }
 # The scoreboard in the corner: two lines "CLE 5" and "LAL 11" (away on top), then "1st 27.1 09".
-function Read-Bug($W) {
+# $E is the picture of x .80-.97, y .72-.96. Scores and clock come from the digit shapes first, what those leave open from text recognition.
+function Read-Cell($E, $x0, $y0, $x1, $y1) { $E.Read(($x0 - .80) / .17, ($y0 - .72) / .24, ($x1 - .80) / .17, ($y1 - .72) / .24, $true) }
+function Read-Bug($W, $E) {
   # After the buzzer a board shows both scores side by side over the word FINAL.
   if ((Get-Text $W .80 .90 .97 .96) -match 'F.?NAL|FIN') { $two = @($W | Where-Object { $_.x -gt .80 -and $_.x -lt .95 -and $_.y -gt .765 -and $_.y -lt .815 } | Sort-Object { $_.x } | ForEach-Object { Get-Fix $_.t } | Where-Object { $_ }); if ($two.Count -eq 2) { return @{ away = [int]$two[0]; home = [int]$two[1]; per = 'FINAL'; clk = '' } } }
-  $k = @($W | Where-Object { $_.x -gt .8 -and $_.y -gt .78 -and $_.y -lt .96 } | Sort-Object { $_.y }); if ($k.Count -lt 3) { return $null }
+  $k = @($W | Where-Object { $_.x -gt .8 -and $_.y -gt .78 -and $_.y -lt .96 } | Sort-Object { $_.y }); if ($k.Count -lt 3 -and -not $E) { return $null }
   $rows = @(); foreach ($q in $k) { if ($rows.Count -and [math]::Abs($rows[-1].y - $q.y) -lt .016) { $rows[-1].w += $q } else { $rows += @{ y = $q.y; w = @($q) } } }
   $sc = @(); $per = ''; $clk = ''
   foreach ($r in $rows) {
     $l = (($r.w | Sort-Object { $_.x } | ForEach-Object { $_.t }) -join ' ').ToUpperInvariant().Trim()
     if ($l -match '(1ST|2ND|3RD|4TH|\dOT|\bOT\b|FINAL|HALF)') { $per = $Matches[1]; if ($l -match '(\d{1,2}[:.]\d{1,2})') { $clk = $Matches[1] -replace '\.(\d\d)$', ':$1' }; continue }
     if ($l -match '(?:^|\s)([A-Z0-9]{2,4})\s+([0-9OQIL|SBZ]{1,3})$') { $n = Get-Fix $Matches[2]; if ($n) { $sc += [int]$n } }
+  }
+  if ($E) {
+    $a = Read-Cell $E .912 .818 .951 .853; $h = Read-Cell $E .912 .868 .951 .905; $t = Read-Cell $E .853 .911 .912 .943
+    if ($t -match '^(\d{1,2}:\d\d|\d{1,2}\.\d)$') { $clk = $t } else { $t = '' }
+    if (-not $per) { $n = Read-Cell $E .820 .911 .8315 .943; if ($n -match '^[1-4]$') { $per = ('','1ST','2ND','3RD','4TH')[[int]$n] } }
+    if ($a -notmatch '^\d{1,3}$') { $a = Get-Fix (Get-Text $W .912 .818 .951 .853) }; if ($h -notmatch '^\d{1,3}$') { $h = Get-Fix (Get-Text $W .912 .868 .951 .905) }
+    if ($a -match '^\d{1,3}$' -and $h -match '^\d{1,3}$' -and ($t -or $per)) { return @{ away = [int]$a; home = [int]$h; per = $per; clk = $clk } }
   }
   if ($sc.Count -eq 2) { @{ away = $sc[0]; home = $sc[1]; per = $per; clk = $clk } } else { $null }
 }
@@ -116,6 +147,8 @@ function Get-Swap([string]$n) { $i = $n.IndexOf(' '); if ($i -gt 0) { $n.Substri
 function Find-Name([string]$s, $Names) { $q = Get-Plain $s; $best = ''; $bd = 9; foreach ($turn in 0, 1) { foreach ($n in $Names) { $f = $n; if ($turn) { $f = Get-Swap $n }; $i = $f.IndexOf(' '); $a = $f; if ($i -gt 0) { $a = $f.Substring(0, 1) + $f.Substring($i) }; $a = Get-Plain $a; $d = (Get-Edit $q $a) / [math]::Max(1, $a.Length); if ($d -lt $bd) { $bd = $d; $best = $n } } }; if ($bd -le .4) { $best } else { '' } }
 $Shapes = Join-Path (Split-Path -Parent $MyInvocation.MyCommand.Path) 'app\digits.txt'; if (-not (Test-Path $Shapes)) { $Shapes = $Shapes -replace '\\', '/' }
 if (Test-Path $Shapes) { foreach ($l in [IO.File]::ReadAllLines($Shapes)) { if ($l.Length -gt 4) { [Eye]::Learn($l[0], $l.Substring(2)) } } }
+$Shapes = $Shapes -replace 'digits\.txt$', 'board.txt'
+if (Test-Path $Shapes) { foreach ($l in [IO.File]::ReadAllLines($Shapes)) { if ($l.Length -gt 5) { [Eye]::LearnTo($l[0], $l[1], $l.Substring(3)) } } }
 
 function Save-Beat {}
 function Show-Launcher {}
@@ -228,7 +261,7 @@ function Open-Match($Job) {
   'lost'
 }
 function Skip-Intro($mode) { $t0 = Get-Ms; Wait-Ms 15000; while ((Get-Ms) - $t0 -lt 150000) { if (-not (Test-Game)) { return }; $b = Look-Bug $mode; if ($b) { return }; $v = Look; if ($v -and (Find-Screen $v.W) -in 'other', 'teams') { Press 'go' }; Wait-Ms 4000 } }
-function Read-Head($W, $E) { $a = $E.Number(.135, .030, .200, .085); $h = $E.Number(.236, .030, .294, .085); $q = Get-Text $W .30 .045 .345 .09; $t = Get-Text $W .345 .045 .42 .09; @{ away = $a; home = $h; q = $q; t = $t; qn = $E.Number(.308, .050, .336, .082) } }
+function Read-Head($W, $E) { $a = $E.Number(.135, .030, .200, .085); $h = $E.Number(.236, .030, .294, .085); $q = Get-Text $W .30 .045 .345 .09; $t = $E.Read(.345, .054, .405, .080, $false); if ($t -notmatch '^\d{1,2}(:\d\d|\.\d)$') { $t = Get-Text $W .345 .045 .42 .09 }; @{ away = $a; home = $h; q = $q; t = $t; qn = $E.Read(.308, .054, .336, .080, $false) } }
 $script:Votes = @()   # final score as read from the FINAL board, the menu header and the box score
 function Set-Score($b, [string]$from = '') { $script:St.away = $b.away; $script:St.home = $b.home; if ($b.per) { $script:St.per = $b.per }; if ($b.clk) { $script:St.clk = $b.clk }; if ($from) { $script:Votes += @{ from = $from; k = "$($b.away)-$($b.home)" } } }
 # Two sources that agree win. Otherwise the menu header, then the board, then the box score.
@@ -427,7 +460,7 @@ function Watch-Match($Job) {
     if (Test-Stop) { return 'stopped' }; if (-not (Test-Game)) { return 'closed' }
     $b = Look-Bug $Job.mode
     if (-not $b -or "$($b.away)-$($b.home)" -ne $prev) { Save-Beat; if ($b) { $script:StripUntil = (Get-Ms) + 7000 } }
-    if ($b) { Update-CardCue $null; $miss = 0; $gone = 0; $k = "$($b.away)-$($b.home)"; if ($k -eq $prev) { Add-ScoreSample $b; if ($b.per -eq 'FINAL' -and $b.away -ne $b.home) { $script:Over = $true; Set-Score $b 'board' } else { Set-Score $b }; $say = ''
+    if ($b) { Update-CardCue $null; $miss = 0; $gone = 0; $k = "$($b.away)-$($b.home)"; if ($k -eq $prev) { if ($b.per -ne $script:SeenPer) { $script:SeenPer = $b.per; Write-Log2 "board $k $($b.per) $($b.clk)" }; Add-ScoreSample $b; if ($b.per -eq 'FINAL' -and $b.away -ne $b.home) { $script:Over = $true; Set-Score $b 'board' } else { Set-Score $b }; $say = ''
       if ($Job.mode -eq 'ct' -and -not $script:Over) { $c = Step-Clutch $b; if ($c -eq 'sudden') { $say = 'Sudden death. The next bucket wins.' } elseif ($c -eq 'buzzer') { $say = 'Time is up.' } elseif ($c -eq 'over') { if (Close-Clutch) { return 'clutch' }; $prev = ''; continue } }
       if ($Job.mode -eq 'tt' -and [math]::Max($b.away, $b.home) -ge 21 -and $b.away -ne $b.home) { $script:Over = $true; Set-Score $b 'board' }
       Say 'playing' $say }; $prev = $k; Wait-Ms 520; continue }
@@ -609,7 +642,7 @@ function Confirm-Clutch {
   if (-not $h) { return 'over' }
   $a = [int]$h.away; $o = [int]$h.home; $q = 0; if ("$($h.qn) $($h.q)" -match '([1-9])') { $q = [int]$Matches[1] } elseif ($h.q -match 'OT') { $q = 5 }
   $t = $h.t; if ($t -match '(\d{1,2}[:.]\d{1,2})') { $t = $Matches[1] -replace '\.(\d\d)$', ':$1' }; $left = Get-ClutchLeft $q (Get-Secs $t)
-  Write-Log2 "clutch check: menu says $a-$o, quarter $q, $t, left $left"
+  Save-Picture 'horn'; Write-Log2 "clutch check: menu says $a-$o, quarter $q, $t, left $left"
   if (-not $sure -and ($a -lt [int]$script:St.away -or $o -lt [int]$script:St.home)) { return 'over' }
   Set-Score @{ away = $a; home = $o; per = ''; clk = '' }
   if (-not $script:Ct.sd -and $left -gt 0) { return 'early' }
@@ -709,7 +742,7 @@ function Get-Game { Get-Process -Name 'NBA2K23' -ErrorAction SilentlyContinue | 
 function Test-Game { $null -ne (Get-Process -Name 'NBA2K23' -ErrorAction SilentlyContinue | Select-Object -First 1) }
 function Test-Front($g) { [Win]::Front($g.Id) -ne [IntPtr]::Zero }
 function Press([string]$k) { $g = Get-Game; if (-not $g -or -not (Test-Front $g)) { return }; $q = $Keys[$k]; $ms = 110; if ($k -in 'go', 'back', 'left', 'right', 'next', 'start') { $ms = 180 }; [Win]::Key($q[0], $q[1], $q[2], $ms); if ($script:St.state -ne 'playing') { Write-Log "key $k" } }
-function Save-Picture([string]$n) { try { if (-not $script:Bmp) { return }; New-Item -ItemType Directory -Force -Path $Pics | Out-Null; if (@(Get-ChildItem $Pics -Filter *.jpg).Count -gt 60) { return }; $s = [Win]::Part($script:Bmp, 0, 0, 1, 1, 1); $q = New-Object Drawing.Bitmap $s, 1280, ([int](1280 * $s.Height / $s.Width)); $q.Save((Join-Path $Pics "$(Get-Date -Format HHmmss)_$n.jpg"), [Drawing.Imaging.ImageFormat]::Jpeg); $q.Dispose(); $s.Dispose() } catch {} }
+function Save-Picture([string]$n) { try { if (-not $script:Bmp) { return }; New-Item -ItemType Directory -Force -Path $Pics | Out-Null; $old = @(Get-ChildItem $Pics -Filter '??????_*.jpg' | Sort-Object LastWriteTime); if ($old.Count -ge 60) { $old | Select-Object -First ($old.Count - 59) | Remove-Item -Force }; $s = [Win]::Part($script:Bmp, 0, 0, 1, 1, 1); $q = New-Object Drawing.Bitmap $s, 1280, ([int](1280 * $s.Height / $s.Width)); $q.Save((Join-Path $Pics "$(Get-Date -Format HHmmss)_$n.jpg"), [Drawing.Imaging.ImageFormat]::Jpeg); $q.Dispose(); $s.Dispose() } catch {} }
 Add-Type -AssemblyName System.Runtime.WindowsRuntime
 [void][Windows.Media.Ocr.OcrEngine, Windows.Foundation, ContentType = WindowsRuntime]; [void][Windows.Graphics.Imaging.BitmapDecoder, Windows.Graphics, ContentType = WindowsRuntime]; [void][Windows.Globalization.Language, Windows.Globalization, ContentType = WindowsRuntime]; [void][Windows.Graphics.Imaging.SoftwareBitmap, Windows.Graphics, ContentType = WindowsRuntime]
 $AsTask = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' })[0]
@@ -739,7 +772,8 @@ function Look-Bug($mode) { $b = Get-Shot; if (-not $b) { return $null }; if ($mo
   if ($script:St.state -eq 'playing' -and $script:PlayerKeys.Count -and (Get-Ms) -lt $script:StripUntil) {
     $p = [Win]::Part($b, .36, .835, .64, .935, 2); try { Read-ScoreStrip @(Read-Words $p .36 .835 .28 .10) } catch { Write-Log2 'Scoring strip unavailable' } finally { $p.Dispose() }
   }
-  $p = [Win]::Part($b, .80, .72, .97, .96, 2); try { Read-Bug @(Read-Words $p .80 .72 .17 .24) } catch { $null } finally { $p.Dispose(); $b.Dispose() } }
+  $p = [Win]::Part($b, .80, .72, .97, .96, 2); $o = $null
+  try { $o = [Win]::Part($b, .80, .72, .97, .96, 1); $e = [Eye]::new([Win]::Raw($o), $o.Width, $o.Height); $e.Full = $b.Height; Read-Bug @(Read-Words $p .80 .72 .17 .24) $e } catch { $null } finally { $p.Dispose(); if ($o) { $o.Dispose() }; $b.Dispose() } }
 
 try {
   if (Test-Path $StopFile) { Remove-Item $StopFile -Force }; if ((Test-Path $LogFile) -and (Get-Item $LogFile).Length -gt 400KB) { Remove-Item $LogFile -Force }
