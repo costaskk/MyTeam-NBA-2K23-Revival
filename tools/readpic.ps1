@@ -16,6 +16,9 @@ foreach ($f in $Pic -split ',') { foreach ($w in $Width -split ',') {
   $sw = [Diagnostics.Stopwatch]::StartNew(); $b = Look-Bug 'nba'; $ms = $sw.ElapsedMilliseconds
   "$([IO.Path]::GetFileName($f)) at $w`: board $(if ($b) { "$($b.away)-$($b.home) '$($b.per)' '$($b.clk)'" } else { 'NOT READ' }) in $ms ms"
   if ($Words) {
+    $o = [Win]::Part($script:Shot, .80, .72, .97, .96, 1); $eye = [Eye]::new([Win]::Raw($o), $o.Width, $o.Height); $eye.Full = $script:Shot.Height
+    "    shapes: $([Eye]::Board.Count) digits known, away '$(Read-Cell $eye .912 .818 .951 .853)' home '$(Read-Cell $eye .912 .868 .951 .905)' clock '$(Read-Cell $eye .853 .911 .912 .943)'"
+    try { $r = Read-Bug @(Read-Words $o .80 .72 .17 .24) $eye; "    direct: $($r.away)-$($r.home)" } catch { "    error: $($_.Exception.Message) at $($_.InvocationInfo.Line.Trim())" }; $o.Dispose()
     foreach ($zoom in 1, 2, 3, 4) { $p = [Win]::Part($script:Shot, .80, .72, .97, .96, $zoom); "    x$zoom " + ((Read-Words $p .80 .72 .17 .24 | ForEach-Object { "$($_.t)@$([math]::Round($_.x,3)),$([math]::Round($_.y,3))" }) -join '  '); $p.Dispose() }
     $v = Look; "    screen $(Find-Screen $v.W)"; if ((Find-Screen $v.W) -eq 'pause') { $n = Read-Head $v.W $v.E; "    menu away=$($n.away) home=$($n.home) quarter=$($n.q)/$($n.qn) clock=$($n.t)" }
   }
