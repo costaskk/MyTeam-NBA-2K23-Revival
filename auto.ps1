@@ -351,6 +351,41 @@ function Start-LiveRead($Job) {
   }
 }
 
+# Reuse the full-screen OCR already taken when the score bug disappears.
+# The pause menu contains "Instant Replay" even during normal play.
+function Get-CardCue($words,$screen,$names) {
+  if (-not $names -or $screen -in 'pause','box','final','main','teams','playnow','settings','ask') { return }
+  # Ignore our own header and player labels, including on systems that
+  # capture transparent windows. Keep the replay toolbar at the bottom.
+  $visible = @($words | Where-Object { $_.y -ge .72 -or
+      ($_.y -gt .078 -and $_.x -gt .17 -and $_.x -lt .83) })
+  $all = Get-Text $visible 0 0 1 1
+  $foot = Get-Text $visible 0 .74 1 1
+  if ($all -match '\b(STARTING (FIVE|LINE[ -]?UPS?)|TEAM LINE[ -]?UPS?)\b') { return @{ kind='lineup' } }
+  $tools = @('ZOOM','ROTATE|ORBIT','CAMERA','REWIND|FAST FORWARD|PLAY.?PAUSE|SCRUB','HIDE (UI|CONTROLS|PANEL)|KEYFRAME|DEPTH OF FIELD') |
+    Where-Object { $foot -match $_ }
+  if (@($tools).Count -lt 2 -and ($all -notmatch '\b(REPLAY|HIGHLIGHTS?|PLAY OF THE GAME)\b' -or
+      $all -match 'GAME ?PLAN|GAME ?STATS|TIMEOUT|QUIT|REPLAY (FREQUENCY|LENGTH)')) { return }
+  $cue = @{kind='replay'}
+  # Never credit a replay to a player by surname, score change or team order.
+  $plain = Get-Plain ($all.Normalize([Text.NormalizationForm]::FormD))
+  $hits = @()
+  for ($side=0;$side -lt 2;$side++) {
+    for ($i=0;$i -lt $names[$side].Count;$i++) {
+      $key=Get-Plain (([string]$names[$side][$i]).Normalize([Text.NormalizationForm]::FormD))
+      if ($key.Length -ge 5 -and $plain.Contains($key)) { $hits += @{side=$side;slot=$i} }
+    }
+  }
+  if ($hits.Count -eq 1) { $cue.side=$hits[0].side; $cue.slot=$hits[0].slot }
+  return $cue
+}
+function Update-CardCue($cue) {
+  if (-not $cue -and -not $script:St.cue) { return }
+  if ($cue) { $cue.at=[DateTimeOffset]::UtcNow.ToUnixTimeSeconds() }
+  $script:St.cue=$cue
+  Save-Status
+}
+
 # Follows the score until the final buzzer, then reads the box score. Pausing or leaving the window does not disturb it.
 function Watch-Match($Job) {
   Start-LiveRead $Job
@@ -359,12 +394,13 @@ function Watch-Match($Job) {
     if (Test-Stop) { return 'stopped' }; if (-not (Test-Game)) { return 'closed' }
     $b = Look-Bug $Job.mode
     if (-not $b -or "$($b.away)-$($b.home)" -ne $prev) { Save-Beat }
-    if ($b) { $miss = 0; $gone = 0; $k = "$($b.away)-$($b.home)"; if ($k -eq $prev) { Add-ScoreSample $b; if ($b.per -eq 'FINAL' -and $b.away -ne $b.home) { $script:Over = $true; Set-Score $b 'board' } else { Set-Score $b }; $say = ''
+    if ($b) { Update-CardCue $null; $miss = 0; $gone = 0; $k = "$($b.away)-$($b.home)"; if ($k -eq $prev) { Add-ScoreSample $b; if ($b.per -eq 'FINAL' -and $b.away -ne $b.home) { $script:Over = $true; Set-Score $b 'board' } else { Set-Score $b }; $say = ''
       if ($Job.mode -eq 'ct' -and -not $script:Over) { $c = Step-Clutch $b; if ($c -eq 'sudden') { $say = 'Sudden death. The first bucket wins.' } elseif ($c -eq 'over') { $script:Over = $true; Set-Score $b 'clutch'; Say 'playing' 'Clutch Time is over.'; return 'clutch' } }
       if ($Job.mode -eq 'tt' -and [math]::Max($b.away, $b.home) -ge 21 -and $b.away -ne $b.home) { $script:Over = $true; Set-Score $b 'board' }
       Say 'playing' $say }; $prev = $k; Wait-Ms 520; continue }
     $prev = ''; $miss++; if ($miss -eq 9) { Save-Picture 'board' }; if ($miss % 2) { Wait-Ms 480; continue }
     $v = Look; if (-not $v) { Write-Seen 'window not in front'; Wait-Ms 2000; continue }; $s = Find-Screen $v.W; Write-Seen "screen $s"
+    if ($Job.cardNames) { Update-CardCue (Get-CardCue $v.W $s $Job.cardNames) }
     if ($s -eq 'box') {
       if ($script:Over -or $Job.read) { $script:Over = $true; return 'final' }
       foreach ($row in @(Read-Box $v.W $v.E)) { Update-LivePlayer $row.n $row }
@@ -377,7 +413,7 @@ function Watch-Match($Job) {
       Write-Seen "menu away=$($h.away) home=$($h.home) quarter=$($h.q)/$($h.qn) clock=$($h.t) items=$(Get-Text $v.W 0 .245 1 .295)"; if ($h.away -match '^\d+$' -and $h.home -match '^\d+$') { Set-Score @{ away = [int]$h.away; home = [int]$h.home; per = ''; clk = '' } }
       if (Test-Final $v.W $h) { $script:Over = $true; $endSeen++; if ($h.away -match '^\d+$' -and $h.home -match '^\d+$') { Set-Score @{ away = [int]$h.away; home = [int]$h.home } 'head' }; if ($endSeen -ge 2) { return 'final' }; Wait-Ms 1200; continue }
     }
-    $endSeen = 0; Wait-Ms 1500
+    $endSeen = 0; if ($script:St.cue) { Wait-Ms 450 } else { Wait-Ms 1500 }
   }
 }
 # The menu that opens by itself after the buzzer: no more clock, a decided score.

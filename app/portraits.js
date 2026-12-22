@@ -71,30 +71,75 @@ const Portraits=(()=>{
     return out;
   }
   const enabled=()=>localStorage.getItem('mt.userPortraits')==='1';
+  const showCards=()=>localStorage.getItem('mt.presentation')!=='0';
+  // The display gets the two actual lineups, never the seven Blacktop fillers.
+  // Keep the side and slot, even if both teams use the same edition.
+  function sides(G,id){
+    const saved=S.pend?.id===id?S.pend.me:null;
+    const home=saved?.length?saved.map(key=>BY[key]).filter(Boolean).map(tuned):G.me.cards;
+    return [home,G.opp.cards].map(line=>inGame(line.slice(0,G.size===3?3:13)).map(c=>{
+      const [gem,color]=GEMS[c.g]||GEMS.silver;
+      return {id:c.id,n:c.n,ovr:c.o,jersey:c.j,team:c.t,texture:TEX[c.g]||'gem',pos:[POS[c.p],POS[c.q]].filter(Boolean).join('/'),set:TH(c),gem,color};
+    }));
+  }
+  async function thumbnail(file){
+    const bmp=await createImageBitmap(file);
+    try{
+      const can=document.createElement('canvas'),s=Math.min(1,224/bmp.width,300/bmp.height);
+      can.width=Math.max(1,Math.round(bmp.width*s));can.height=Math.max(1,Math.round(bmp.height*s));
+      const ctx=can.getContext('2d');ctx.fillStyle='#131129';ctx.fillRect(0,0,can.width,can.height);
+      ctx.drawImage(bmp,0,0,can.width,can.height);
+      for(const q of [.88,.65,.42]){
+        const data=can.toDataURL('image/jpeg',q).split(',')[1];
+        if(data.length<=48000)return data;
+      }
+    }finally{bmp.close();}
+  }
+  async function present(G,id,manual=false){
+    try{
+      if(!showCards()){await api('presentation',{off:true});return;}
+      const teams=sides(G,id), images={};
+      for(const key of new Set(teams.flat().map(c=>c.id))){
+        try{
+          const file=await Artwork.get(key);
+          if(file)images[key]=await thumbnail(file);
+        }catch{} // A bad import must not block either team.
+      }
+      await api('presentation',{id,manual,teams,images,names:[G.me.name,G.opp.name]});
+      return teams.map(line=>line.map(c=>c.n));
+    }catch{toast('Card overlay unavailable. Restart the updated launcher to enable it.',1);}
+  }
   function controls(){
-    return '<label><input type="checkbox" id="custom-portraits" '+(enabled()?'checked':'')+'> Use imported player art for in-game portraits (experimental)</label>'+
+    return '<label><input type="checkbox" id="show-presentation" '+(showCards()?'checked':'')+'> Show both teams’ cards over NBA 2K23</label>'+
+      '<p>Use borderless or windowed mode. Automatic matchups show cards during loading and recognized replays. Press F8 or hold LB + RB and tap R3 to cycle starters, reserves and off. Manual matchups use the shortcut. Imported art takes priority. Unavailable images show the edition, team and jersey number.</p>'+
+      '<label><input type="checkbox" id="custom-portraits" '+(enabled()?'checked':'')+'> Use imported player art for in-game portraits (experimental)</label>'+
       '<p>Requires NBA2K Hook. Adds two files per imported lineup card to Mods. Existing files are never replaced. Turn off to restore normal portraits on your next matchup. Some presentations use live 3D models.</p>';
   }
   document.addEventListener('change',e=>{
+    if(e.target.id==='show-presentation')localStorage.setItem('mt.presentation',e.target.checked?'1':'0');
     if(e.target.id==='custom-portraits')localStorage.setItem('mt.userPortraits',e.target.checked?'1':'0');
   });
   const ids=Object.keys(window.cardThumbnails).sort();
   async function prepare(jobs){
     if(!enabled())return;
-    const seen=new Map();
+    const seen=new Map();let failures=0,reason;
     for(const c of jobs.flatMap(j=>j.cards)){
       const index=ids.indexOf(c.id);
       if(index<0)continue;
       if(seen.has(c.id)){c.portrait=seen.get(c.id);continue;}
-      const file=await Artwork.get(c.id);
-      if(!file)continue;
       const id=26000+index;
       try{
+        const file=await Artwork.get(c.id);
+        if(!file)continue;
         const r=await api('portrait?id='+id,await encode(file));
         if(r.id!==id)throw Error('Portrait slot unavailable');
         seen.set(c.id,id);c.portrait=id;
-      }catch(e){toast('Using default portraits. '+e.message,1);break;}
+      }catch(e){
+        failures++;reason=e.message;
+        if(/Hook is required|Mods folder not found/.test(reason))break;
+      }
     }
+    if(failures)toast('Some in-game portraits kept their defaults. '+reason,1);
   }
-  return {prepare,controls,encode};
+  return {prepare,controls,encode,present,showCards};
 })();

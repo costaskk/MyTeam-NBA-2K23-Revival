@@ -37,6 +37,41 @@ with sync_playwright() as p:
  }""")
  print('modes',result)
  assert result[1]==0 and len(result[0])==10
+ assert page.evaluate("""async()=>{
+  const send=window.api, get=Artwork.get;
+  let deck;
+  try {
+    window.api=async(path,data)=>{if(path==='presentation')deck=data;else throw Error(path)};
+    for(const [mode,{g}] of Object.entries(previews)){
+      const names=await Portraits.present(g,'g1');
+      if(!names||deck.teams.length!==2)throw Error('Missing presentation '+mode);
+      for(const [s,t] of [g.me,g.opp].entries()){
+        if(deck.teams[s].length!==t.cards.length || deck.teams[s].some((c,i)=>c.id!==t.cards[i].id||c.n!==names[s][i]))
+          throw Error('Wrong cards '+mode+' side '+s);
+      }
+    }
+    const a=BY.K2362883,b=BY.K2362158;
+    const canvas=document.createElement('canvas');
+    canvas.width=80;canvas.height=120;
+    const art=await new Promise(r=>canvas.toBlob(r));
+    Artwork.get=async()=>art;
+    await Portraits.present({me:{cards:[a]},opp:{cards:[b]},size:5},'m2',true);
+    if(!deck.manual||!deck.images[a.id]||!deck.images[b.id])throw Error('Local art');
+    localStorage.setItem('mt.userPortraits','1');
+    window.api=async(path)=>{if(path.includes('id='+(26000+Object.keys(cardThumbnails).sort().indexOf(a.id))))throw Error('Portrait slot occupied');return {id:Number(path.split('=')[1])}};
+    const first={id:a.id},second={id:b.id},copy={id:b.id};
+    await Portraits.prepare([{cards:[first]},{cards:[second,copy]}]);
+    if(first.portrait||!second.portrait||second.portrait!==copy.portrait)throw Error('Portrait conflict affected opponent');
+    localStorage.setItem('mt.presentation','0');
+    window.api=async(path,data)=>{deck=data};
+    await Portraits.present(previews.tt.g,'g3');
+    return deck.off===true;
+  } finally {
+    localStorage.removeItem('mt.userPortraits');localStorage.removeItem('mt.presentation');
+    window.api=send;Artwork.get=get;
+  }
+ }""")
+ print('Both presentation lineups, import thumbnails, opt-out and portrait collision passed')
  assert page.evaluate("""()=>{
   const a=BY.K2362883,b=BY.K2362158;
   const allen=forGame(BY.K237517),wiggins=forGame(BY.K234091);

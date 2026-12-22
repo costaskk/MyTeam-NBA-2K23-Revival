@@ -201,7 +201,7 @@ function preview(m) {
   A.pstar = e => preview(Object.assign({}, m, { s: +e.dataset.k }));
   modal(`<div class="row sp"><h2>${esc(G.me.name)} vs ${esc(G.opp.name)}</h2><span class="row"><button data-a="lnt" data-k="${G.size === 3 ? 'tt' : G.ct ? 'ct' : m.k === 'lim' ? 'lim' : 'main'}">Change lineup</button><button data-a="close">Back</button></span></div>${isDom(m) ? starPick(m) : ''}${ruleStrip(G)}<div class="grid mt" style="overflow:auto">${row(G.me.cards)}<p style="text-align:center;max-width:none;margin:0">${lineOvr(G.me.cards.map(x => x.duo || x))} overall against ${lineOvr(G.opp.cards.map(x => x.duo || x))} overall</p>${row(G.opp.cards)}</div>
   <div class="grid g2 mt"><div class="box"><h3>Coach it here</h3><p>Plays out live from the real card ratings. ${G.ct ? 'One quarter, four-point shots, sudden death if it is level.' : G.size === 3 ? 'First to 21, baskets count one and two.' : `Four quarters of ${['', '', '', 'three', 'four', 'five'][G.ql]} minutes. You set the tactics each quarter.`}</p><button class="go" data-a="sim">Tip off</button></div>
-  <div class="box"><h3>Play it in NBA 2K23</h3><p>${G.size === 3 ? 'Puts all six players into the game and takes you straight into a three-on-three on the blacktop, first to 21. You are the Ballerz. The score and stats are read at the end.' : G.ct ? 'Starts five-on-five on the real Clutch Time court with the four-point line. After five minutes of the first quarter the launcher stops the game. If it is level, the first bucket wins.' : `Puts your lineup on the ${TEAMS[hostFor(m)]} and theirs on the ${TEAMS[awayFor(m)]}, and takes you straight into the game. The score and stats are read after the buzzer.`}${G.lv === undefined ? '' : ` The launcher sets the difficulty${G.ql ? ' and the quarter length' : ''} in NBA 2K23 first. The game keeps them afterwards, in Features, Settings.`}</p>${G.size === 5 ? lookLine(hostFor(m), G.ct) : ''}<button class="go" data-a="ingame">Play this game</button> <button data-a="score">Enter final score</button></div></div>`);
+  <div class="box"><h3>Play it in NBA 2K23</h3><p>${G.size === 3 ? 'Puts all six players into the game and takes you straight into a three-on-three on the blacktop, first to 21. You are the Ballerz. The score and stats are read at the end.' : G.ct ? 'Starts five-on-five on the real Clutch Time court with the four-point line. After five minutes of the first quarter the launcher stops the game. If it is level, the first bucket wins.' : `Puts your lineup on the ${TEAMS[hostFor(m)]} and theirs on the ${TEAMS[awayFor(m)]}, and takes you straight into the game. The score and stats are read after the buzzer.`}${G.lv === undefined ? '' : ` The launcher sets the difficulty${G.ql ? ' and the quarter length' : ''} in NBA 2K23 first. The game keeps them afterwards, in Features, Settings.`}</p>${G.size === 5 ? lookLine(hostFor(m), G.ct) : ''}${Portraits.showCards()?'<p>Both teams’ cards · F8 or LB + RB + R3 to cycle in game</p>':''}<button class="go" data-a="ingame">Play this game</button> <button data-a="score">Enter final score</button></div></div>`);
   A.sim = () => live(G); A.ingame = () => ingame(G); A.score = () => manual(G);
 }
 const hostFor = m => m.k === 'dom' && m.t % 100 === S.host ? (S.host + 1) % 30 : S.host;
@@ -209,6 +209,11 @@ const awayFor = m => m.k === 'dom' ? m.t % 100 : [28, 4, 1].find(t => t !== host
 const CTCOURT = 202;   // row of the Clutch Time arena in the game's own arena table
 const ttFill = L => pickBy(dayNo(), ALL.filter(c => c.o <= 74 && c.r >= 0 && !L.some(x => x.n === c.n)), 7);   // seven low cards, so the six chosen ones lead the list on the Blacktop screen
 const gameJob = (G, id, x) => Object.assign(G.size === 3 ? { id, mode: 'tt', left: 0, right: 0, me: G.me.cards.map(c => c.n), opp: G.opp.cards.map(c => c.n) } : { id, mode: G.ct ? 'ct' : '', qlen: G.ql, left: awayFor(G.m), right: hostFor(G.m), me: ((S.pend && S.pend.id === id && S.pend.me) || lineFor(G.m.k)).map(i => BY[i]).filter(Boolean).map(c => c.n), opp: G.opp.cards.map(c => c.n) }, { diff: G.lv, lineup: G.me.cards.map(c => ({id:c.id,n:c.n})) }, x || {});
+async function startGameReader(G,id,options){
+  const job=gameJob(G,id,options);
+  job.cardNames=await Portraits.present(G,id);
+  await api('auto',job);
+}
 const howTo = G => G.size === 3 ? 'In NBA 2K23 open Play Now, Blacktop, Three vs Three. All six players are on the 76ers: give yours to the Ballerz on the right.' : `In NBA 2K23 choose Play Now and pick the ${TEAMS[hostFor(G.m)]} against the ${TEAMS[awayFor(G.m)]}.${G.ct ? ' Play five minutes of the first quarter. If it is level then, the next bucket wins.' : ''} If your players don't show, load the default roster in the game's Roster menu.`;
 function rosterJobs(G,mineL) {
   const me=inGame(mineL).map(c=>forGame(c));
@@ -236,8 +241,8 @@ async function ingame(G, sure) {
     const out = Patch.build(await api('roster', undefined, true), jobs, pako, { extra: X, look }); await api('apply', out); await useBall(G.size === 5 && !G.ct);
     const how = howTo(G);
     if (S.auto !== false) {
-      const id = 'g' + Date.now(); S.pend = { id, m: G.m, eid: G.eid, name: G.opp.name, up:G.opp.up||0, cards: G.opp.cards.map(c => c.id), me: G.size === 3 ? G.me.cards.map(c => c.id) : lineFor(G.m.k).slice() }; await api('auto', gameJob(G, id)); save(); await api('launch', {}); follow(G, id, how);
-    } else { await api('launch', {}); manual(G, how); }
+      const id = 'g' + Date.now(); S.pend = { id, m: G.m, eid: G.eid, name: G.opp.name, up:G.opp.up||0, cards: G.opp.cards.map(c => c.id), me: G.size === 3 ? G.me.cards.map(c => c.id) : lineFor(G.m.k).slice() }; await startGameReader(G,id); save(); await api('launch', {}); follow(G, id, how);
+    } else { await Portraits.present(G,'m'+Date.now(),true); await api('launch', {}); manual(G, how); }
   } catch (e) { toast(/not found/.test(e.message) ? 'Close the launcher and open it again to finish the update.' : e.message, 1); preview(G.m); } busy = false;
 }
 // Follows auto.ps1: it opens the matchup, keeps the score and reads the box score after the buzzer.
@@ -245,7 +250,7 @@ let polling = 0;
 function follow(G, id, how, late) {
   const my = ++polling, T = [TEAMS[hostFor(G.m)], TEAMS[awayFor(G.m)]], STEP = [['boot', 'NBA 2K23 starts'], ['menu', `${G.lv === undefined ? '' : `${TTD[G.lv][0]} difficulty${G.ql ? `, ${G.ql}-minute quarters` : ''}, then `}${G.size === 3 ? 'Blacktop, three on three' : 'Quick Play'}`], ['teams', G.size === 3 ? 'Both trios are picked' : `${T[0]} against ${T[1]}${G.ct ? ', on the Clutch Time court' : ''}`], ['playing', G.size === 3 ? 'You play, first to 21' : G.ct ? 'You play five minutes' : 'You play'], ['reading', 'Score and stats are read']], at = { start: 0, boot: 0, you: 2, menu: 1, teams: 2, loading: 2, playing: 3, reading: 4, final: 5 };
   // A fresh reader for a game that is already running: after a reload, when the first one has gone quiet, or on request.
-  let born = Date.now(); const again = s => { born = Date.now(); return api('auto', gameJob(G, id, { read: true, away: s && s.away !== undefined ? s.away : null, home: s && s.home !== undefined ? s.home : null })); };
+  let born = Date.now(); const again = s => { born = Date.now(); return startGameReader(G,id,{ read:true,away:s?.away??null,home:s?.home??null }); };
   let lastAt = late ? 3 : 0; const stop = () => { polling++; S.pend = null; save(); api('autostop', {}).catch(() => { }); };
   const draw = s => {
     const rows = Object.values(s.players || {});
@@ -281,7 +286,7 @@ function resume() { const p = S.pend; if (!p) return false; const G = setup(p.m)
 const faceKey = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 -]/g, '').replace(/[- ]+/g, ' ').trim();
 function manual(G, msg, a0, b0) {
   modal(`<h2>Final score</h2><p>${esc(msg || 'Enter the result of the game you played in NBA 2K23.')}</p><form class="row mt" id="sf"><label>${esc(G.me.name)} <input name="a" type="number" value="${a0 || ''}" min="0" max="250" required style="width:90px"></label><label>${esc(G.opp.name)} <input name="b" type="number" value="${b0 || ''}" min="0" max="250" required style="width:90px"></label><button class="go">Claim rewards</button><button type="button" data-a="reread">Read it from NBA 2K23</button><button type="button" data-a="close">Cancel</button></form>`);
-  A.reread = async () => { try { const inf = await api('info'); if (!inf.running) return toast('NBA 2K23 is not running, so there is nothing to read.', 1); const id = 'g' + Date.now(); S.pend = { id, m: G.m, eid: G.eid, name: G.opp.name, up:G.opp.up||0, cards: G.opp.cards.map(c => c.id), me: G.me.cards.map(c => c.id) }; save(); await api('auto', gameJob(G, id, { read: true, away: null, home: null })); follow(G, id, howTo(G), 1); toast('Switch to NBA 2K23. I read the game as it goes, or its end screen.'); } catch (e) { toast(e.message, 1); } };
+  A.reread = async () => { try { const inf = await api('info'); if (!inf.running) return toast('NBA 2K23 is not running, so there is nothing to read.', 1); const id = 'g' + Date.now(); S.pend = { id, m: G.m, eid: G.eid, name: G.opp.name, up:G.opp.up||0, cards: G.opp.cards.map(c => c.id), me: G.me.cards.map(c => c.id) }; save(); await startGameReader(G,id,{read:true,away:null,home:null}); follow(G, id, howTo(G), 1); toast('Switch to NBA 2K23. I read the game as it goes, or its end screen.'); } catch (e) { toast(e.message, 1); } };
   $('#sf').onsubmit = e => { e.preventDefault(); const a = +e.target.a.value, b = +e.target.b.value; if (a === b) return toast('A game can’t end in a tie.', 1); finish(G, a, b, null, 1.5); };
 }
 function live(G) {

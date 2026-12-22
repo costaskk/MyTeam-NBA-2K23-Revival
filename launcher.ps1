@@ -5,6 +5,7 @@ $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $App  = Join-Path $Root 'app'
 $Save = Join-Path $Root 'save'
 $Bak  = Join-Path $Root 'backup'
+$CardFile = Join-Path $Save "presentation-$PID.json"
 New-Item -ItemType Directory -Force -Path $Save, $Bak | Out-Null
 $Url = "http://localhost:$Port/"
 
@@ -527,7 +528,21 @@ while ($true) {
           $script:Auto = Start-Process powershell.exe -WindowStyle Hidden -PassThru -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"' + (Join-Path $Root 'auto.ps1') + '"'), '-Root', ('"' + $Root + '"') }
         Send-Json $ctx @{ ok = $true }
       }
-      'POST /api/autostop' { $null = Read-Body $ctx; Stop-Auto; Send-Json $ctx @{ ok = $true } }
+      'POST /api/presentation' {
+        if ($q.ContentLength64 -lt 1 -or $q.ContentLength64 -gt 1500000) { throw 'Invalid presentation size.' }
+        $b = Read-Body $ctx
+        $deck = [Text.Encoding]::UTF8.GetString($b) | ConvertFrom-Json
+        if ($deck.off) { [IO.File]::Delete($CardFile) }
+        else {
+          if ($deck.id -notmatch '^[gm][0-9]+$' -or $deck.teams.Count -ne 2) { throw 'Invalid presentation.' }
+          [IO.File]::WriteAllBytes("$CardFile.tmp",$b)
+          if ([IO.File]::Exists($CardFile)) { [IO.File]::Replace("$CardFile.tmp",$CardFile,"$CardFile.old"); [IO.File]::Delete("$CardFile.old") }
+          else { [IO.File]::Move("$CardFile.tmp",$CardFile) }
+          if ($deck.manual -and -not $NoBrowser) { Start-Tracker $true }
+        }
+        Send-Json $ctx @{ok=$true}
+      }
+      'POST /api/autostop' { $null = Read-Body $ctx; Stop-Auto; [IO.File]::Delete($CardFile); Send-Json $ctx @{ ok = $true } }
       'POST /api/overlay' {
         $null = Read-Body $ctx
         Start-Tracker $false
@@ -586,5 +601,6 @@ while ($true) {
 } finally {
   $listener.Stop()
   $listener.Close()
+  [IO.File]::Delete($CardFile)
   Stop-Auto
 }

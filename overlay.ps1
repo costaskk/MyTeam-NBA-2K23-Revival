@@ -8,6 +8,35 @@ Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
 public static class OverlayNative {
+  [StructLayout(LayoutKind.Sequential)] struct Rect { public int x,y,r,b; }
+  [StructLayout(LayoutKind.Sequential)] struct Point { public int x,y; }
+  [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h,int index);
+  [DllImport("user32.dll")] static extern int SetWindowLong(IntPtr h,int index,int value);
+  [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr h,out Rect r);
+  [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr h,ref Point p);
+  [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h,IntPtr order,int x,int y,int w,int height,uint flags);
+  public static void MakePassive(IntPtr h) {
+    // Layered WPF window, click-through and no activation.
+    SetWindowLong(h,-20,GetWindowLong(h,-20)|0x08000020);
+  }
+  public static void FitGame(IntPtr h,int[] box) {
+    SetWindowPos(h,new IntPtr(-1),box[0],box[1],box[2],box[3],0x0010);
+  }
+  public static bool CardKey() { return GetAsyncKeyState(0x77)<0; }
+  static uint gamePid;
+  public static int[] GameBounds() {
+    var h=GetForegroundWindow(); uint pid; Rect r; Point p=new Point();
+    GetWindowThreadProcessId(h,out pid);
+    if(pid==0)return null;
+    if(pid!=gamePid) {
+      try { using(var g=System.Diagnostics.Process.GetProcessById((int)pid)) {
+        if(!g.ProcessName.Equals("NBA2K23",StringComparison.OrdinalIgnoreCase))return null;
+        gamePid=pid;
+      }} catch(Exception){return null;}
+    }
+    if(!GetClientRect(h,out r)||!ClientToScreen(h,ref p)||r.r<320||r.b<200)return null;
+    return new int[]{p.x,p.y,r.r,r.b,(int)pid};
+  }
   public static bool ToggleRequested;
   public static IntPtr Handle(IntPtr h, int message, IntPtr w, IntPtr l, ref bool handled) {
     if (message == 0x0312 && w.ToInt32() == 7742) { ToggleRequested = true; handled = true; }
@@ -87,12 +116,22 @@ $padTimer.Add_Tick({
     if ($down -and -not $script:KeyDown) { Toggle-Tracker }
     $script:KeyDown = $down
   }
-  $chord = $false
+  $chord = $false; $cardsPressed=$false
   for ($i=0; $i -lt 4; $i++) {
     try {
       $pad = New-Object OverlayNative+State
-      if ([OverlayNative]::GetPad([uint32]$i,[ref]$pad) -eq 0 -and ($pad.pad.buttons -band 0xC0) -eq 0xC0) { $chord = $true; break }
+      if ([OverlayNative]::GetPad([uint32]$i,[ref]$pad) -eq 0) {
+        if (($pad.pad.buttons -band 0xC0) -eq 0xC0) { $chord=$true }
+        if (($pad.pad.buttons -band 0x380) -eq 0x380) { $cardsPressed=$true }
+      }
     } catch { break }
+  }
+  try { Step-Deck $cardsPressed } catch {
+    Hide-Deck
+    if (-not $script:CardError) {
+      $script:CardError=$true
+      Add-Content -LiteralPath (Join-Path $Save 'overlay-error.log') -Value ($_ | Out-String)
+    }
   }
   if (-not $chord) { $script:ChordSince = $null; $script:ChordLatched = $false; return }
   if (-not $script:ChordSince) { $script:ChordSince = [DateTime]::UtcNow }
@@ -111,6 +150,7 @@ function Read-Cached($name) {
   $script:Files[$name].data
 }
 $script:Files = @{}
+. (Join-Path $Root 'app\presentation.ps1')
 $signal = Join-Path $Save 'overlay-show'
 $launcher = if ($LauncherId) { [Diagnostics.Process]::GetProcessById($LauncherId) }
 function Draw-Tracker {
@@ -197,7 +237,7 @@ $tick.Add_Tick({ try { Draw-Tracker } catch {
     Add-Content -LiteralPath (Join-Path $Save 'overlay-error.log') -Value "$($_.Exception.Message) at $($_.InvocationInfo.ScriptLineNumber)"
   }
 } })
-$win.Add_Closed({ $tick.Stop(); $padTimer.Stop(); $win.Dispatcher.BeginInvokeShutdown([Windows.Threading.DispatcherPriority]::Background) })
+$win.Add_Closed({ $tick.Stop(); $padTimer.Stop(); if ($script:DeckWindow) { $script:DeckWindow.Close() }; $win.Dispatcher.BeginInvokeShutdown([Windows.Threading.DispatcherPriority]::Background) })
 if ($Standby) { [void]([Windows.Interop.WindowInteropHelper]::new($win)).EnsureHandle() }
 else { $win.Show() }
 $padTimer.Start()

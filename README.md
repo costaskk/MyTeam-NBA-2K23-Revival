@@ -93,13 +93,22 @@ A fresh desktop window opens on Home on your primary display. Use **Alt + Enter*
 
 Both clients include all **3,284 player editions** with edition-specific ratings, badges, animation names, tendencies, hot zones and artwork links. Remote images need an internet connection. Open **Collection** on the [web companion](https://myteam-nba-2k23-revival.vercel.app/) to browse without signing in. Your own collection and auction actions require a profile.
 
+### In-game lineup and replay cards
+
+Play in **borderless or windowed mode** on Windows. The desktop launcher shows your starters on the right and your opponent on the left. Triple Threat shows the two trios. The center and lower scoreboard stay clear.
+
+- **F8** or **hold LB + RB and tap R3** while NBA 2K23 has focus. Dismiss an automatic panel, or cycle starters → reserves → off. Manual panels disappear after 20 seconds. The shortcut works even when you handle game setup yourself.
+- Automatic matchups show the lineup during loading. The reader also looks for English lineup and replay labels or replay camera controls when the scoreboard disappears. A unique full name highlights the player on the correct side, including reserves. With no clear match, the panel shows both starting groups. Use the shortcut for short or unlabeled replays.
+- Under **Settings → Artwork on this device**, turn **Show both teams’ cards over NBA 2K23** on or off for the next game. Imported edition images take priority. Windows can display the collection’s online thumbnails where available. If a link is blocked or the edition has no image, you still see a team or MyTEAM logo, rating, position and edition.
+- Revival draws a click-through layer over the game. It does not change the recorded replay or the game’s camera. The launcher stages small previews of imported images locally for the active session and deletes the temporary presentation file on normal exit. They stay out of profile sync and installers.
+
 ### Player artwork and in-game portraits
 
 Open **Collection → Artwork on this device** in either app. Both clients use the exact edition ID to request a thumbnail or full-size image from 2KDB. If the site blocks a request, the card keeps its player details and you can retry after reconnecting.
 
 - For reliable local artwork, choose your own PNG, WebP or JPEG files named by card ID, such as `2362883.jpg`. Select multiple files at once. The limit is 5 MB each. The web companion also recognizes badge names like `acrobat_3.png` and `glove_3.png`.
 - Imported images live in browser storage on that device. They stay out of profile sync and release archives. Clearing the app's site data removes those imports.
-- **Experimental on Windows** — With NBA2K Hook installed, enable **Use imported player art for in-game portraits**. On your next matchup, Revival creates two portrait overrides in the game's Mods folder for each lineup card with a local image. It assigns both portrait slots and checks the resulting roster. Existing files are never replaced. Turn this off and prepare another matchup to use the normal portraits again. Generated files remain in Mods. Game screens that render a 3D player or ignore custom portraits may still show the default presentation. In a PC test, the imported test card appeared beside Kobe in the Quick Play lineup. The loading screen showed a 2K23 logo, and Instant Replay showed the 3D player. Neither displayed a portrait.
+- **Experimental on Windows** — With NBA2K Hook installed, enable **Use imported player art for in-game portraits**. On your next matchup, Revival creates two portrait overrides in the game's Mods folder for each distinct edition with a local image on either side. An occupied slot leaves that card unchanged and other cards can still load. It assigns both portrait slots and checks the resulting roster. Existing files are never replaced. Turn this off and prepare another matchup to use the normal portraits again. Generated files remain in Mods. Game screens that render a 3D player or ignore custom portraits may still show the default presentation. Quick Play can show these portraits natively. The separate display above covers scenes without a portrait slot.
 - The roster builder matches the card's face, era and uniform number. It copies head, body and gear data from the selected roster model even when two teams need the same player. Some cards have no exact era in the roster.
 
 ### Packs, shoes and badges
