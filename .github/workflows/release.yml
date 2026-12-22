@@ -45,7 +45,7 @@ jobs:
           $range = if ($last) { "$last..HEAD" } else { 'HEAD' }
           $changes = git log --no-merges --format='- %s (%h)' $range
           @($notes, '', '### Commit history', '', $changes) | Set-Content -Encoding utf8 -Path RELEASE.md
-          foreach ($file in 'card-view.js','card-view.css','synced_card_data.json') {
+          foreach ($file in 'artwork.js','art-links.js','card-view.js','card-view.css','synced_card_data.json') {
             if ((Get-FileHash "app/$file").Hash -ne (Get-FileHash "web/$file").Hash) { throw "Run python web/build_assets.py to sync $file" }
           }
 

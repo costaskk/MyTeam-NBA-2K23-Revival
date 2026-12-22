@@ -11,13 +11,119 @@ const AG2 = [['Shooting', ['Lower Base', 'Upper Release', 'Release Timing', 'Con
 const COURT = ['0,0 0,175 40,150 20,130 20,0', '20,0 20,130 40,150 90,115 70,95 70,0', '70,0 70,95 103,127 140,60 125,45 125,0', '103,127 140,60 160,60 197,127 150,143', '230,0 230,95 197,127 160,60 175,45 175,0', '40,150 90,115 112,133 125,140 105,190 80,180', '105,190 125,140 150,143 175,140 195,190 150,201', '260,150 210,115 188,133 175,140 195,190 220,180', '125,0 175,0 175,45 150,62 125,45', '280,0 280,130 260,150 210,115 230,95 230,0', '300,0 300,175 260,150 280,130 280,0', '0,175 0,250 80,250 105,190 80,180 40,150', '80,250 220,250 195,190 150,201 105,190', '300,175 300,250 220,250 195,190 220,180 260,150'];
 function zones(e) { if (!e || !e.hz) return ''; return `<h3 class="mt">Hot zones</h3><svg viewBox="0 0 300 250" role="img" aria-label="Hot zones: ${[...e.hz].filter(x => x === '2').length} hot, ${[...e.hz].filter(x => x === '0').length} cold" style="width:100%;margin-top:8px;display:block">${COURT.map((p, i) => `<polygon points="${p}" fill="${['#3d8fe0', '#2a2350', '#e2476b'][e.hz[i]]}" stroke="#f1eefc" stroke-width="1.5"/>`).join('')}</svg><p style="font-size:13px">Red is hot, blue is cold.${e.ez ? '' : ' From the closest version.'}</p>`; }
 
-const picture=url=>url?`<img class="art" alt="" loading="lazy" src="${esc(url)}" referrerpolicy="no-referrer">`:'';
-document.addEventListener('error',e=>{if(e.target.matches?.('img.art'))e.target.remove();},true);
+// Keep the generated face visible until the correct edition has decoded.
+// Browser HTTP caching handles the image bytes. Never cache an opaque error body.
+function picture(url,id,big=false) {
+  const small=window.cardThumbnails?.[id];
+  let large;
+  try {
+    if(typeof url==='string' && !/\s/.test(url) && url.startsWith('https://img.2kdb.net/') &&
+      'K'+decodeURIComponent(url).match(/\/(23\d{3,7})\.(?:jpg|jpeg|png|webp)(?:\?|$)/i)?.[1]===id) large=url;
+  } catch {}
+  const links=[...new Set((big?[large,small]:[small,large]).filter(Boolean))];
+  return links.length?'<img class="await-art" alt="" data-picture="'+esc(links.join(' '))+'" referrerpolicy="no-referrer">':'';
+}
+const pending=new Set(), failed=new Map(), active=new Map();
+let busy=0;
+function fetchPicture(src) {
+  if(active.has(src))return active.get(src);
+  const img=new Image();
+  img.referrerPolicy='no-referrer';
+  const work=new Promise(resolve=>{
+    const finish=ok=>{
+      clearTimeout(timer);
+      img.onload=img.onerror=null;
+      if(!ok){failed.set(src,Date.now()+60000);img.removeAttribute('src');}
+      resolve(ok);
+    };
+    const timer=setTimeout(()=>finish(false),12000);
+    img.onerror=()=>finish(false);
+    img.onload=()=>finish(img.naturalWidth>0 && img.naturalHeight>0);
+    img.src=src;
+  }).finally(()=>active.delete(src));
+  active.set(src,work);
+  return work;
+}
+async function loadPicture(el){
+  const badge=el.hasAttribute('data-badge-src');
+  const links=badge?[el.dataset.badgeSrc].filter(Boolean):el.dataset.picture.split(' ');
+  const key=badge?el.dataset.iconKey:el.closest('[data-id]')?.dataset.id;
+  const local=await Artwork.get(key).catch(()=>null);
+  const objectURL=local?URL.createObjectURL(local):null;
+  if(objectURL)links.unshift(objectURL);
+  try{
+    for(const src of links){
+      if(!el.isConnected)return;
+      if(src!==objectURL && (failed.get(src)>Date.now() || !await fetchPicture(src)))continue;
+      if(!el.isConnected)return;
+      el.src=src;
+      try{await el.decode();}catch{continue;}
+      if(!el.isConnected)return;
+      if(badge){
+        el.className='badge-emblem db-icon';
+        el.previousElementSibling?.remove();
+      }else el.className='art';
+      viewport.unobserve(el);
+      delete el.dataset.picture;
+      delete el.dataset.badgeSrc;
+      return;
+    }
+    el.removeAttribute('src');
+    el.dataset.unavailable='1';
+  }finally{if(objectURL)URL.revokeObjectURL(objectURL);}
+}
+function pump(){
+  while(busy<6 && pending.size){
+    const el=pending.values().next().value;
+    pending.delete(el);
+    if(!el.isConnected || el.dataset.fetching)continue;
+    el.dataset.fetching='1';
+    busy++;
+    loadPicture(el).finally(()=>{delete el.dataset.fetching; busy--;pump();});
+  }
+}
+const viewport=new IntersectionObserver(entries=>{
+  for(const {target:el,isIntersecting} of entries){
+    if(isIntersecting && (el.dataset.picture||el.dataset.badgeSrc))pending.add(el);
+    else pending.delete(el);
+  }
+  pump();
+},{rootMargin:'180px'});
+const selector='img[data-picture],img[data-badge-src]';
+function observePictures(node,add){
+  if(node.nodeType!==1)return;
+  const visit=el=>{
+    if(add)viewport.observe(el);
+    else {viewport.unobserve(el);pending.delete(el);}
+  };
+  if(node.matches(selector))visit(node);
+  node.querySelectorAll(selector).forEach(visit);
+}
+new MutationObserver(records=>{
+  for(const r of records){
+    r.removedNodes.forEach(n=>observePictures(n,false));
+    r.addedNodes.forEach(n=>observePictures(n,true));
+  }
+}).observe(document.documentElement,{childList:true,subtree:true});
+function retryPictures(){
+  failed.clear();
+  document.querySelectorAll('img[data-unavailable]').forEach(el=>{
+    delete el.dataset.unavailable; viewport.unobserve(el); viewport.observe(el);
+  });
+}
+window.addEventListener('online',retryPictures);
+document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden && navigator.onLine && [...failed.values()].some(t=>t<=Date.now()))retryPictures();
+});
+function badgeImage(i,l,name){
+  const src=window.badgeLinks?.[name]||'';
+  return emblem(i,l)+(window.badgeLinks?'<img class="await-art" alt="" data-icon-key="'+Artwork.slug(name)+'" data-level="'+l+'" data-badge-src="'+esc(src)+'" referrerpolicy="no-referrer">':'');
+}
 function face(c,o={}) {
   const {n=0,col=GEMS[c.g][1],i=c.n.indexOf(' '),gi,ev,up1}=o;
   return `<button class="card ${up1 ? 'lifted' : ''} ${TEX[c.g] === 'gem' ? 'tint' : ''} ${GO.indexOf(c.g) >= 7 ? 'foil f-' + c.g : ''} ${o.sm ? 'sm' : ''} ${o.cls || ''}" ${o.desktop?'data-a="'+(o.a || 'view')+'"':'data-do="cardDetails"'} data-id="${esc(c.id)}" ${o.x || ''} aria-label="${esc(c.n)}, ${c.o} overall, ${GEMS[c.g][0]}" style="--c:${col};${o.desktop && TEX[c.g] ? `--tex:url(art/tex_${TEX[c.g]}.jpg)` : ''}">
   <span class="num">${c.j}</span>${o.desktop?`<img class="logo" alt="" src="art/${c.t < 30 ? 'logo' + c.t : 'myteam'}.png">`:''}<span class="ov">${c.o}</span><span class="po">${POS[c.p]}${c.q != null ? '/' + POS[c.q] : ''}</span>${!o.desktop || ['bronze', 'silver'].includes(c.g) ? '' : `<img class="gem" alt="" src="art/gem_${gi}.png">`}
-  <span class="nm"><small>${esc(i < 0 ? '' : c.n.slice(0, i))}</small><b>${esc(i < 0 ? c.n : c.n.slice(i + 1))}</b><i>${esc(o.set)}</i></span>${picture(o.art)}${o.scanned?'<span class="scanned-tag">✓</span>':''}${up1 ? `<span class="lift"><b>${c.o}</b>${c.lift ? 'Duo' : 'Evolved'}</span>` : ''}${ev ? `<span class="bolts" aria-label="Evolution ${ev.l} of ${ev.s.length}">${ev.s.map((_, i) => `<i class="${i < ev.l ? 'on' : ''}"></i>`).join('')}</span>` : ''}${o.showCount && n > 1 ? `<span class="x">x${n}</span>` : ''}</button>`;
+  <span class="nm"><small>${esc(i < 0 ? '' : c.n.slice(0, i))}</small><b>${esc(i < 0 ? c.n : c.n.slice(i + 1))}</b><i>${esc(o.set)}</i></span>${picture(o.art,c.id,o.cls==='big')}${o.scanned?'<span class="scanned-tag">✓</span>':''}${up1 ? `<span class="lift"><b>${c.o}</b>${c.lift ? 'Duo' : 'Evolved'}</span>` : ''}${ev ? `<span class="bolts" aria-label="Evolution ${ev.l} of ${ev.s.length}">${ev.s.map((_, i) => `<i class="${i < ev.l ? 'on' : ''}"></i>`).join('')}</span>` : ''}${o.showCount && n > 1 ? `<span class="x">x${n}</span>` : ''}</button>`;
 }
 const head=(z,set,n)=>`<div class="sheet-label">${esc(set)} &nbsp; / &nbsp; ${n ? 'IN COLLECTION' : 'SCOUTING'}</div><h2>${esc(z.n)}</h2><div class="scout">${[7,23,24,18].map((k,i)=>`<span>${['3PT','DUNK','SPEED','BLOCK'][i]} <b>${z.a[k] ?? '–'}</b></span>`).join('')}</div>`;
 const up = v => v ? ` <em>+${Number(v)}</em>` : '';
@@ -73,7 +179,7 @@ function badges(c,names,flags='',action=false){
    const l=+levels[i],can=flags[i]==='1'&&l<4,tag=can&&action?'button':'div';
    const tier=LV[4-l]?.[0]||(can?'Add badge':'Locked');
    const arrow=can?'<svg class="up-arrow" viewBox="0 0 24 24" aria-label="Upgradeable"><path d="M4 12L12 4L20 12M4 20L12 12L20 20"/></svg>':'';
-   return `<${tag} class="badge-cell ${l?'has':'absent'}" title="${esc(names[i])} · ${tier}${can?' · Upgradeable':''}" ${tag==='button'?'data-a="equip" data-id="'+esc(c.id)+'" data-badge="'+i+'"':''}><span>${emblem(i,l)}${arrow}</span><b>${esc(names[i])}</b><small style="color:${LV[4-l]?.[1]||'#a6a5bd'}">${tier}</small></${tag}>`;
+   return `<${tag} class="badge-cell ${l?'has':'absent'}" title="${esc(names[i])} · ${tier}${can?' · Upgradeable':''}" ${tag==='button'?'data-a="equip" data-id="'+esc(c.id)+'" data-badge="'+i+'"':''}><span>${badgeImage(i,l,names[i])}${arrow}</span><b>${esc(names[i])}</b><small style="color:${LV[4-l]?.[1]||'#a6a5bd'}">${tier}</small></${tag}>`;
   }).join('')+'</div>';
  }).join('');
  return '<div class="badge-wall"><div class="badge-counts">'+LV.map(([name,col],i)=>'<span style="color:'+col+'">'+counts[i]+' '+name+'</span>').join('')+'</div><p>Green arrows mark badges you can add or upgrade.'+(action?' Select one to view your badge cards.':'')+'</p>'+cells+'</div>';
@@ -93,5 +199,5 @@ return '<div class="attrs cv-stats">'+TG.map(([title,list])=>{
   return rows?'<div><h3>'+title+'</h3>'+rows+'</div>':'';
 }).join('')+'</div>';
 }
-return {eligibility,badges,emblem,GEMS,GO,POS,TEX,face,picture,head,ratings,zones,tendencies,moves:AG2};
+return {retryPictures,eligibility,badges,emblem,GEMS,GO,POS,TEX,face,picture,head,ratings,zones,tendencies,moves:AG2};
 })();

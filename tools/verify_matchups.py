@@ -59,5 +59,24 @@ with sync_playwright() as p:
   }""",mode)
   print(mode,result,flush=True)
   assert result[0]=="PASS"
+ assert page.evaluate("""async()=>{
+    S.started=true; for(const c of ALL)S.own[c.id]=1;
+    const roster=await api('roster',undefined,true);
+    const any=ALL.filter(c=>Library.seed.st[c.id]?.shoe==='Any'&&c.g!=='fa'&&c.r>=0&&c.n!=='Kobe Bryant').slice(0,8);
+    S.gear={worn:{},stock:{},made:[]};
+    any.forEach((c,i)=>S.gear.worn[c.id]={brand:i+1,left:null,r:4,mods:{7:1}});
+    const batch=any.map(c=>forGame(c));
+    if(batch.some(c=>!c.gameShoe)||any.some(c=>forGame(c,true).gameShoe))throw Error('shoe selection');
+    batch[0].portrait=26005;
+    const kobes=['K2361627','K2361629','K2362901'].map(id=>forGame(BY[id]));
+    const out=Patch.build(roster,[{team:0,cards:batch.concat(kobes)}],pako,{meta:META});
+    const raw=Patch.open(out,pako).raw;
+    const faces=Patch.slots(raw,0).slice(8,11).map(slot=>Patch.read(raw,slot).f);
+    if(faces.join()!=='8607,2061,195')throw Error('wrong Kobe models '+faces);
+    const sig=Patch.referenceMoves(roster,pako,BY.K2361627,META,['Release Timing']);
+    let rejected=false;
+    try{Patch.referenceMoves(roster,pako,BY.K2361493,META,['Free Throw']);}catch(e){rejected=e.message;}
+    return sig.length===25 && !!rejected && extra(BY.K2361493).missing.length===6;
+ }""")
  assert not errors,errors
  b.close()

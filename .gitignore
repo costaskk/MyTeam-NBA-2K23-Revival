@@ -8,3 +8,4 @@
 # Temporary files from launcher writes.
 *.tmp
 *.bak
+/tools/__pycache__/

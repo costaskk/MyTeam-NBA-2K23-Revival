@@ -59,6 +59,23 @@ with sync_playwright() as pw:
  print('gear, scans, badges and packs OK',errors)
  assert not errors,errors
  p.close()
+ for folder in ['app','web']:
+  p=setup(folder,390 if folder=='web' else 1200,844)
+  if folder=='web':p.wait_for_function("!document.body.innerText.includes('Loading listings')")
+  p.evaluate("""()=>{document.body.innerHTML='<main>'+Artwork.controls()+'<section></section></main>';window.draw=()=>document.querySelector('section').innerHTML=CardView.face({n:'LeBron James',id:'K2362883',o:99,g:'dark',p:0},{art:'https://img.2kdb.net/wrong/2362158.jpg'})}""")
+  p.evaluate("draw()")
+  p.wait_for_selector('[data-unavailable]',state='attached')
+  assert p.locator('[data-picture]').count()==1
+  assert '2362158' not in p.locator('[data-picture]').get_attribute('data-picture')
+  p.locator('summary').click()
+  with p.expect_file_chooser() as fc:p.locator('[data-local-art]').click()
+  fc.value.set_files([{'name':'2362883.png','mimeType':'image/png','buffer':Path('app/art/myteam.png').read_bytes()}])
+  p.wait_for_selector('.card .art')
+  print(folder,p.locator('.art-controls').inner_text()[-85:],p.locator('.art').evaluate('el=>el.naturalWidth'))
+  p.evaluate('draw()')
+  p.wait_for_selector('.card .art')
+  p.close()
+ assert not errors,errors
  p=setup('web',390,844)
  p.wait_for_function("!document.body.innerText.includes('Loading listings')",timeout=20000)
  p.locator('#nav-cards').click()
@@ -73,5 +90,31 @@ with sync_playwright() as pw:
   print(tab,p.locator('#card-detail section').inner_text()[:70])
  p.locator('.dialog-x').click()
  p.locator('#nav-market').click()
+ assert not errors,errors
+ p.close()
+ p=setup('web',390,844)
+ p.wait_for_function("!document.body.innerText.includes('Loading listings')")
+ def art(r):
+  if 's:640:0' in r.request.url:r.fulfill(status=404,body='unavailable')
+  else:r.fulfill(path='app/art/myteam.png',content_type='image/png')
+ p.route('https://img.2kdb.net/**',art)
+ p.locator('#nav-cards').click()
+ p.locator('#collection-search').fill('2362883')
+ p.locator('#binder-results .card').first.click()
+ p.locator('[data-tab=badges]').click()
+ p.locator('#card-detail .big .art').first.wait_for()
+ assert 's:384:0' in p.locator('#card-detail .big .art').first.get_attribute('src')
+ p.locator('.badge-cell').first.scroll_into_view_if_needed()
+ p.locator('.badge-cell .db-icon').first.wait_for()
+ print('icon',p.locator('.db-icon').first.get_attribute('src')[-26:])
+ for width in [390,1280]:
+  p.set_viewport_size({'width':width,'height':844})
+  p.locator('.badge-cell').last.scroll_into_view_if_needed()
+  rect=p.locator('.dialog-x').bounding_box()
+  ico=p.locator('.dialog-x svg').bounding_box()
+  print(width,rect,ico)
+  assert rect['width']==44 and abs(ico['x']-rect['x']-12)<1 and abs(ico['y']-rect['y']-12)<1
+ p.locator('.dialog-x').click()
+ assert not p.locator('#card-dialog').is_visible()
  assert not errors,errors
  b.close()

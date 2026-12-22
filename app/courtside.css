@@ -178,3 +178,4 @@ body:has(.cloud-start):has(#modal:not([hidden])) #window-tools{z-index:110}
 .local-texture[data-level="2"]{filter:grayscale(1)}
 .local-texture[data-level="4"]{filter:hue-rotate(222deg) saturate(1.45)}
 .card.supply canvas.local-texture{width:53%;inset:20% auto auto 23.5%;padding:0}
+.trade-review p{white-space:pre-line}

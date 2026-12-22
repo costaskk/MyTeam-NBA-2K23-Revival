@@ -84,8 +84,47 @@
     // Who lives where after the swaps made so far. A spot's player can be one a later card needs, so every swap goes through here.
     const liv = {}, pos = {}, at0 = i => i in liv ? liv[i] : i, where = p => p in pos ? pos[p] : p;
     const trade = (slot, p) => { const w = where(p), o = at0(slot); if (w === slot) return; move(d, slot, src, p, SPOT); move(d, w, src, o, SPOT); liv[slot] = p; pos[p] = slot; liv[w] = o; pos[o] = w; };
-    const far = (x, c) => { let t = 0; for (let z = 0; z < 33; z++) t += Math.abs(get(src, at(x) + F.attr + z * 8, 8) / 3 + 25 - c.a[z]); return t / 33 + (c.f && val(src, x, 'face') !== c.f ? 1000 : 0) + (val(src, x, 'portrait') ? 0 : 100) + (val(src, x, 'voice') ? 0 : 200); };
-    const best = (L, c) => L.map(x => [far(x, c), x]).sort((x, y) => x[0] - y[0]).map(x => x[1])[0], same = c => by[key(c.r >= 0 ? nameOf(src, c.r) : c.n)] || [];
+    // The slot order can change after trades. A row is only evidence if its
+    // identity still matches the card. Do not copy another player's voice/gear.
+    const identity=n=>key(n).replace(/ (jr|sr|ii|iii|iv)$/,'').replace(/^ming yao$/,'yao ming');
+    function same(c){
+      const ids=by[key(c.n)]||[];
+      if(c.r>=0 && c.r<COUNT && identity(nameOf(src,c.r))===identity(c.n))
+        return by[key(nameOf(src,c.r))];
+      return ids;
+    }
+    function far(x,c){
+      let t=0;
+      for(let z=0;z<33;z++) t+=Math.abs(get(src,at(x)+F.attr+z*8,8)/3+25-c.a[z]);
+      return t/33+(c.f && val(src,x,'face')!==c.f?10000:0)+
+        (get(src,at(x)+F.jersey,8)!==c.j?300:0)+(val(src,x,'portrait')?0:100)+
+        (val(src,x,'voice')?0:200)+(c.r===x?-90:0);
+    }
+    const best=(L,c)=>L.map(x=>[far(x,c),x]).sort((a,b)=>a[0]-b[0])[0]?.[1];
+    // Copied players keep unique head and appearance pointers. Populate their
+    // private rows with the same era's head, body and accessory selections.
+    const lookRows=[[928,0xc54beb40,361],[960,0x66bfbd42,483]];
+    const lookAddress=(data,slot,[offset,type,size])=>{
+      const start=sect(type),idx=get(data,rec(slot)+offset,32);
+      if((idx+1)*size>u32(src,start/8-28)*8) throw Error('Invalid appearance reference');
+      return start+idx*size;
+    };
+    const looks=new Map();
+    function copyLook(slot,source){
+      for(const row of lookRows){
+        const dst=lookAddress(d,slot,row),origin=lookAddress(src,source,row);
+        if(dst!==origin)copy(d,dst,src,origin,row[2],[]);
+      }
+      looks.set(slot,source);
+    }
+    const shoeFields=[[1970,13],[1983,13],[1996,6],[2002,32],[2034,32]];
+    function shoeValues(c){
+      const s=c.gameShoe;
+      if(!s)return null;
+      const values=[s.model,s.model,s.brand,s.color,s.color];
+      if(values.some((v,i)=>!Number.isInteger(v)||v<0||v>=2**shoeFields[i][1]))throw Error('Invalid shoe for '+c.id);
+      return values;
+    }
     // Players who already belong to the team keep their own record, they only change seats. They sit down first, so nobody takes their place.
     const home = jobs.map((job, q) => { const s = spots[q], taken = new Set(), H = {}; job.cards.slice(0, s.length).forEach((c, i) => { const p = best(same(c).filter(x => !taken.has(x) && (s.includes(x) || !used.has(x) && !(val(src, x, 'team') < 30))), c); if (p !== undefined && s.includes(p)) { taken.add(p); H[i] = p; } }); Object.entries(H).forEach(([i, p]) => trade(s[i], p)); return H; });
     jobs.forEach((job, q) => {
@@ -113,7 +152,20 @@
         if (own !== undefined) { used.add(own); trade(s[i], own); }
         else if (from !== undefined) move(d, s[i], src, from, SPOT.concat(UNIQUE));
         else if (!made) for (const f of ['voice', 'portrait', 'portrait2']) put(d, rec(s[i]) + R[f][0], R[f][1], 0);
-        if (from !== undefined) for (const f of ['voice', 'portrait', 'portrait2']) if (!val(d, s[i], f)) { const o = all.find(x => val(src, x, f) && val(src, x, 'face') === val(src, from, 'face')); if (o !== undefined) put(d, rec(s[i]) + R[f][0], R[f][1], val(src, o, f)); }
+        // A movable duplicate may have the wrong era. Copy the best matching
+        // full record into this seat without taking IDs from a second team.
+        const preferred=best(all,c);
+        if(!made && preferred!==undefined){
+          if(preferred!==from)move(d,s[i],src,preferred,SPOT.concat(UNIQUE));
+          copyLook(s[i],preferred);
+        }
+        const shoe=shoeValues(c);
+        if(shoe)shoeFields.forEach(([off,bits],k)=>put(d,rec(s[i])+off,bits,shoe[k]));
+        if (preferred !== undefined) for (const f of ['voice', 'portrait', 'portrait2']) if (!val(d, s[i], f)) { const o = all.find(x => val(src, x, f) && val(src, x, 'face') === val(src, preferred, 'face')); if (o !== undefined) put(d, rec(s[i]) + R[f][0], R[f][1], val(src, o, f)); }
+        if(c.portrait!=null){
+          if(!Number.isInteger(c.portrait)||c.portrait<26000||c.portrait>29283)throw Error('Invalid portrait for '+c.id);
+          for(const off of [1296,1312])put(d,rec(s[i])+off,16,c.portrait);
+        }
         if (!made) log.push({ n: c.n, spot: s[i], from: from === undefined ? -1 : from, how: seat !== undefined ? 'own player' : own !== undefined ? 'moved' : from !== undefined ? 'copied' : 'none' });
         putStr(d, b + F.first, sp < 0 ? '' : c.n.slice(0, sp)); putStr(d, b + F.last, sp < 0 ? c.n : c.n.slice(sp + 1));
         if (c.f) put(d, b + F.face, 16, c.f);
@@ -160,6 +212,19 @@
       }
       if(r.n!==c.n || c.f && r.f!==c.f || r.p!==c.p || r.j!==c.j ||
          r.q!==(c.q??5)) throw Error('Player verification failed for '+c.id+' '+c.n);
+      if(c.portrait!=null)check('portrait',[val(verified,slot,'portrait'),val(verified,slot,'portrait2')],[c.portrait,c.portrait]);
+      const source=looks.get(slot);
+      if(source!==undefined){
+        for(const row of lookRows){
+          const a=lookAddress(verified,slot,row),b=lookAddress(src,source,row);
+          for(let j=0;j<row[2];j++)if(get(verified,a+j,1)!==get(src,b+j,1))
+            throw Error('Appearance verification failed for '+c.id);
+        }
+        // Both accessory arrays, including color choices.
+        for(let j=4594;j<5192;j++) if(get(verified,rec(slot)+j,1)!==get(src,rec(source)+j,1))
+          throw Error('Gear verification failed for '+c.id);
+      }
+      check('shoe',shoeFields.map(([off,bits])=>get(verified,rec(slot)+off,bits)),shoeValues(c));
       check('rating',r.a,c.a.map(v=>Math.max(25,Math.min(99,v))));
       check('badge',r.b,c.b);
       check('tendency',e.td,c.td);
@@ -173,5 +238,22 @@
   const extras = (d, i, M) => { const b = at(i); return { td: Array.from({ length: 99 }, (_, q) => get(d, b + 8339 + q * 8, 8)), hz: M.HZ.map(o => get(d, b + o, 2)).join(''), sg: Object.values(M.F).map(([o, n]) => get(d, b + o, n)), dk: M.DK.map(o => get(d, b + o, 8)) }; };
   // the one-per-player entries: signature, head, appearance, unique ID, source ID
   const ids = (d, i) => { const o = rec(i); return [[672, 32], [928, 32], [960, 32], [1328, 16], [5256, 32]].map(([a, n]) => get(d, o + a, n)); };
-  g.Patch = { extras, build, open, read, slots, close, ids };
+  function referenceMoves(iff,pako,c,meta,labels){
+    if(iff.length<64||u32(iff,0)!==0x04034b50||u32(iff,22)>24000000)
+      throw Error('Choose an NBA 2K23 roster.iff file.');
+    const data=open(iff,pako).raw;
+    if(sections(data)[2]!==1808||u32(data,1808+32)!==5044923)
+      throw Error('This roster does not use the 2K23 player layout.');
+    const matches=new Map();
+    const names=c.id==='K2361493'?['jermaine cole','j cole']: [key(c.n)];
+    for(let i=0;i<COUNT;i++){
+      if(!c.f || val(data,i,'face')!==c.f || !names.includes(key(nameOf(data,i))))continue;
+      const sg=extras(data,i,meta).sg;
+      const signature=Object.keys(meta.F).map((k,j)=>[k,sg[j]]).filter(([k])=>labels.includes(k));
+      matches.set(JSON.stringify(signature),sg);
+    }
+    if(matches.size!==1)throw Error(matches.size?'Multiple editions have different moves in this roster.':'No matching player and face in this roster.');
+    return [...matches.values()][0];
+  }
+  g.Patch = { referenceMoves, extras, build, open, read, slots, close, ids };
 })(typeof window === 'undefined' ? module.exports : window);

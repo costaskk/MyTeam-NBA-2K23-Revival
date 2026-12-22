@@ -1,6 +1,17 @@
 'use strict';
 const Gear=(()=>{
   const brands=['Any','Nike','Adidas','Jordan','Converse','Puma','Under Armour','New Balance','Reebok'];
+  // Brand, model and optional named colorway from the installed 2K23
+  // roster. A zero color selects that model's game-day variant.
+  const models=[null,[1,1208,0],[2,2090,0],[3,5035,0],[4,3515,0],
+    [15,7616,1286579480],[6,4049,0],[17,7707,0],[5,3018,0]];
+  const modelName=i=>brands[i]+' · #'+models[i][1]+(i===5?' Red':'');
+  function gameShoe(c){
+    const s=S.gear?.worn?.[c.id];
+    if(!s||!models[s.brand]||!compatible(c,s)||s.left===0)return null;
+    const [brand,model,color]=models[s.brand];
+    return {brand,model,color};
+  }
   const slots=[0,1,2,3,5],life=[0,2,4,6,null],tiers=['','Bronze','Silver','Gold','Diamond'];
   const grade=['','bronze','silver','gold','diamond'],badge=['None','Bronze','Silver','Gold','Hall of Fame'];
   const attrs=[0,1,2,3,4,5,6,7,8,9,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,35,36];
@@ -14,7 +25,7 @@ const Gear=(()=>{
     const [type,a,b]=key.split(':'),r=+a,i=+b;
     if(!grade[r]||!Number.isInteger(i))return null;
     const g=type==='badge'&&r===4?'amethyst':grade[r];
-    const label=type==='shoe'?brands[i]:type==='badge'?BN[i]:type==='boost'&&attrs.includes(i)?ATT[i]:null;
+    const label=type==='shoe'&&models[i]?modelName(i):type==='badge'?BN[i]:type==='boost'&&attrs.includes(i)?ATT[i]:null;
     if(!label)return null;
     const desc=type==='shoe'?slots[r]+' slots · '+(life[r]?life[r]+' games':'Permanent'):type==='badge'?'Badge card':'Shoe boost';
     return {item:true,key,type,r,i,g,o:0,n:label,desc};
@@ -67,7 +78,7 @@ const Gear=(()=>{
     return Object.entries(bag().stock).filter(([,n])=>n>0).map(([k])=>item(k)).filter(c=>c?.type===type);
   }
   function use(k){const s=bag().stock;if(!--s[k])delete s[k];}
-  const note=s=>esc(brands[s.brand])+' · '+(s.left==null?'Permanent':s.left+' games left')+' · '+Object.entries(s.mods).map(([i,v])=>esc(ATT[i])+' +'+Number(v)).join(' / ');
+  const note=s=>esc(models[s.brand]?modelName(s.brand):brands[s.brand])+' · '+(s.left==null?'Permanent':s.left+' games left')+' · '+Object.entries(s.mods).map(([i,v])=>esc(ATT[i])+' +'+Number(v)).join(' / ');
   const equipped=c=>bag().worn[c.id]?'<p class="kit-note">Equipped · '+note(bag().worn[c.id])+'</p>':'';
   function compatible(c,s){
     const brand=scan(c.id).shoe;
@@ -167,5 +178,5 @@ const Gear=(()=>{
       up.b[b.i]=b.r-Number(c.b[b.i]);use(k);num('up');save();equip(id);toast(b.n+' upgraded.');
     });
   };
-  return {pack,collect,face,packs,afterGame,addShoe,equipped,can,item};
+  return {gameShoe,pack,collect,face,packs,afterGame,addShoe,equipped,can,item};
 })();

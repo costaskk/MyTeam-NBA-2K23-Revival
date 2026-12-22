@@ -70,16 +70,25 @@ Press **A** on a text field for the on-screen keyboard. For lists and numbers, p
 
 A fresh desktop window opens on Home on your primary display. Use **Alt + Enter** or the expand button for fullscreen. The × beside it saves and closes Revival. Closing the launcher stops its tracker and leaves NBA 2K23 running.
 
-Both clients include all **3,284 player editions** with edition-specific ratings, badges, animation names, tendencies, hot zones and artwork links. Images need an internet connection. Open **Collection** on the [web companion](https://myteam-nba-2k23-revival.vercel.app/) to browse without signing in. Your own collection and auction actions require a profile.
+Both clients include all **3,284 player editions** with edition-specific ratings, badges, animation names, tendencies, hot zones and artwork links. Remote images need an internet connection. Open **Collection** on the [web companion](https://myteam-nba-2k23-revival.vercel.app/) to browse without signing in. Your own collection and auction actions require a profile.
+
+### Player artwork and in-game portraits
+
+Open **Collection → Artwork on this device** in either app. Both clients use the exact edition ID to request a thumbnail or full-size image from 2KDB. If the site blocks a request, the card keeps its player details and you can retry after reconnecting.
+
+- For reliable local artwork, choose your own PNG, WebP or JPEG files named by card ID, such as `2362883.jpg`. Select multiple files at once. The limit is 5 MB each. The web companion also recognizes badge names like `acrobat_3.png` and `glove_3.png`.
+- Imported images live in browser storage on that device. They stay out of profile sync and release archives. Clearing the app's site data removes those imports.
+- **Experimental on Windows** — With NBA2K Hook installed, enable **Use imported player art for in-game portraits**. On your next matchup, Revival creates two portrait overrides in the game's Mods folder for each lineup card with a local image. It assigns both portrait slots and checks the resulting roster. Existing files are never replaced. Turn this off and prepare another matchup to use the normal portraits again. Generated files remain in Mods. Game screens that render a 3D player or ignore custom portraits may still show the default presentation. Loading screens and replays need live confirmation.
+- The roster builder matches the card's face, era and uniform number. It copies head, body and gear data from the selected roster model even when two teams need the same player. Some cards have no exact era in the roster.
 
 ### Packs, shoes and badges
 
 1. Claim a free locker starter in **Packs**. Standard packs mix players with consumables. Separate Badge, Premium badges and Shoe Lab packs are also available. Pack mixes, prices and odds are Revival settings.
 2. Open **Collection → Consumables**. Pick a shoe colorway, add boosts for different attributes, and build the shoe. Bronze, Silver, Gold and Diamond hold 1, 2, 3 and 5 boosts. Boosts add +1 through +4, capped at 99.
-3. Choose an eligible player to equip a shoe. The brand must match or the card must accept any brand. Temporary shoes last 2, 4 or 6 completed games on your lineup. Diamond shoes are permanent. Replacing a shoe removes the old one. The boost changes ratings in NBA 2K23 and the simulator. The shoe model on the court stays the same.
+3. Choose an eligible player to equip a shoe. The brand must match or the card must accept any brand. Temporary shoes last 2, 4 or 6 completed games on your lineup. Diamond shoes are permanent. Replacing a shoe removes the old one. The boost changes ratings in NBA 2K23 and the simulator. Each brand now maps to a specific stock shoe model. You can see its model ID in the locker. Revival sets the home and away shoes on your lineup and checks both slots after writing the roster.
 4. Open **Player → Badges**. Green double arrows mark available additions and upgrades. Select an arrow to open the locker. Bronze adds a new badge, Silver and Gold advance one level, and Hall of Fame maxes an eligible badge. The same eligibility applies to token purchases. An upgrade belongs to the owned edition in your profile. It does not travel through auctions.
 
-Desktop reads badge textures directly from your selected NBA 2K23 installation on supported WebGL devices. The game archive is opened read-only. The web companion and PCs without compatible textures use original vector emblems. Coach portraits load from the NBA and WNBA when available.
+Desktop reads badge textures directly from your selected NBA 2K23 installation on supported WebGL devices. The game archive is opened read-only. The companion references 63 badge images from the public 2KDB pages. Glove and unavailable images use vector emblems. Coach portraits load from the NBA and WNBA when available.
 
 ## Card library and animation editor
 
@@ -88,7 +97,7 @@ Open **Collection → Card library → Scan all missing** to fill missing player
 - **Hide scanned & reviewed** hides cards with ratings, tendencies and animations, as well as cards explicitly marked reviewed. A **Full scan** also has badge levels and a Triple Threat Style. Scan completion describes source coverage. The animation editor separately flags any unknown code mappings.
 - **Scan this card** refreshes a specific edition even if it is marked reviewed. Search by the number on a 2KDB player URL to distinguish identical names and overalls. Rebuild lists accept those URLs or IDs. Ambiguous names stay in the input for review.
 - **Export library** saves card data only. **Import saved pages or library** accepts multiple saved player HTML pages or a library JSON file in one selection. Copying individual tabs also works when the card ID is present.
-- **Player → Animations** lets you select a style by name or game code. The search button opens a searchable picker. Changes save per edition for your own team and take effect on the next launch. **Reset this card** restores the original settings. Some codes including Very Quick, Very Slow and Marc Gasol’s free throw are inferred. Unmapped moves retain a roster fallback. Some players lack a unique face scan or use a positional template.
+- **Player → Animations** lets you select a style by name or game code. The search button opens a searchable picker. Changes save per edition for your own team and take effect on the next launch. **Reset this card** restores the original settings. Some codes including Very Quick, Very Slow and Marc Gasol’s free throw are inferred. Six J. Cole moves still use roster fallbacks. For these or other flagged moves, open **Animations → Match uncertain moves from roster.iff** to preview values from a compatible 2K23 PC roster you trust. This requires a matching name and face with one unambiguous set of codes. Approving the preview changes only that edition on your own team. Some players lack a unique face scan or use a positional template.
 
 Before a game starts, Revival reopens its prepared roster and checks players, ratings, badge levels, tendencies, hot zones, assigned animations and dunk packages on both sides. Game codes can be checked in the file even when the visible animation still needs confirmation in play.
 

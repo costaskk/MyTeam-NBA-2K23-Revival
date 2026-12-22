@@ -74,7 +74,10 @@ const Library = (() => {
       const raw=s.g?.[l], v=raw==='Omer Yourtseven'?'Omer Yurtseven':raw, k=v ? (codeName(l,sg[i])===v ? sg[i] : nameCode(l,v)) : -1;
       if(k>=0 && codes(l).includes(k)) sg[i]=k;
       else if(v) missing.push(l);
-      if(codes(l).includes(ed[i])) sg[i]=ed[i];
+      if(codes(l).includes(ed[i]) || (uncertain(l,v)&&Number.isInteger(ed[i])&&ed[i]>=0&&ed[i]<2**META.F[l][1])){
+        sg[i]=ed[i];
+        if(missing.at(-1)===l)missing.pop();
+      }
     });
     if(s.g?.Dunks) {
       // Keep the roster's slot layout and codes when several styles share a label.
@@ -87,19 +90,55 @@ const Library = (() => {
     for(let i=0;i<15;i++) if(codes('D').includes(ed['D'+i])) dk[i]=ed['D'+i];
     return {...o,sg,dk:dk.length||s.g?.Dunks||o.dk?dk:null,missing};
   }
+  function uncertain(label,source){
+    return source==='J. Cole'||(label==='Release Timing'&&['Very Slow','Very Quick'].includes(source))||
+      (label==='Free Throw'&&source==='Marc Gasol');
+  }
+  function reviewMoves(c){
+    const g=DB.st[c.id]?.g;
+    return SIG.filter(k=>g?.[k] && uncertain(k,g[k]));
+  }
+  // An exact player+face match is necessary, but it doesn't prove the move
+  // labels. Show a preview and require confirmation. Never train the shared
+  // animation dictionary from a user-edited file.
+  A.referenceMoves=el=>{
+    const c=BY[el.dataset.id], input=document.createElement('input');
+    input.type='file';input.accept='.iff';
+    input.onchange=async()=>{
+      try{
+        const file=input.files[0];
+        if(!file)return;
+        if(file.size>24*1024*1024)throw Error('Choose a standard NBA 2K23 roster.iff file.');
+        const bytes=new Uint8Array(await file.arrayBuffer());
+        const values=Patch.referenceMoves(bytes,pako,c,META,reviewMoves(c));
+        const pairs=reviewMoves(c).map(k=>[k,SIG.indexOf(k)]).filter(([,i])=>values[i]!=null);
+        if(!pairs.length)throw Error('No matching slots in this roster.');
+        const msg=pairs.map(([k,i])=>k+' · '+DB.st[c.id].g[k]+' → '+display(k,values[i])).join('\n');
+        CourtUI.review('Use these moves for '+c.n+'?',msg+'\nReplaces these slots for this edition only. Check that the selected roster uses the moves you want.',null,'Apply moves',()=>{
+          const edits=((S.animEdits??={})[c.id]??={});
+          for(const [,i] of pairs)edits[i]=values[i];
+          save();refresh(c.id);toast('Applied '+pairs.length+' roster moves to '+c.n+'.');
+        });
+      }catch(err){toast(err.message,1);}
+    };
+    input.click();
+  };
   function editor(c) {
     const e=extra(c,true),ed=S.animEdits?.[c.id]||{};
     function row(id,label,key,v,source) {
       const mismatch=e?.missing.includes(key==='D'?'Dunks':key);
-      const opts=codes(key).map(n=>[n,display(key,n)]).sort((a,b)=>a[1].localeCompare(b[1],undefined,{numeric:true}));
+      const choices=codes(key).slice();
+      if(uncertain(key,source)&&Number.isInteger(ed[id])&&!choices.includes(ed[id]))choices.push(ed[id]);
+      const opts=choices.map(n=>[n,display(key,n)]).sort((a,b)=>a[1].localeCompare(b[1],undefined,{numeric:true}));
       return '<div class="move-field"><span>'+esc(label)+'</span><select data-slot="'+id+'" aria-label="'+esc(label)+'"><option value="">Default · '+esc(display(key,v))+'</option>'+
         opts.map(([n,t])=>'<option value="'+n+'" '+(n===ed[id]?'selected':'')+'>'+esc(t)+'</option>').join('')+
-        '</select><button data-a="moveList" aria-label="Browse '+esc(label)+'">⌕</button>'+(mismatch && source?'<small>Source · '+esc(source)+' · no confirmed mapping</small>':'')+'</div>';
+        '</select><button data-a="moveList" aria-label="Browse '+esc(label)+'">⌕</button>'+(source&&(mismatch||uncertain(key,source))?'<small>Source · '+esc(source)+' · '+(ed[id]!=null?'override active':mismatch?'roster fallback':'inferred code')+'</small>':'')+'</div>';
     }
     const group=(title,html)=>'<fieldset><legend>'+title+'</legend>'+html+'</fieldset>';
     return '<div class="move-editor"><div class="row sp"><h3>Animation editor</h3><button data-a="resetMoves" data-id="'+c.id+'">Reset this card</button></div>'+
       '<p>Changes apply to your own lineup. The AI keeps the default moves for its card. Changes save to your profile and apply on the next matchup. Numbered styles are observed game codes. Some codes are inferred from the roster sequence, including Marc Gasol’s free throw and the fastest and slowest release speeds.</p>'+
-      (e?.missing.length?'<p class="move-warn">Using roster defaults for unmapped moves unless you choose an override. '+esc(e.missing.join(', '))+'</p>':'')+
+      (reviewMoves(c).length?'<button data-a="referenceMoves" data-id="'+c.id+'">Match uncertain moves from roster.iff</button>':'')+
+      (extra(c)?.missing.length?'<p class="move-warn">Using roster defaults for unmapped moves unless you choose an override. '+esc(extra(c).missing.join(', '))+'</p>':'')+
       AG2.map(([n,ls])=>group(n,ls.map(l=>{const i=SIG.indexOf(l);return row(i,l,l,e?.sg?.[i],e?.names?.[l]);}).join(''))).join('')+
       group('Dunk packages',Array.from({length:15},(_,i)=>row('D'+i,'Dunk '+(i+1),'D',e?.dk?.[i]??0,e?.names?.Dunks?.[i])).join(''))+'</div>';
   }
@@ -138,6 +177,10 @@ const Library = (() => {
     if(el.value==='')delete ed[k];else ed[k]=+el.value;
     if(!Object.keys(ed).length) delete S.animEdits[id];
     save();el.classList.toggle('edited',el.value!=='');
+    if(reviewMoves(BY[id]).includes(SIG[k])){
+      const root=el.closest('[data-stats]');root.innerHTML=stats(BY[id]);
+      root.querySelector('[data-slot="'+k+'"]')?.focus({preventScroll:true});
+    }
   });
   A.resetMoves=e=>{const id=e.dataset.id; if(S.animEdits)delete S.animEdits[id];save();$('#modal [data-stats]').innerHTML=stats(BY[id]);toast('Restored this card’s default moves.');};
   function refresh(id) {
@@ -226,7 +269,7 @@ const Library = (() => {
       '<div class="row"><button class="go" data-a="scanMissing">Scan all missing</button><button data-a="scanMissing" data-k="owned">Owned only</button>'+
       (view==='coll'?'<button data-a="scanMissing" data-k="filter">Current filters</button>':'')+
       '<button data-a="pauseScan" hidden>Pause</button></div><p id="scan-progress" role="status">Ready · '+fmt(ALL.filter(c=>CardData.full(DB.st[c.id])).length)+' full scans</p>'+
-      '<div class="row"><button data-a="importPages">Import saved pages or library</button><button data-a="exportScans">Export library</button><button data-a="cloudSyncAllArt">Scan set art</button></div><p id="2kdb-sync-progress"></p></details>';
+      '<div class="row"><button data-a="importPages">Import saved pages or library</button><button data-a="exportScans">Export library</button><button data-a="cloudSyncAllArt">Scan set art</button></div><p id="2kdb-sync-progress"></p></details>'+Artwork.controls();
   }
   return {init,status,base,done,editor,importPage,progress,tools,get scanning(){return !!run;},get seed(){return seed;}};
 })();

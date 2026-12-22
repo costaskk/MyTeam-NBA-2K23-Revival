@@ -51,7 +51,7 @@ function extra(c,ignoreEdits=false) {
   for(const [i,v] of Object.entries(p.t||{}))o.td[i]=v;
   return Library.base(c,o,ignoreEdits);
 }
-const forGame = (c,ai=false) => { const e = extra(c,ai===true); return e ? Object.assign({}, c, { td: e.td, hz: e.hz, sg: e.sg, dk: e.dk }) : c; };
+const forGame = (c,ai=false) => { const e = extra(c,ai===true); return e ? Object.assign({}, c, { td: e.td, hz: e.hz, sg: e.sg, dk: e.dk, gameShoe:ai===true?null:Gear.gameShoe(c) }) : c; };
 
 // Dynamic duos: 122 pairs. Boosts come from cards.js or from a 2KDB page copied with its duo switch on (DB.st[id].d).
 const MATE = {}; DUOS.forEach(([a, b]) => { MATE[a] = b; MATE[b] = a; });
@@ -145,8 +145,8 @@ function cardPage(d) {
   if (Object.keys(a).length < 25) return null;
   const g = [...d.querySelectorAll('img')].find(i => /OVR\)$/.test(i.alt || '')); return { a, img: g ? pic(g) : '' };
 }
-function paintArt(id) { document.querySelectorAll(`.card[data-id="${id}"]`).forEach(e => { const o = e.querySelector('.art'); if (o) o.remove(); e.insertAdjacentHTML('beforeend', artTag(id)); }); }
-const artTag = id => CardView.picture(DB.art[id]);
+function paintArt(id) { document.querySelectorAll(`.card[data-id="${id}"]`).forEach(e => { const o = e.querySelector('.art,[data-picture]'); if (o) o.remove(); e.insertAdjacentHTML('beforeend', artTag(id)); }); }
+const artTag = id => CardView.picture(DB.art[id],id);
 const owned = () => Object.keys(S.own).filter(i => S.own[i] > 0 && BY[i]).map(i => BY[i]);
 const add = c => { S.own[c.id] = (S.own[c.id] || 0) + 1; };
 const cnt = (k, n = 1) => S.cnt[k] = (S.cnt[k] || 0) + n;
@@ -231,6 +231,7 @@ async function ingame(G, sure) {
     const look = G.size === 3 ? undefined : lookJob(hostFor(G.m), G.ct ? CTCOURT : undefined);
     if (G.ct && look) look.clutch = true;
     const jobs = rosterJobs(G,mineL);
+    await Portraits.prepare(jobs);
     const out = Patch.build(await api('roster', undefined, true), jobs, pako, { extra: X, look }); await api('apply', out); await useBall(G.size === 5 && !G.ct);
     const how = howTo(G);
     if (S.auto !== false) {

@@ -22,7 +22,7 @@ sets = json.loads(source[set_start:set_end])
 teams = "76ers,Bucks,Bulls,Cavaliers,Celtics,Clippers,Grizzlies,Hawks,Heat,Hornets,Jazz,Kings,Knicks,Lakers,Magic,Mavericks,Nets,Nuggets,Pacers,Pelicans,Pistons,Raptors,Rockets,Spurs,Suns,Thunder,Timberwolves,Trail Blazers,Warriors,Wizards".split(",")
 # The desktop catalog is the source. Never merge unverified profile caches here.
 from shutil import copyfile
-for filename in ("card-view.js","card-view.css","synced_card_data.json"):
+for filename in ("artwork.js","art-links.js","card-view.js","card-view.css","synced_card_data.json"):
     copyfile(ROOT / "app" / filename, WEB / filename)
 tendency_names = {str(v): k for k, v in meta.get("T", {}).items()}
 catalog = []
@@ -38,6 +38,9 @@ meta_json = json.dumps({"tendencyNames": tendency_names}, separators=(",", ":"),
 
 assets = {}
 for name, mime in (
+    ("artwork.js", "text/javascript; charset=utf-8"),
+    ("art-links.js", "text/javascript; charset=utf-8"),
+    ("badge-links.js", "text/javascript; charset=utf-8"),
     ("card-view.js", "text/javascript; charset=utf-8"),
     ("card-view.css", "text/css; charset=utf-8"),
     ("synced_card_data.json", "application/json; charset=utf-8"),
@@ -68,7 +71,7 @@ Deno.serve(async (req: Request) => {{
     "referrer-policy": "strict-origin-when-cross-origin",
     "cache-control": name === "index.html" ? "no-store" : "public, max-age=300",
   }};
-  if (name === "index.html") headers["content-security-policy"] = "default-src 'self'; connect-src 'self' https://acjftwnezgcyhdeengpc.supabase.co; script-src 'self'; style-src 'self'; img-src 'self' data: https://2kdb.net https://img.2kdb.net; manifest-src 'self'; worker-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'";
+  if (name === "index.html") headers["content-security-policy"] = "default-src 'self'; connect-src 'self' https://acjftwnezgcyhdeengpc.supabase.co; script-src 'self'; style-src 'self'; img-src 'self' blob: data: https://2kdb.net https://img.2kdb.net; manifest-src 'self'; worker-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'";
   return new Response(file.body, {{ status: 200, headers }});
 }});
 '''

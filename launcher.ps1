@@ -274,6 +274,62 @@ function Send-Bytes($ctx, [byte[]]$b, $type, $code = 200) {
   $r.ContentLength64 = $b.Length; $r.OutputStream.Write($b, 0, $b.Length); $r.Close()
 }
 function Send-Json($ctx, $o, $code = 200) { Send-Bytes $ctx ([Text.Encoding]::UTF8.GetBytes((ConvertTo-Json $o -Depth 5 -Compress))) 'application/json' $code }
+# Optional locally supplied portraits. Write new hook overrides only, in a
+# range unused by the stock 2K23 portraits. Never replace a user's files.
+function Install-RevivalPortrait([string]$gamePath,[int]$id,[byte[]]$texture) {
+  if ($id -lt 26000 -or $id -gt 29283) { throw 'Invalid portrait slot.' }
+  if (-not (Test-Path -LiteralPath (Join-Path $gamePath 'NBA2K_Hook.dll') -PathType Leaf)) { throw 'NBA2K Hook is required.' }
+  $mods = Join-Path $gamePath 'Mods'
+  if (-not (Test-Path -LiteralPath $mods -PathType Container)) { throw 'Mods folder not found.' }
+  if ($texture.Length -ne 349680) { throw 'Unexpected texture size.' }
+  $expected = @{0=0x20534444;4=124;8=0xa1007;12=512;16=512;20=262144;28=10;76=32;80=4;84=0x35545844;108=0x401008}
+  for ($i=0; $i -lt 128; $i+=4) {
+    if ([BitConverter]::ToUInt32($texture,$i) -ne [uint32]$expected[$i]) { throw 'Unexpected DDS header.' }
+  }
+  Add-Type -AssemblyName System.IO.Compression
+  $sha = [Security.Cryptography.SHA256]::Create()
+  try { $tag = [BitConverter]::ToString($sha.ComputeHash($texture)).Replace('-','').Substring(0,16).ToLowerInvariant() }
+  finally { $sha.Dispose() }
+  $files = @{}
+  foreach ($stem in @("chr_g$id","chr_r$($id)_a1")) {
+    $file = Join-Path $mods "$stem.iff"
+    $binary = "$stem.$tag.dds"
+    if (Test-Path -LiteralPath $file) {
+      $stream = [IO.File]::OpenRead($file)
+      try {
+        $zip = [IO.Compression.ZipArchive]::new($stream,[IO.Compression.ZipArchiveMode]::Read)
+        try {
+          $entry = $zip.GetEntry($binary)
+          if (-not $entry -or $entry.Length -ne $texture.Length -or -not $zip.GetEntry("$stem.TXTR")) { throw "Portrait $id is already occupied." }
+          $check = [IO.MemoryStream]::new()
+          try {
+            $entry.Open().CopyTo($check)
+            if (-not [RosterSlot]::Same($texture,$check.ToArray())) { throw 'Portrait content differs.' }
+          } finally { $check.Dispose() }
+        } finally { $zip.Dispose() }
+      } finally { $stream.Dispose() }
+      continue
+    }
+    $desc = [ordered]@{Width=512;Height=512;Mips=10;Format='BC3_UNORM';Min=@(0,0,0,0);Max=@(1,1,1,1);Mask=4294967295;HeaderSize=128;Binary=$binary}
+    $meta = '"' + $stem + '": ' + ($desc | ConvertTo-Json -Compress)
+    $mem = [IO.MemoryStream]::new()
+    try {
+      $zip = [IO.Compression.ZipArchive]::new($mem,[IO.Compression.ZipArchiveMode]::Create,$true)
+      try {
+        foreach ($name in @("$stem.TXTR",$binary)) {
+          if ($name -eq $binary) { $data=$texture } else { $data=[Text.Encoding]::ASCII.GetBytes($meta) }
+          $part=$zip.CreateEntry($name).Open()
+          try { $part.Write($data,0,$data.Length) } finally { $part.Dispose() }
+        }
+      } finally { $zip.Dispose() }
+      $files[$file]=$mem.ToArray()
+    } finally { $mem.Dispose() }
+  }
+  foreach ($file in $files.Keys) {
+    $out=[IO.File]::Open($file,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write)
+    try { $out.Write($files[$file],0,$files[$file].Length) } finally { $out.Dispose() }
+  }
+}
 function Read-Body($ctx) { $m = New-Object IO.MemoryStream; $ctx.Request.InputStream.CopyTo($m); ,$m.ToArray() }
 
 $listener = New-Object System.Net.HttpListener
@@ -435,6 +491,13 @@ while ($true) {
         Send-Json $ctx @{ ok = [bool](Get-Slot); error = $script:SlotError }
       }
       'GET /api/roster' { Send-Bytes $ctx (Get-OriginalRoster) 'application/octet-stream' }
+      'POST /api/portrait' {
+        if (Test-Running) { throw 'Close NBA 2K23 first.' }
+        if ($q.ContentLength64 -ne 349680 -or $q.QueryString['id'] -notmatch '^2[6-9][0-9]{3}$') { throw 'Invalid portrait request.' }
+        $portraitId=[int]$q.QueryString['id']
+        Install-RevivalPortrait $Cfg.game $portraitId (Read-Body $ctx)
+        Send-Json $ctx @{ id=$portraitId }
+      }
       'POST /api/apply' {
         $b = Read-Body $ctx
         if (Test-Running) { throw 'Close NBA 2K23 first, then send your lineup again.' }

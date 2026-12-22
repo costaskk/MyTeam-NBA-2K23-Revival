@@ -100,7 +100,7 @@
       select('g','All tiers',Object.entries(CardView.GEMS).reverse().map(([g,[name]])=>[g,name]))+
       select('pos','All positions',CardView.POS.map((p,i)=>[i,p]))+
       select('set','All sets',[...new Set(state.cards.map(c=>c.s))].sort().map(v=>[v,v]))+
-      (save?'<button id="toggle-owned">'+(filter.all?'Cards I own':'Every card')+'</button>':'')+'</div><div id="binder-results"></div>';
+      (save?'<button id="toggle-owned">'+(filter.all?'Cards I own':'Every card')+'</button>':'')+'</div>'+Artwork.controls()+'<div id="binder-results"></div>';
     const draw=()=>{
       const q=state.collectionQuery.trim().toLowerCase().replace(/^k(?=23)/,'');
       const items=state.cards.filter(c=>(!save||filter.all||own[c.id])&&(!filter.g||filter.g===c.g)&&
