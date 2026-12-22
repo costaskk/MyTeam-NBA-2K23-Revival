@@ -30,6 +30,7 @@ if ($Live) {
   $script:Compact = $false; $s = J $base; $v = Get-HudView $s $c; Set-Hud $v (Get-LiveObjectives $s $c $true) (Get-LiveLines $s); $r = [Windows.SystemParameters]::WorkArea; $win.Left = $r.Left + 40; $win.Top = $r.Top + 40; $win.Opacity = 1
   $shot = { $m = $script:source.CompositionTarget.TransformToDevice; $w = [int](352 * $m.M11); $b = New-Object Drawing.Bitmap $w, 200; $g = [Drawing.Graphics]::FromImage($b); $g.CopyFromScreen([int](($r.Left + 40) * $m.M11), [int](($r.Top + 40) * $m.M22), 0, 0, $b.Size); $g.Dispose(); $b }
   $count = { param($p, $q) $n = 0; for ($x = 0; $x -lt $p.Width; $x += 8) { for ($y = 0; $y -lt 200; $y += 8) { if ($p.GetPixel($x, $y).ToArgb() -ne $q.GetPixel($x, $y).ToArgb()) { $n++ } } }; $n }
+  $first = & $shot; Wait-Ui 1000; $before = & $shot; "screen's own movement: $(& $count $first $before)"
   $before = & $shot; $win.Show(); Wait-Ui 1000; $after = & $shot; "kept out: $($script:Unseen), points that changed in the picture: $(& $count $before $after)"
   $h = [Windows.Interop.WindowInteropHelper]::new($win).Handle; [void][OverlayNative]::LetIn($h); Wait-Ui 500; "control without it: $(& $count $before (& $shot)) of $([math]::Ceiling($before.Width / 8) * 25)"; [void][OverlayNative]::KeepOut($h); $win.Hide()
 }
