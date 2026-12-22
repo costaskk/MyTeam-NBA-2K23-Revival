@@ -112,6 +112,8 @@ Researched before building. From NBA 2K23: one ring per weekend, a chance after 
 | 64 badges | 9159 | 3 each (0 none, 1 bronze, 2 silver, 3 gold, 4 Hall of Fame). Order is `BADGES` in `cards.js` |
 | 35 attributes | 7883 | 8 each, stored as (rating - 25) * 3 |
 
+Card pictures: `chr_g<id>.iff` holds a head (256 px) and `chr_r<id>_a1.iff` a cut-out from a game (1024 px), both BC3, the id padded to four digits. The id is the roster's portrait number (bits 1296 and 1312), or the face number when both are 0. `app/game-art.js` draws them on cards through `GET /api/player-art`. `app/portraits.js` paints whole cards and the launcher writes them to `Mods` under the same two names, listed in `save/card_portraits.json`. Two editions of one player in a matchup, or a number another mod uses, get a number from 26000 up. Not confirmed on screen in the real game yet.
+
 Attribute order is the `ATT` list in `app.js`. It was checked against 35 pasted rating sheets of exact cards; every label matches. `a[33]` is Intangibles, `a[34]` is unknown. Players: 4,274 in `roster.iff`, 2,958 in `myteam_roster.iff`, 3,034 in the sandbox version. Logo numbers do not match team numbers; the art here is already renamed by team.
 
 `META` is at the top of `cards.js`. It was worked out by comparing 29 cards' 2KDB pages with their exact local records.

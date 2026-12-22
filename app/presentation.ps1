@@ -49,7 +49,7 @@ function Get-CardImage($card,$deck) {
   if ($id -notmatch '^K23[0-9]+$') { return }
   if ($script:CardCache.ContainsKey($id)) { return $script:CardCache[$id] }
   $script:CardCache[$id]=$null
-  $jpg=$deck.images.$id
+  $jpg=$deck.images.$id; if (-not $jpg -and $deck.made) { $jpg=$deck.made.$id }   # an imported picture first, then the card drawn by the app
   if ($jpg -and $jpg.Length -le 48000) {
     $stream=$null
     try {

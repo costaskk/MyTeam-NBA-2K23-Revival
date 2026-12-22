@@ -99,6 +99,31 @@ public class RosterSlot {
     }
     throw new Exception("archive " + f[0] + " not found");
   }
+  // Every player picture of the game: g = head, r = the shot from a game. One pass over the list, keys like "r7589".
+  public static System.Collections.Generic.Dictionary<string, RosterSlot> Portraits(string game) {
+    System.Collections.Generic.Dictionary<string, RosterSlot> all = new System.Collections.Generic.Dictionary<string, RosterSlot>();
+    System.Collections.Generic.Dictionary<string, long> starts = new System.Collections.Generic.Dictionary<string, long>();
+    byte[] h = new byte[65536];
+    using (FileStream s = new FileStream(Path.Combine(game, "0A"), FileMode.Open, FileAccess.Read, FileShare.ReadWrite)) {
+      int got = 0, k; while (got < h.Length && (k = s.Read(h, got, h.Length - got)) > 0) got += k;
+    }
+    int n = BitConverter.ToInt32(h, 0x10); long start = 0;
+    for (int i = 0; i < n; i++) { int b = 0x30 + i * 0x30; starts[Encoding.ASCII.GetString(h, b + 16, 2)] = start; start += BitConverter.ToInt64(h, b); }
+    using (StreamReader r = new StreamReader(Path.Combine(game, "manifest"), Encoding.ASCII)) {
+      string l; int id;
+      while ((l = r.ReadLine()) != null) {
+        if (l.IndexOf("chr_", StringComparison.Ordinal) < 0) continue;
+        string[] f = l.Split(new char[] {' ', '\t'}, StringSplitOptions.RemoveEmptyEntries);
+        if (f.Length < 4 || !starts.ContainsKey(f[0]) || f[1].Length < 10) continue;
+        string kind = f[1].Substring(4, 1), tail = kind == "g" ? ".iff" : kind == "r" ? "_a1.iff" : null;
+        if (tail == null || !f[1].StartsWith("chr_", StringComparison.Ordinal) || !f[1].EndsWith(tail, StringComparison.Ordinal)) continue;
+        if (!int.TryParse(f[1].Substring(5, f[1].Length - 5 - tail.Length), System.Globalization.NumberStyles.None, null, out id)) continue;
+        RosterSlot x = new RosterSlot(); x.Archive = Path.Combine(game, f[0]); x.Offset = (long.Parse(f[2]) - starts[f[0]]) * 8; x.Length = (int)(long.Parse(f[3]) * 8);
+        all[kind + id] = x;
+      }
+    }
+    return all;
+  }
   public static void Check(byte[] d, int len) {
     if (d.Length != len) throw new Exception("size mismatch: " + d.Length + " instead of " + len);
     if (d[0] != 0x50 || d[1] != 0x4B || d[2] != 3 || d[3] != 4) throw new Exception("not a roster container");
@@ -271,7 +296,7 @@ function Read-PublicCard([string]$number) {
   } finally { $proc.Dispose(); $buf.Dispose() }
 }
 function Send-Bytes($ctx, [byte[]]$b, $type, $code = 200) {
-  $r = $ctx.Response; $r.StatusCode = $code; $r.ContentType = $type; $r.Headers['Cache-Control'] = $(if ($type -in 'image/webp', 'audio/ogg') { 'max-age=604800' } else { 'no-store' })
+  $r = $ctx.Response; $r.StatusCode = $code; $r.ContentType = $type; $r.Headers['Cache-Control'] = $(if ($type -in 'image/webp', 'audio/ogg', 'application/x-bc3') { 'max-age=604800' } else { 'no-store' })
   $r.ContentLength64 = $b.Length; $r.OutputStream.Write($b, 0, $b.Length); $r.Close()
 }
 # The page's own files. The browser asks each time and gets an empty 304 while the file has not changed, so an update shows at once.
@@ -283,42 +308,50 @@ function Send-File($ctx, [string]$file, $type) {
   $b = [IO.File]::ReadAllBytes($file); $r.ContentType = $type; $r.ContentLength64 = $b.Length; $r.OutputStream.Write($b, 0, $b.Length); $r.Close()
 }
 function Send-Json($ctx, $o, $code = 200) { Send-Bytes $ctx ([Text.Encoding]::UTF8.GetBytes((ConvertTo-Json $o -Depth 5 -Compress))) 'application/json' $code }
-# Optional locally supplied portraits. Write new hook overrides only, in a
-# range unused by the stock 2K23 portraits. Never replace a user's files.
-function Install-RevivalPortrait([string]$gamePath,[int]$id,[byte[]]$texture) {
-  if ($id -lt 26000 -or $id -gt 29283) { throw 'Invalid portrait slot.' }
-  if (-not (Test-Path -LiteralPath (Join-Path $gamePath 'NBA2K_Hook.dll') -PathType Leaf)) { throw 'NBA2K Hook is required.' }
-  $mods = Join-Path $gamePath 'Mods'
-  if (-not (Test-Path -LiteralPath $mods -PathType Container)) { throw 'Mods folder not found.' }
+# ---- Player pictures: read from the game for the cards here, and cards written as portraits for the game ----
+$script:Pics = $null; $script:PicsOf = ''
+function Get-Pics {
+  if (-not $Cfg.game) { return $null }
+  if (-not $script:Pics -or $script:PicsOf -ne $Cfg.game) { $script:Pics = [RosterSlot]::Portraits($Cfg.game); $script:PicsOf = $Cfg.game }
+  $script:Pics
+}
+# One picture as plain BC3 blocks, in the asked size or the nearest smaller one. The archives are opened read-only.
+function Read-Pic([string]$kind, [int]$id, [int]$size) {
+  $slot = $null; $all = Get-Pics; if (-not $all -or -not $all.TryGetValue("$kind$id", [ref]$slot) -or $slot.Length -gt 8388608) { throw 'No such picture.' }
+  Add-Type -AssemblyName System.IO.Compression
+  $zip = [IO.Compression.ZipArchive]::new([IO.MemoryStream]::new($slot.Read(), $false), [IO.Compression.ZipArchiveMode]::Read)
+  try {
+    $entry = @($zip.Entries | Where-Object { $_.Name -like '*.dds' })[0]; if (-not $entry -or $entry.Length -gt 6000000) { throw 'Unknown picture format.' }
+    $m = [IO.MemoryStream]::new(); $in = $entry.Open(); try { $in.CopyTo($m) } finally { $in.Dispose() }; $d = $m.ToArray()
+  } finally { $zip.Dispose() }
+  $w = [BitConverter]::ToInt32($d, 16)
+  if ([BitConverter]::ToInt32($d, 0) -ne 0x20534444 -or [BitConverter]::ToInt32($d, 84) -ne 0x35545844 -or $w -ne [BitConverter]::ToInt32($d, 12) -or $w -notin 128, 256, 512, 1024, 2048) { throw 'Unknown picture format.' }
+  $at = 128; while ($w -gt $size) { $at += $w * $w; $w = $w / 2 }
+  if ($at + $w * $w -gt $d.Length) { throw 'Unknown picture format.' }
+  $o = New-Object byte[] ($w * $w); [Array]::Copy($d, $at, $o, 0, $o.Length); , $o
+}
+function Get-Sha([byte[]]$b) { $h = [Security.Cryptography.SHA256]::Create(); try { [BitConverter]::ToString($h.ComputeHash($b)).Replace('-', '').ToLowerInvariant() } finally { $h.Dispose() } }
+# NBA2K Hook shows files from the game's Mods folder in place of the game's own. The ledger lists the ones written here
+# with their SHA-256. Only those are ever replaced or deleted, and only while they are unchanged. Anybody else's file stays.
+$LedgerFile = Join-Path $Save 'card_portraits.json'
+function Get-Mods { if (-not $Cfg.game) { return '' }; $m = Join-Path $Cfg.game 'Mods'; if ((Test-Path -LiteralPath (Join-Path $Cfg.game 'NBA2K_Hook.dll') -PathType Leaf) -and (Test-Path -LiteralPath $m -PathType Container)) { $m } else { '' } }
+function Get-Ledger { $L = @{}; if (Test-Path -LiteralPath $LedgerFile) { try { foreach ($p in ([IO.File]::ReadAllText($LedgerFile) | ConvertFrom-Json).PSObject.Properties) { $L[$p.Name] = @{ sha = [string]$p.Value.sha; sig = [string]$p.Value.sig; id = [int]$p.Value.id } } } catch {} }; $L }
+function Set-Ledger($L) { [IO.File]::WriteAllText($LedgerFile, (ConvertTo-Json $L -Depth 4 -Compress)) }
+function Test-Own($L, [string]$file) { $k = [IO.Path]::GetFileName($file); $L.ContainsKey($k) -and (Test-Path -LiteralPath $file -PathType Leaf) -and (Get-Sha ([IO.File]::ReadAllBytes($file))) -eq $L[$k].sha }
+function Install-RevivalPortrait([string]$mods, [int]$id, [byte[]]$texture, [string]$sig) {
+  if ($id -lt 1 -or $id -gt 65535) { throw 'Invalid portrait number.' }
+  if (-not $mods) { throw 'NBA2K Hook is required.' }
   if ($texture.Length -ne 349680) { throw 'Unexpected texture size.' }
   $expected = @{0=0x20534444;4=124;8=0xa1007;12=512;16=512;20=262144;28=10;76=32;80=4;84=0x35545844;108=0x401008}
   for ($i=0; $i -lt 128; $i+=4) {
     if ([BitConverter]::ToUInt32($texture,$i) -ne [uint32]$expected[$i]) { throw 'Unexpected DDS header.' }
   }
   Add-Type -AssemblyName System.IO.Compression
-  $sha = [Security.Cryptography.SHA256]::Create()
-  try { $tag = [BitConverter]::ToString($sha.ComputeHash($texture)).Replace('-','').Substring(0,16).ToLowerInvariant() }
-  finally { $sha.Dispose() }
-  $files = @{}
-  foreach ($stem in @("chr_g$id","chr_r$($id)_a1")) {
+  $tag = (Get-Sha $texture).Substring(0,16); $L = Get-Ledger; $files = [ordered]@{}; $n = $id.ToString('0000')
+  foreach ($stem in @("chr_g$n", "chr_r$($n)_a1")) {
     $file = Join-Path $mods "$stem.iff"
+    if ((Test-Path -LiteralPath $file) -and -not (Test-Own $L $file)) { throw "Another mod already has a portrait for number $id." }
     $binary = "$stem.$tag.dds"
-    if (Test-Path -LiteralPath $file) {
-      $stream = [IO.File]::OpenRead($file)
-      try {
-        $zip = [IO.Compression.ZipArchive]::new($stream,[IO.Compression.ZipArchiveMode]::Read)
-        try {
-          $entry = $zip.GetEntry($binary)
-          if (-not $entry -or $entry.Length -ne $texture.Length -or -not $zip.GetEntry("$stem.TXTR")) { throw "Portrait $id is already occupied." }
-          $check = [IO.MemoryStream]::new()
-          try {
-            $entry.Open().CopyTo($check)
-            if (-not [RosterSlot]::Same($texture,$check.ToArray())) { throw 'Portrait content differs.' }
-          } finally { $check.Dispose() }
-        } finally { $zip.Dispose() }
-      } finally { $stream.Dispose() }
-      continue
-    }
     $desc = [ordered]@{Width=512;Height=512;Mips=10;Format='BC3_UNORM';Min=@(0,0,0,0);Max=@(1,1,1,1);Mask=4294967295;HeaderSize=128;Binary=$binary}
     $meta = '"' + $stem + '": ' + ($desc | ConvertTo-Json -Compress)
     $mem = [IO.MemoryStream]::new()
@@ -334,10 +367,25 @@ function Install-RevivalPortrait([string]$gamePath,[int]$id,[byte[]]$texture) {
       $files[$file]=$mem.ToArray()
     } finally { $mem.Dispose() }
   }
+  # In the ledger first: a write cut short leaves a file that is not ours by its hash, so it is reported, never deleted blindly.
   foreach ($file in $files.Keys) {
+    if (Test-Path -LiteralPath $file) { [IO.File]::Delete($file) }
+    $L[[IO.Path]::GetFileName($file)] = @{ sha = Get-Sha $files[$file]; sig = $sig; id = $id }; Set-Ledger $L
     $out=[IO.File]::Open($file,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write)
     try { $out.Write($files[$file],0,$files[$file].Length) } finally { $out.Dispose() }
   }
+}
+# Takes the written portraits out again, all but the numbers in $keep. A file somebody changed since is left alone.
+function Clear-Portraits([int[]]$keep) {
+  $mods = Get-Mods; $L = Get-Ledger; $gone = 0; $left = 0; if (-not $mods -or -not $L.Count) { return @{ removed = 0; left = 0 } }
+  foreach ($k in @($L.Keys)) {
+    if ($keep -contains $L[$k].id) { continue }
+    if ($k -notmatch '^chr_(g\d{4,5}|r\d{4,5}_a1)\.iff$') { $L.Remove($k); continue }
+    $file = Join-Path $mods $k
+    if (Test-Own $L $file) { [IO.File]::Delete($file); $gone++ } elseif (Test-Path -LiteralPath $file) { $left++ }
+    $L.Remove($k)
+  }
+  Set-Ledger $L; @{ removed = $gone; left = $left }
 }
 function Read-Body($ctx) { $m = New-Object IO.MemoryStream; $ctx.Request.InputStream.CopyTo($m); ,$m.ToArray() }
 
@@ -500,12 +548,28 @@ while ($true) {
         Send-Json $ctx @{ ok = [bool](Get-Slot); error = $script:SlotError }
       }
       'GET /api/roster' { Send-Bytes $ctx (Get-OriginalRoster) 'application/octet-stream' }
+      'GET /api/portraits' {
+        # Which pictures the game has, and which card portraits are in the Mods folder now.
+        $g = @(); $r = @(); $sig = ''
+        try { $all = Get-Pics; if ($all) { foreach ($k in $all.Keys) { if ($k[0] -eq 'g') { $g += [int]$k.Substring(1) } else { $r += [int]$k.Substring(1) } }; $sig = "$((Get-Item -LiteralPath $Orig -ErrorAction SilentlyContinue).Length)-$((Get-Item -LiteralPath $Orig -ErrorAction SilentlyContinue).LastWriteTimeUtc.Ticks)" } } catch {}
+        $L = Get-Ledger; $mods = Get-Mods; $have = @{}; foreach ($k in $L.Keys) { if ($k -like 'chr_g*' -and $mods -and (Test-Path -LiteralPath (Join-Path $mods $k))) { $have["$($L[$k].id)"] = $L[$k].sig } }
+        Send-Json $ctx @{ g = $g; r = $r; sig = $sig; hook = [bool]$mods; have = $have }
+      }
+      'GET /api/player-art' {
+        if ($q.QueryString['id'] -notmatch '^\d{1,6}$' -or $q.QueryString['k'] -notmatch '^[gr]$' -or $q.QueryString['s'] -notmatch '^(128|256|512)$') { throw 'Invalid picture request.' }
+        Send-Bytes $ctx (Read-Pic $q.QueryString['k'] ([int]$q.QueryString['id']) ([int]$q.QueryString['s'])) 'application/x-bc3'
+      }
       'POST /api/portrait' {
         if (Test-Running) { throw 'Close NBA 2K23 first.' }
-        if ($q.ContentLength64 -ne 349680 -or $q.QueryString['id'] -notmatch '^2[6-9][0-9]{3}$') { throw 'Invalid portrait request.' }
+        if ($q.ContentLength64 -ne 349680 -or $q.QueryString['id'] -notmatch '^\d{1,5}$' -or $q.QueryString['sig'] -notmatch '^[0-9a-z]{1,40}$') { throw 'Invalid portrait request.' }
         $portraitId=[int]$q.QueryString['id']
-        Install-RevivalPortrait $Cfg.game $portraitId (Read-Body $ctx)
+        Install-RevivalPortrait (Get-Mods) $portraitId (Read-Body $ctx) $q.QueryString['sig']
         Send-Json $ctx @{ id=$portraitId }
+      }
+      'POST /api/portraits-keep' {
+        if (Test-Running) { throw 'Close NBA 2K23 first.' }
+        $keep = @(([Text.Encoding]::UTF8.GetString((Read-Body $ctx)) | ConvertFrom-Json).keep | Where-Object { $_ -ne $null } | ForEach-Object { [int]$_ })
+        Send-Json $ctx (Clear-Portraits $keep)
       }
       'POST /api/apply' {
         $b = Read-Body $ctx
@@ -524,7 +588,7 @@ while ($true) {
       'POST /api/restore' {
         if (Test-Running) { throw 'Close NBA 2K23 first.' }
         $s = Get-Slot; if (-not $s) { throw $script:SlotError }
-        $s.Write((Get-OriginalRoster)); Send-Json $ctx @{ ok = $true }
+        $s.Write((Get-OriginalRoster)); try { $null = Clear-Portraits @() } catch {}; Send-Json $ctx @{ ok = $true }
       }
       'GET /api/auto' { $f = Join-Path $Save 'auto_status.json'; if (Test-Path $f) { Send-Bytes $ctx ([IO.File]::ReadAllBytes($f)) 'application/json; charset=utf-8' } else { Send-Json $ctx @{ id = ''; state = 'none'; done = $true } } }
       'POST /api/auto' {

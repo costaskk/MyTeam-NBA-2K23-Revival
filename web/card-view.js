@@ -9,7 +9,7 @@ const CATS = [['Finishing', 0, 16], ['Shooting', 16, 32], ['Playmaking', 32, 48]
 const ATG = [['Shooting', [5, 6, 7, 8, 31, 32]], ['Inside', [0, 22, 23, 4, 3, 2, 1, 35]], ['Playmaking', [25, 9, 11, 36, 10]], ['Athleticism', [24, 26, 27, 28, 29, 30]], ['Defense', [14, 15, 21, 16, 17, 19, 18, 20]], ['Rebounding', [12, 13]], ['Other', [33]]];
 const AG2 = [['Shooting', ['Lower Base', 'Upper Release', 'Release Timing', 'Contested', 'Free Throw', 'Leaner', 'Spin Jumper', 'Hop Jumper']], ['Dribble', ['Dribble Style', 'Triple Threat Style', 'Signature Size Up', 'Size Up Escape Packages', 'Moving Crossover', 'Moving Behind The Back', 'Moving Stepback', 'Moving Spin', 'Moving Hesitation']], ['Post', ['Post Fade', 'Post Hook', 'Post Hop Shot', 'Post Spin Shot']], ['Other', ['Motion Style', 'Dominant Hand', 'Dominant Dunk Hand', 'Layup Package']]];
 const COURT = ['0,0 0,175 40,150 20,130 20,0', '20,0 20,130 40,150 90,115 70,95 70,0', '70,0 70,95 103,127 140,60 125,45 125,0', '103,127 140,60 160,60 197,127 150,143', '230,0 230,95 197,127 160,60 175,45 175,0', '40,150 90,115 112,133 125,140 105,190 80,180', '105,190 125,140 150,143 175,140 195,190 150,201', '260,150 210,115 188,133 175,140 195,190 220,180', '125,0 175,0 175,45 150,62 125,45', '280,0 280,130 260,150 210,115 230,95 230,0', '300,0 300,175 260,150 280,130 280,0', '0,175 0,250 80,250 105,190 80,180 40,150', '80,250 220,250 195,190 150,201 105,190', '300,175 300,250 220,250 195,190 220,180 260,150'];
-function zones(e) { if (!e || !e.hz) return ''; return `<h3 class="mt">Hot zones</h3><svg viewBox="0 0 300 250" role="img" aria-label="Hot zones: ${[...e.hz].filter(x => x === '2').length} hot, ${[...e.hz].filter(x => x === '0').length} cold" style="width:100%;margin-top:8px;display:block">${COURT.map((p, i) => `<polygon points="${p}" fill="${['#3d8fe0', '#2a2350', '#e2476b'][e.hz[i]]}" stroke="#f1eefc" stroke-width="1.5"/>`).join('')}</svg><p style="font-size:13px">Red is hot, blue is cold.${e.ez ? '' : ' From the closest version.'}</p>`; }
+function zones(e) { if (!e || !e.hz) return ''; return `<h3 class="mt">Hot zones</h3><svg viewBox="0 0 300 250" role="img" aria-label="Hot zones: ${[...e.hz].filter(x => x === '2').length} hot, ${[...e.hz].filter(x => x === '0').length} cold" style="width:100%;margin-top:8px;display:block">${COURT.map((p, i) => `<polygon points="${p}" fill="${['#2f86e8', '#1b1f3d', '#ff5a3c'][e.hz[i]]}" stroke="#ffffff66" stroke-width="1.2"/>`).join('')}</svg><p style="font-size:13px">Red is hot, blue is cold.${e.ez ? '' : ' From the closest version.'}</p>`; }
 
 // Keep the generated face visible until the correct edition has decoded.
 // Browser HTTP caching handles the image bytes. Never cache an opaque error body.
@@ -126,6 +126,7 @@ function face(c,o={}) {
   <span class="nm"><small>${esc(i < 0 ? '' : c.n.slice(0, i))}</small><b>${esc(i < 0 ? c.n : c.n.slice(i + 1))}</b><i>${esc(o.set)}</i></span>${picture(o.art,c.id,o.cls==='big')}${o.scanned?'<span class="scanned-tag">✓</span>':''}${up1 ? `<span class="lift"><b>${c.o}</b>${c.lift ? 'Duo' : 'Evolved'}</span>` : ''}${ev ? `<span class="bolts" aria-label="Evolution ${ev.l} of ${ev.s.length}">${ev.s.map((_, i) => `<i class="${i < ev.l ? 'on' : ''}"></i>`).join('')}</span>` : ''}${o.showCount && n > 1 ? `<span class="x">x${n}</span>` : ''}</button>`;
 }
 const head=(z,set,n)=>`<div class="sheet-label">${esc(set)} &nbsp; / &nbsp; ${n ? 'IN COLLECTION' : 'SCOUTING'}</div><h2>${esc(z.n)}</h2><div class="scout">${[7,23,24,18].map((k,i)=>`<span>${['3PT','DUNK','SPEED','BLOCK'][i]} <b>${z.a[k] ?? '–'}</b></span>`).join('')}</div>`;
+const lvl = v => v >= 90 ? 'v4' : v >= 80 ? 'v3' : v >= 65 ? 'v2' : 'v1';
 const up = v => v ? ` <em>+${Number(v)}</em>` : '';
 // Original line marks in the project's fixed 64-slot roster order.
 const marks=[
@@ -186,7 +187,7 @@ function badges(c,names,flags='',action=false){
 }
 function ratings(c,ATT,boost){
   const bo=boost||{a:{},b:{}};
-  return `<div class="attrs cv-stats">${ATG.map(([n, l]) => `<div><h3>${n}</h3>${l.map(i => `<div class="at"><span>${ATT[i]}${up(bo.a[i])}</span><b>${c.a[i]}</b></div>`).join('')}</div>`).join('')}</div>`;
+  return `<div class="attrs cv-stats">${ATG.map(([n, l]) => `<div><h3>${n}<b>${Math.round(l.reduce((t, i) => t + (+c.a[i] || 0), 0) / l.length)}</b></h3>${l.map(i => `<div class="at ${lvl(c.a[i])}" style="--v:${+c.a[i] || 0}"><span>${ATT[i]}${up(bo.a[i])}</span><b>${c.a[i]}</b></div>`).join('')}</div>`).join('')}</div>`;
 
 }
 function tendencies(values){
@@ -195,7 +196,7 @@ const TG = [['Defense', ['Crash', 'Pass Interception', 'On Ball Steal', 'Contest
   ['Dribble moves', TL.filter(l => /^(Driving (Cross|Spin|Step|Half|Double|Behind|Dribble|In )|No Driving)/.test(l))], ['Post', TL.filter(l => /Post |From Post|Step Through/.test(l) && l !== 'Post Up')]]; TG.push(['Shooting', TL.filter(l => !TG.some(g => g[1].includes(l)))]);
 
 return '<div class="attrs cv-stats">'+TG.map(([title,list])=>{
-  const rows=list.filter(name=>Number.isFinite(values[name])).map(name=>`<div class="at"><span>${esc(name)}</span><b>${values[name]}</b></div>`).join('');
+  const rows=list.filter(name=>Number.isFinite(values[name])).map(name=>`<div class="at vt" style="--v:${values[name]}"><span>${esc(name)}</span><b>${values[name]}</b></div>`).join('');
   return rows?'<div><h3>'+title+'</h3>'+rows+'</div>':'';
 }).join('')+'</div>';
 }

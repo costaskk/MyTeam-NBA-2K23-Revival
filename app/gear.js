@@ -99,10 +99,10 @@ const Gear=(()=>{
   const rack=(list,action)=>'<div class="gear-grid">'+list.map(c=>'<div>'+face(c)+'<span>×'+bag().stock[c.key]+'</span>'+action(c)+'</div>').join('')+'</div>';
   V.gear=()=>CP()+'<div class="row sp"><h1>Consumables</h1><button class="go" data-a="go" data-k="packs">Open packs</button></div><p>Build shoes here, then select Shoes & badges on an owned player. Diamond shoes last forever.</p>'+
     '<h2 class="mt">Shoe Lab · '+bag().made.length+' ready</h2>'+bag().made.map((s,i)=>'<div class="box row sp"><strong>'+note(s)+'</strong><button data-a="gearPlayers" data-i="'+i+'">Choose player</button></div>').join('')+
-    Object.entries(bag().worn).filter(([id])=>owned(id)).map(([id,s])=>'<p class="kit-note">'+esc(BY[id].n)+' · '+note(s)+'</p>').join('')+
+    Object.entries(bag().worn).filter(([id])=>owned(id)).map(([id,s])=>'<p class="kit-note who">'+mini(BY[id],'view')+esc(BY[id].n)+' · '+note(s)+'</p>').join('')+
     [['shoe','Colorways'],['boost','Shoe boosts'],['badge','Badge cards']].map(([type,label])=>{
       const list=stock(type);
-      return '<h3 class="mt">'+label+'</h3>'+(list.length?rack(list,c=>type==='boost'?'':'<button data-a="'+(type==='shoe'?'craft':'gearPlayers')+'" data-k="'+c.key+'">'+(type==='shoe'?'Build shoe':'Find players')+'</button>'):'<p>No '+label.toLowerCase()+' in your locker yet.</p>');
+      return '<h3 class="mt">'+label+'</h3>'+(list.length?rack(list,c=>type==='boost'?'':'<button data-a="'+(type==='shoe'?'craft':'gearPlayers')+'" data-k="'+c.key+'">'+(type==='shoe'?'Build shoe':'Find players')+'</button>'):'<div class="none"><i class="'+type+'"></i><span><b>No '+label.toLowerCase()+' yet</b>They come in packs and as event rewards.</span></div>');
     }).join('');
   A.craft=e=>{
     const shoe=item(e.dataset.k),list=stock('boost');

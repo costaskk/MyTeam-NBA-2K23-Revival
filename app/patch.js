@@ -73,6 +73,12 @@
   // So a card's player is traded in: his record and the one in the roster spot change places, and then the card's ratings go on top.
   // NBA teams keep their own players, only copies on classic teams or without a team are moved. Without such a copy, everything
   // except the one-per-record entries is copied from him. Without any record, the old player's voice and portraits are blanked.
+  // Both picture numbers of every record, two per player. 0 means the game goes by the face number instead.
+  function portraits(iff, pako) {
+    const raw = open(iff, pako).raw, P = new Uint16Array(COUNT * 2);
+    for (let i = 0; i < COUNT; i++) { P[i * 2] = val(raw, i, 'portrait'); P[i * 2 + 1] = val(raw, i, 'portrait2'); }
+    return P;
+  }
   function build(iff, jobs, pako, opt) {
     const M = (opt && opt.meta) || (typeof META !== 'undefined' ? META : { HZ: [], F: {}, DK: [] });
     const h = open(iff, pako), d = h.raw, src = d.slice(), fb = new DataView(new ArrayBuffer(4)), by = {}, log = [];
@@ -163,7 +169,7 @@
         if(shoe)shoeFields.forEach(([off,bits],k)=>put(d,rec(s[i])+off,bits,shoe[k]));
         if (preferred !== undefined) for (const f of ['voice', 'portrait', 'portrait2']) if (!val(d, s[i], f)) { const o = all.find(x => val(src, x, f) && val(src, x, 'face') === val(src, preferred, 'face')); if (o !== undefined) put(d, rec(s[i]) + R[f][0], R[f][1], val(src, o, f)); }
         if(c.portrait!=null){
-          if(!Number.isInteger(c.portrait)||c.portrait<26000||c.portrait>29283)throw Error('Invalid portrait for '+c.id);
+          if(!Number.isInteger(c.portrait)||c.portrait<1||c.portrait>65535)throw Error('Invalid portrait for '+c.id);
           for(const off of [1296,1312])put(d,rec(s[i])+off,16,c.portrait);
         }
         if (!made) log.push({ n: c.n, spot: s[i], from: from === undefined ? -1 : from, how: seat !== undefined ? 'own player' : own !== undefined ? 'moved' : from !== undefined ? 'copied' : 'none' });
@@ -256,5 +262,5 @@
     if(matches.size!==1)throw Error(matches.size?'Multiple editions have different moves in this roster.':'No matching player and face in this roster.');
     return [...matches.values()][0];
   }
-  g.Patch = { referenceMoves, extras, build, open, read, slots, close, ids };
+  g.Patch = { referenceMoves, extras, portraits, build, open, read, slots, close, ids };
 })(typeof window === 'undefined' ? module.exports : window);

@@ -39,3 +39,10 @@
 .art-controls summary{cursor:pointer}
 .art-controls p{margin:8px 0;font-weight:400}
 .art-controls button{margin:4px 4px 4px 0}
+
+/* ratings: the number, its colour and how far it is to 99 */
+.cv-stats h3{display:flex;justify-content:space-between;align-items:baseline}.cv-stats h3>b{font:800 17px/1 system-ui;letter-spacing:0;color:#fff}
+.cv-stats .at{--b:#8d93c4;position:relative;border:0;padding:7px 0 9px}
+.cv-stats .at::before,.cv-stats .at::after{content:"";position:absolute;left:0;bottom:2px;height:3px;border-radius:3px}.cv-stats .at::before{right:0;background:#ffffff12}.cv-stats .at::after{width:calc(var(--v,0)*1%);background:var(--b)}
+.cv-stats .at.v4{--b:#8df06a}.cv-stats .at.v3{--b:#ffd65c}.cv-stats .at.v2{--b:#ff9d57}.cv-stats .at.v1{--b:#ff6464}.cv-stats .at.vt{--b:#a98bff}
+.cv-stats .at:is(.v4,.v3,.v2,.v1)>b{color:var(--b)}.cv-stats .at>b{white-space:nowrap;overflow-wrap:normal}
