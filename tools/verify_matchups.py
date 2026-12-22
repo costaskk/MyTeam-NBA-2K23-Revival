@@ -69,14 +69,20 @@ with sync_playwright() as p:
     if(batch.some(c=>!c.gameShoe)||any.some(c=>forGame(c,true).gameShoe))throw Error('shoe selection');
     batch[0].portrait=26005;
     const kobes=['K2361627','K2361629','K2362901'].map(id=>forGame(BY[id]));
-    const out=Patch.build(roster,[{team:0,cards:batch.concat(kobes)}],pako,{meta:META});
+    const cole=BY.K2361493;
+    const out=Patch.build(roster,[{team:0,cards:batch.concat(kobes,forGame(cole))},{team:1,cards:[forGame(cole,true)]}],pako,{meta:META,extra:{FACES:{...FACES,...XFACES},DONOR}});
     const raw=Patch.open(out,pako).raw;
     const faces=Patch.slots(raw,0).slice(8,11).map(slot=>Patch.read(raw,slot).f);
     if(faces.join()!=='8607,2061,195')throw Error('wrong Kobe models '+faces);
     const sig=Patch.referenceMoves(roster,pako,BY.K2361627,META,['Release Timing']);
     let rejected=false;
     try{Patch.referenceMoves(roster,pako,BY.K2361493,META,['Free Throw']);}catch(e){rejected=e.message;}
-    return sig.length===25 && !!rejected && extra(BY.K2361493).missing.length===6;
+    for(const slot of [Patch.slots(raw,0)[11],Patch.slots(raw,1)[0]]){
+      const moves=Patch.extras(raw,slot,META).sg;
+      const codes=['Upper Release','Lower Base','Free Throw','Signature Size Up','Moving Crossover','Layup Package'].map(k=>moves[SIG.indexOf(k)]);
+      if(codes.join()!=='547,547,22,142,8,14')throw Error('Incorrect J. Cole signatures '+codes);
+    }
+    return sig.length===25 && !!rejected && extra(cole).missing.length===0;
  }""")
  assert not errors,errors
  b.close()

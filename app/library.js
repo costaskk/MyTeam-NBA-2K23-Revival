@@ -74,7 +74,7 @@ const Library = (() => {
       const raw=s.g?.[l], v=raw==='Omer Yourtseven'?'Omer Yurtseven':raw, k=v ? (codeName(l,sg[i])===v ? sg[i] : nameCode(l,v)) : -1;
       if(k>=0 && codes(l).includes(k)) sg[i]=k;
       else if(v) missing.push(l);
-      if(codes(l).includes(ed[i]) || (uncertain(l,v)&&Number.isInteger(ed[i])&&ed[i]>=0&&ed[i]<2**META.F[l][1])){
+      if(codes(l).includes(ed[i]) || isRosterEdit(l,v,ed[i])){
         sg[i]=ed[i];
         if(missing.at(-1)===l)missing.pop();
       }
@@ -91,8 +91,13 @@ const Library = (() => {
     return {...o,sg,dk:dk.length||s.g?.Dunks||o.dk?dk:null,missing};
   }
   function uncertain(label,source){
-    return source==='J. Cole'||(label==='Release Timing'&&['Very Slow','Very Quick'].includes(source))||
+    return (label==='Release Timing'&&['Very Slow','Very Quick'].includes(source))||
       (label==='Free Throw'&&source==='Marc Gasol');
+  }
+  // Older profiles could import unnamed Cole codes from a reference roster.
+  function isRosterEdit(key,source,value){
+    return (source==='J. Cole'||uncertain(key,source)) && Number.isInteger(value) &&
+      value>=0 && value<2**META.F[key][1];
   }
   function reviewMoves(c){
     const g=DB.st[c.id]?.g;
@@ -128,7 +133,7 @@ const Library = (() => {
     function row(id,label,key,v,source) {
       const mismatch=e?.missing.includes(key==='D'?'Dunks':key);
       const choices=codes(key).slice();
-      if(uncertain(key,source)&&Number.isInteger(ed[id])&&!choices.includes(ed[id]))choices.push(ed[id]);
+      if(isRosterEdit(key,source,ed[id])&&!choices.includes(ed[id]))choices.push(ed[id]);
       const opts=choices.map(n=>[n,display(key,n)]).sort((a,b)=>a[1].localeCompare(b[1],undefined,{numeric:true}));
       return '<div class="move-field"><span>'+esc(label)+'</span><select data-slot="'+id+'" aria-label="'+esc(label)+'"><option value="">Default · '+esc(display(key,v))+'</option>'+
         opts.map(([n,t])=>'<option value="'+n+'" '+(n===ed[id]?'selected':'')+'>'+esc(t)+'</option>').join('')+

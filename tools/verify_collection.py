@@ -30,7 +30,21 @@ with sync_playwright() as pw:
  assert p.evaluate("""()=>{
  const check=(v,m)=>{if(!v)throw Error(m)};
  check(ALL.every(c=>CardData.full(DB.st[c.id])&&CardData.artId(DB.art[c.id])===c.id),'edition mismatch');
- check(ALL.filter(c=>extra(c).missing.length).every(c=>c.id==='K2361493'),'unexpected animation fallback');
+ check(ALL.every(c=>extra(c).missing.length===0),'unexpected animation fallback');
+ const cole=BY.K2361493, moves={'Upper Release':547,'Lower Base':547,'Free Throw':22,'Signature Size Up':142,'Moving Crossover':8,'Layup Package':14};
+ for(const [key,code] of Object.entries(moves)){
+   const i=SIG.indexOf(key);
+   check(nameCode(key,'J. Cole')===code && codeName(key,code)==='J. Cole',key+' mapping');
+   check(forGame(cole).sg[i]===code && forGame(cole,true).sg[i]===code,key+' signature');
+ }
+ const lower=SIG.indexOf('Lower Base');
+ S.animEdits={...S.animEdits,[cole.id]:{[lower]:600}};
+ check(forGame(cole).sg[lower]===600 && forGame(cole,true).sg[lower]===547,'personal reference override');
+ S.animEdits[cole.id][lower]=1024;
+ check(forGame(cole).sg[lower]===547,'out-of-range override');
+ delete S.animEdits[cole.id];
+ const merged=CardData.merge({an:{'Lower Base':{35:'J. Cole'},'Free Throw':{22:'Wrong',99:'J. Cole'}}});
+ check(!merged.an['Lower Base']?.[35]&&!merged.an['Free Throw']?.[22]&&!merged.an['Free Throw']?.[99],'stale signature alias');
  for(const p of PACKS)for(let i=0;i<60;i++){
   const box=rip(p),players=box.filter(c=>!c.item);
   check(box.length===p.k&&players.length>0&&players.length<box.length,'pack');
@@ -39,6 +53,7 @@ with sync_playwright() as pw:
  for(const p of realPacks())check(ripReal(p,true).some(c=>p.c.includes(c)),'featured guarantee');
  const c=BY.K231013, id=c.id;
  check(!Gear.can(c,0)&&Gear.can(c,1),'arrows');
+ check(Gear.item('shoe:4:5').n==='PUMA MB.01 Red · #7616','PUMA model');
  const b=Gear.item('badge:2:1');Gear.collect(b);
  const click=key=>{A.consumeBadge({dataset:{id,k:key}});document.querySelector('dialog[open] .go')?.click()};
  click(b.key);check(upped(c).b[1]==='2'&&!S.gear.stock[b.key],'level up');
@@ -61,7 +76,7 @@ with sync_playwright() as pw:
  p.close()
  for folder in ['app','web']:
   p=setup(folder,390 if folder=='web' else 1200,844)
-  if folder=='web':p.wait_for_function("!document.body.innerText.includes('Loading listings')")
+  if folder=='web':p.wait_for_selector('#nav-cards[aria-current]',state='attached',timeout=20000)
   p.evaluate("""()=>{document.body.innerHTML='<main>'+Artwork.controls()+'<section></section></main>';window.draw=()=>document.querySelector('section').innerHTML=CardView.face({n:'LeBron James',id:'K2362883',o:99,g:'dark',p:0},{art:'https://img.2kdb.net/wrong/2362158.jpg'})}""")
   p.evaluate("draw()")
   p.wait_for_selector('[data-unavailable]',state='attached')

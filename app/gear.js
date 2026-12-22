@@ -5,7 +5,7 @@ const Gear=(()=>{
   // roster. A zero color selects that model's game-day variant.
   const models=[null,[1,1208,0],[2,2090,0],[3,5035,0],[4,3515,0],
     [15,7616,1286579480],[6,4049,0],[17,7707,0],[5,3018,0]];
-  const modelName=i=>brands[i]+' · #'+models[i][1]+(i===5?' Red':'');
+  const modelName=i=>(i===5?'PUMA MB.01 Red':brands[i])+' · #'+models[i][1];
   function gameShoe(c){
     const s=S.gear?.worn?.[c.id];
     if(!s||!models[s.brand]||!compatible(c,s)||s.left===0)return null;

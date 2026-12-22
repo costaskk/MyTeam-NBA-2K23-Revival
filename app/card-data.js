@@ -19,6 +19,11 @@ const CardData = (() => {
       56:'Nemanja Bjelica',74:'Miles Bridges',92:'Devontae Cacok',115:'Tyler Cook',
       159:'Derek Fisher',205:'Montrezl Harrell',464:'J.R. Smith',483:'Isaiah Thomas'});
   }
+  // NBA 2K23 PC Signature editor. These values are missing from the stock
+  // roster sample. Both jump-shot fields need the full ten bits.
+  const cole={'Upper Release':547,'Lower Base':547,'Free Throw':22,
+    'Signature Size Up':142,'Moving Crossover':8,'Layup Package':14};
+  for(const [key,n] of Object.entries(cole)) META.N[key][n]='J. Cole';
   function loadShots(inventory) {
     for(const [i,pair] of Object.entries(inventory.shots)) [SRC[i][2][1],SRC[i][2][2]]=pair;
   }
@@ -139,6 +144,8 @@ const CardData = (() => {
         out.st[id]={...prev,...s};
       }
       for(const key of keys.concat('D')) for(const [n,v] of Object.entries(data.an?.[key]||{})) {
+        // A previously learned alias must not shadow a verified signature.
+        if(key in cole && (+n===cole[key] || v==='J. Cole')) continue;
         if(key in shots && (moved[v] || META.N[key][n])) continue;
         if(/^\d{1,4}$/.test(n) && +n<(key==='D'?256:2**META.F[key][1]) && typeof v==='string' && v.length<100) (out.an[key]??={})[n]=v;
       }
