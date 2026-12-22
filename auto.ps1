@@ -162,23 +162,28 @@ $script:St = [ordered]@{ id = ''; state = 'start'; msg = ''; away = $null; home 
 function Say([string]$state, [string]$msg) { $script:St.state = $state; $script:St.msg = $msg; Save-Status }
 function Get-Side($E) { if ($E.Bright(.56, .824, .73, .857, 215) -gt .03) { 'right' } elseif ($E.Bright(.27, .824, .43, .857, 215) -gt .03) { 'left' } else { 'middle' } }
 function Set-Matchup($Job) {
+  $blind = 0; $bad = 0; $step = @{ left = 0; right = 0 }   # step: how far the last move on that side went
   for ($n = 0; $n -lt 60; $n++) {
     $v = Look; if (-not $v) { Wait-Ms 500; continue }
     if ((Find-Screen $v.W) -ne 'teams') { if ($n -gt 3 -and $bad -gt 4) { return 'lost' }; $bad++; Wait-Ms 500; continue }; $bad = 0
     $side = Get-Side $v.E; $todo = $null
     foreach ($s in 'left', 'right') {
       if ($s -eq 'left') { $x0 = .10; $x1 = .37; $want = $Job.left } else { $x0 = .63; $x1 = .90; $want = $Job.right }
-      $cat = Get-Text $v.W $x0 .25 $x1 .2785; $t = Find-Team (Get-Text $v.W $x0 .2785 $x1 .312)
-      if ($t -ne $want -or ($cat -and $cat -notmatch 'CURRENT|NBA TEAMS')) { $todo = @{ s = $s; t = $t; want = $want; cat = $cat }; break }
+      $cat = Get-Text $v.W $x0 .25 $x1 .2785; $name = Get-Text $v.W $x0 .2785 $x1 .312; $t = Find-Team $name
+      # A name that cannot be read counts as the right one when its neighbour was read and the last move was that single step.
+      if ($t -lt 0 -and $step[$s] -eq 1 -and $blind -gt 1) { $t = $want }
+      if ($t -ne $want -or ($cat -and $cat -notmatch 'CURRENT|NBA TEAMS')) { $todo = @{ s = $s; t = $t; want = $want; cat = $cat; name = $name }; break }
     }
     if (-not $todo) { if ($side -eq 'right') { return 'ok' }; Press 'right'; Wait-Ms 700; continue }
     if ($side -ne $todo.s) { if ($todo.s -eq 'left') { Press 'left' } else { Press 'right' }; Wait-Ms 700; continue }
     if ($todo.cat -and $todo.cat -notmatch 'CURRENT') { Press 'prevcat'; Wait-Ms 900; continue }
-    if ($todo.t -lt 0) { $blind++; if ($blind -gt 3) { Press 'next' }; Wait-Ms 900; continue }; $blind = 0
-    $d = ($todo.want - $todo.t + 30) % 30; $k = 'next'; if ($d -gt 15) { $d = 30 - $d; $k = 'prev' }
-    for ($i = 0; $i -lt $d; $i++) { Press $k; Wait-Ms 260 }; Wait-Ms 900
+    # After the Wizards come the 2016 and 2012 USA teams, then the 76ers again. So the way never leads across the end of the list,
+    # and from a team this script does not know it goes towards the nearer end.
+    if ($todo.t -lt 0) { $blind++; $usa = $todo.name -match 'USA|TEAM ?US|\b(20)?1[26]\b'; if ($usa -or $blind -gt 3) { Press $(if ($usa -and $todo.want -gt 15) { 'prev' } else { 'next' }); $step[$todo.s] = 0 }; Wait-Ms 900; continue }; $blind = 0
+    $d = $todo.want - $todo.t; $k = 'next'; if ($d -lt 0) { $d = -$d; $k = 'prev' }
+    for ($i = 0; $i -lt $d; $i++) { Press $k; Wait-Ms 260 }; $step[$todo.s] = $d; Wait-Ms 900
   }
-  'lost'
+  Write-Log2 "team not found: want $($todo.want), read '$($todo.name)' in '$($todo.cat)'"; Save-Picture 'teams'; 'lost'
 }
 # ---------- Features, Settings: game difficulty and quarter length are the first two lines, shared by every Play Now mode ----------
 $Levels = 'Rookie', 'Semi-Pro', 'Pro', 'All-Star', 'Superstar', 'Hall of Fame'

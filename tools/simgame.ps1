@@ -7,6 +7,9 @@ $me='Dominique Wilkins','Scottie Pippen','Zion Williamson','Paolo Banchero','Joe
 $op='Jalen Green','Kevin Porter Jr.','Jabari Smith Jr.','Tari Eason','Alperen Sengun','Eric Gordon','Clint Capela'
 $g=@{ boot=[Collections.ArrayList]@($Boot -split ','); i=0; scr=''; sel=0; pn=0; l=$SL; r=$SR; cat='CURRENT NBA TEAMS'; side='right'; pm=1; row=0; box='right'; t=0; ms=0; score=0; n=0; keys=@{}; d=$CurD; q=$CurQ; srow=0 }
 $g.scr=$g.boot[0]
+# The game's own list: the 30 teams, then two USA teams, then the 76ers again. Mode blindteam: the wanted away team has a name nobody can read.
+$Ring=@($Teams)+'2016 USA Basketball'+'2012 USA Basketball'
+function Ring-Name($i){ if($Case -eq 'blindteam' -and $i -eq $WL){'....'}else{$Ring[$i].ToUpper()} }
 function W($t,$x,$y){ foreach($w in ($t -split ' ')){ @{t=$w;x=$x;y=$y;w=.02;h=.02}; $x+=.03 } }
 function Wait-Ms([int]$ms){ $g.ms+=$ms; if($g.scr -eq 'film' -or $g.scr -eq 'load'){ $g.t+=$ms; if($g.scr -eq 'load' -and $g.t -gt 32000){$g.scr='play';$g.t=0} }; if($g.scr -eq 'play'){ $g.t+=$ms; if($g.t -gt 60000){$g.scr=$(if($Case -eq 'crashend'){'board'}else{'after'});$g.t=0;$g.pm=$(if($Case -eq 'far'){1}else{4})} }; if($g.scr -eq 'board'){$g.t+=$ms;if($g.t -gt 14000){$g.scr='dead'} } }
 function Get-Ms { $g.ms }
@@ -23,7 +26,7 @@ function Look { $w=@(switch($g.scr){
  'features'{W 'SETTINGS' .13 .28; W 'CPU / USER SLIDERS' .25 .29; W 'COACH SETTINGS' .13 .45; W 'KEY BINDING' .13 .61; W 'PLAYER DNA' .4 .61; W 'Main Menu' .13 .79}
  'settings'{W 'Game Difficulty' .275 .177; W $(if($Mis){$Mis}else{$Levels[$g.d]}) .622 .177; W 'Quarter Length' .275 .246; W "$($g.q) Minutes" .622 .246; W 'Fatigue On Injuries' .28 .31}
   'playnow'{W 'PLAY NOW' .1 .08; W 'Main Menu' .1 .875}
-  'teams'{W $g.cat .2 .264; W $Teams[$g.l].ToUpper() .15 .294; W $g.cat .66 .264; W $Teams[$g.r].ToUpper() .66 .294; W 'Start Game Uniforms Random Team' .07 .956; if($Case -ne 'roster'){ W 'WILKINS' .64 .46; W 'PIPPEN' .64 .537; W 'WILLIAMSON' .66 .61}else{W 'WESTBROOK' .64 .46;W 'DAVIS' .64 .537} }
+  'teams'{W $g.cat .2 .264; W (Ring-Name $g.l) .15 .294; W $g.cat .66 .264; W (Ring-Name $g.r) .66 .294; W 'Start Game Uniforms Random Team' .07 .956; if($Case -ne 'roster'){ W 'WILKINS' .64 .46; W 'PIPPEN' .64 .537; W 'WILLIAMSON' .66 .61}else{W 'WESTBROOK' .64 .46;W 'DAVIS' .64 .537} }
   'load'{W 'x' .5 .5} 'play'{W 'crowd' .5 .5}
   {$_ -in 'after','pause'}{W 'QTR' .31 .04; W 'TIME' .36 .04; W 'QUIT' .3 .27; if($g.pm -eq 4){W 'GAME STATS' .37 .2625}else{W 'GAME STATS' (.37+.1117*(4-$g.pm)) .277}}
   'box'{W $(if($g.box -eq 'right'){$Teams[$g.r]}else{$Teams[$g.l]}).Split(' ')[-1].ToUpper() .165 .583; W 'TOTAL GAME' .45 .583; W 'REB AST INJURY' .28 .65} }); @{W=$w;E=$eye} }
@@ -34,7 +37,7 @@ function Press($k){ if($k -eq "settingsback"){$k="back"}; $g.n++; $g.keys[$k]++;
  'features'{ if($k -eq 'go'){$g.scr='settings';$g.srow=0}; if($k -eq 'back'){$g.scr='main'} }
  'settings'{ if($k -eq 'down'){$g.srow++}; if($k -eq 'up'){$g.srow=[math]::Max(0,$g.srow-1)}; if($k -eq 'back'){$g.scr='features'}; if($k -in 'left','right'){ $s=$(if($k -eq 'right'){1}else{-1}); if($g.srow -eq 0){$g.d=($g.d+$s+6)%6}elseif($g.srow -eq 1){$g.q=[math]::Max(1,[math]::Min(12,$g.q+$s))}else{throw 'WRONG SETTING'} } }
   'playnow'{ if($k -eq 'go'){$g.scr='teams'} }
-  'teams'{ switch($k){ 'left'{$g.side=@{right='middle';middle='left';left='left'}[$g.side]} 'right'{$g.side=@{left='middle';middle='right';right='right'}[$g.side]} 'next'{if($g.side -eq 'left'){$g.l=($g.l+1)%30}elseif($g.side -eq 'right'){$g.r=($g.r+1)%30}} 'prev'{if($g.side -eq 'left'){$g.l=($g.l+29)%30}elseif($g.side -eq 'right'){$g.r=($g.r+29)%30}} 'prevcat'{$g.cat='CURRENT NBA TEAMS'} 'go'{ if($g.l -ne $WL -or $g.r -ne $WR -or $g.side -ne 'right'){throw "STARTED WRONG $($g.l) $($g.r) $($g.side)"}; $g.scr='load';$g.t=0 } } }
+  'teams'{ switch($k){ 'left'{$g.side=@{right='middle';middle='left';left='left'}[$g.side]} 'right'{$g.side=@{left='middle';middle='right';right='right'}[$g.side]} 'next'{if($g.side -eq 'left'){$g.l=($g.l+1)%32}elseif($g.side -eq 'right'){$g.r=($g.r+1)%32}} 'prev'{if($g.side -eq 'left'){$g.l=($g.l+31)%32}elseif($g.side -eq 'right'){$g.r=($g.r+31)%32}} 'prevcat'{$g.cat='CURRENT NBA TEAMS'} 'go'{ if($g.l -ne $WL -or $g.r -ne $WR -or $g.side -ne 'right'){throw "STARTED WRONG $($g.l) $($g.r) $($g.side)"}; $g.scr='load';$g.t=0 } } }
   {$_ -in 'after','pause'}{ if($k -eq 'right'){$g.pm=[math]::Min(6,$g.pm+1)}; if($k -eq 'left'){$g.pm=[math]::Max(0,$g.pm-1)}; if($k -eq 'go' -and $g.pm -ne 4){throw 'WRONG MENU ITEM'}; if($k -eq 'go'){$g.scr='box';$g.row=0} }
   'box'{ if($k -eq 'up'){$g.row=[math]::Max(0,$g.row-1)}; if($k -eq 'down'){$g.row=[math]::Min($g.row+1,$stat[$g.box].Count-1)}; if($k -eq 'next'){$g.box=$(if($g.box -eq 'right'){'left'}else{'right'})}; if($k -eq 'back'){$g.scr='after'} } } }
 if($Case -eq 'cat'){$g.cat='CLASSIC NBA TEAMS'}
