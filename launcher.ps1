@@ -509,7 +509,7 @@ while ($true) {
         Send-Bytes $ctx $ms.ToArray() 'text/plain; charset=utf-8'
       }
       'GET /api/badge-view' {
-        # Read only the 128px mip of each installed badge for the local viewer.
+        # Read the 256 and 128 pixel pictures of each installed badge for the local viewer.
         # No game file, save, shared card catalog or browser cache is written.
         if (-not $Cfg.game) { Send-Bytes $ctx @() 'application/octet-stream'; break }
         Add-Type -AssemblyName System.IO.Compression
@@ -519,7 +519,7 @@ while ($true) {
         $icons = [IO.Compression.ZipArchive]::new($inputStream,[IO.Compression.ZipArchiveMode]::Read)
         try {
           $names = 'acrobat aerial_wizard breakdownpunisher_alt bully dreamshake dropstepper fasttwitch fearless_finisher giantslayer limitlesstakeoff masher postspintechnician posterizer protouch rise_up slithery agent3 amped blinders mobilecatchandfire claymore clutchshooter comeback_kid cornerspecialist deadeye_alt greenmachine handdown_mandown limitless_range middy_magician slipperyoffball innatespaceinvader volumeshooter anklebreaker bail_out breakstarter clamp_breaker killer_combo dimer floorgeneral handlesfordays hyperdrive mismatch_expert needlethreader postplaymaker quickfirststep special_delivery unpluckable vice_grip anchor ankle_braces challenger chasedownartist clamp glove interceptor menace offballpest screencrusher postlockdown pogostick work_horse boxout_beast mobileglasseater brickwall'.Split(' ')
-          $pixels = New-Object byte[] (16384 * $names.Count)
+          $pixels = New-Object byte[] (81920 * $names.Count)
           foreach ($entry in $icons.Entries) {
             if ($entry.Name -notmatch '^icon_mycareer_badge_([a-z0-9_]+)\.[a-f0-9]+\.dds$') { continue }
             $i = [Array]::IndexOf($names,$Matches[1])
@@ -529,9 +529,8 @@ while ($true) {
             try {
               $header = $reader.ReadBytes(148)
               if ([BitConverter]::ToInt32($header,12) -ne 256 -or [BitConverter]::ToInt32($header,16) -ne 256 -or [BitConverter]::ToInt32($header,128) -ne 98) { continue }
-              $null = $reader.ReadBytes(65536)
-              $mip = $reader.ReadBytes(16384)
-              if ($mip.Length -eq 16384) { [Array]::Copy($mip,0,$pixels,16384*$i,16384) }
+              $mip = $reader.ReadBytes(81920)
+              if ($mip.Length -eq 81920) { [Array]::Copy($mip,0,$pixels,81920*$i,81920) }
             } finally { $reader.Dispose() }
           }
         } finally { $icons.Dispose(); $inputStream.Dispose() }

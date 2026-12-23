@@ -14,6 +14,7 @@ function zones(e) { if (!e || !e.hz) return ''; return `<h3 class="mt">Hot zones
 // Keep the generated face visible until the correct edition has decoded.
 // Browser HTTP caching handles the image bytes. Never cache an opaque error body.
 function picture(url,id,big=false) {
+  if(view.painted)return '';   // the desktop app paints the card itself, the same one the game shows
   const small=window.cardThumbnails?.[id];
   let large;
   try {
@@ -116,7 +117,7 @@ document.addEventListener('visibilitychange',()=>{
   if(!document.hidden && navigator.onLine && [...failed.values()].some(t=>t<=Date.now()))retryPictures();
 });
 function badgeImage(i,l,name){
-  const src=window.badgeLinks?.[name]||'';
+  const src=!view.localBadges&&window.badgeLinks?.[name]||'';   // the installed game's own icon comes first
   return emblem(i,l)+(window.badgeLinks?'<img class="await-art" alt="" data-icon-key="'+Artwork.slug(name)+'" data-level="'+l+'" data-badge-src="'+esc(src)+'" referrerpolicy="no-referrer">':'');
 }
 function face(c,o={}) {
@@ -200,5 +201,6 @@ return '<div class="attrs cv-stats">'+TG.map(([title,list])=>{
   return rows?'<div><h3>'+title+'</h3>'+rows+'</div>':'';
 }).join('')+'</div>';
 }
-return {retryPictures,eligibility,badges,emblem,GEMS,GO,POS,TEX,face,picture,head,ratings,zones,tendencies,moves:AG2};
+const view={retryPictures,eligibility,badges,emblem,GEMS,GO,POS,TEX,face,picture,head,ratings,zones,tendencies,moves:AG2};
+return view;
 })();

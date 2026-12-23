@@ -52,20 +52,13 @@ main .box>h3:first-child{margin-bottom:8px;font-size:21px}
 main>.row>h1{font-size:clamp(30px,2.8vw,44px)}
 
 /* ---------- cards with the game's own picture ---------- */
-.card>.pose{inset:0;width:100%;height:100%;pointer-events:none}
-.card.posed::after{background:radial-gradient(72% 46% at 55% 35%,color-mix(in srgb,var(--c) 70%,transparent),transparent),linear-gradient(165deg,color-mix(in srgb,var(--c) 52%,#0b0917),#0b0917 78%)}
-.card.posed>.logo{top:32%;left:60%;opacity:.24;width:56%;height:auto;aspect-ratio:1}
-.card.posed>.num{opacity:.55}
-.card.posed>.nm{left:0;right:0;bottom:0;padding:22cqw 5cqw 7.500cqw 8.500cqw;background:linear-gradient(transparent,#0b0917e6 52%,#0b0917);border-radius:0 0 8px 8px}
-.card.posed>.nm b{text-transform:uppercase;letter-spacing:-.02em;font-size:12.5cqw}
-.card.posed>.ov{text-shadow:0 2px 8px #000b}
-.card.posed:has(.art:not(.await-art))>.pose{display:none}
-.card.posed .scanned-tag{top:auto}
+.card>canvas.made{position:absolute;inset:0;width:100%;height:100%;z-index:2;object-fit:fill;background:none}
+.card:has(>canvas.made){background:#07060d}.card:has(>canvas.made)::before{display:none}
 /* a card as a thumbnail in lists and lines of text */
 .card.mini{display:inline-block;width:34px;margin:0;border-radius:5px;vertical-align:middle;box-shadow:0 0 0 1px color-mix(in srgb,var(--c),transparent 35%),0 3px 8px #0008}
 .card.mini::after{inset:1.5px;border-radius:4px}
 .card.mini>:is(.num,.po,.gem,.nm,.lift,.bolts,.x,.scanned-tag){display:none!important}
-.card.mini>.ov{left:3px;top:2px;font-size:12px}.card.mini>.logo{width:24px;height:24px;top:60%}.card.mini.posed>.logo{display:none}
+.card.mini>.ov{left:3px;top:2px;font-size:12px}.card.mini>.logo{width:24px;height:24px;top:60%}.card.mini>canvas.made{height:auto;aspect-ratio:2/3}
 .who{display:inline-flex;align-items:center;gap:10px;min-width:0}td .who{min-height:54px}
 table td,table th{padding-block:3px}
 .lead .who{gap:9px}.lg-pl .who .card{width:30px}
@@ -180,3 +173,4 @@ main progress{appearance:none;display:block;width:100%;height:9px;border:0;borde
 table td,.who{white-space:nowrap}
 #modal .grid.g2:has(table){grid-template-columns:repeat(auto-fit,minmax(min(100%,470px),1fr))}
 #modal>div:has(table .card.mini){width:min(1120px,100%)}
+.card:has(>canvas.made)>.scanned-tag{bottom:auto;top:28cqw;right:6cqw}

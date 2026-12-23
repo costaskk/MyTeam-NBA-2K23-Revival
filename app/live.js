@@ -279,6 +279,7 @@ Object.assign(A, {
     }
     save(); again();
   },
+  cardStyle: e => GameArt.setStyle(e.dataset.k),
   openTracker: async () => {
     try { await api('state', S); const r = await api('overlay', {}); if (!r.ok) throw new Error(r.error || 'Could not open the game tracker.'); toast('Game tracker opened. Ctrl+Shift+O hides or shows it.'); }
     catch (x) { toast(x.message, 1); }

@@ -48,13 +48,18 @@ const Gear=(()=>{
     const inv=bag().stock;
     inv[c.key]=(inv[c.key]||0)+1;
   }
-  const glyphs={
-    shoe:'<path fill="currentColor" d="M12 71L18 37L34 34Q45 57 62 37L76 23L110 52Q121 60 146 66L153 74V84H11Z"/><path d="M14 74Q83 81 151 74M73 33L60 43M83 41L70 51M93 50L80 60M24 50L51 64L108 57M29 81H45M63 81H99"/>',
-    badge:'<path fill="currentColor" d="M80 5L122 20L116 65L80 94L44 65L38 20Z"/><path d="M80 15L111 27L107 59L80 81L53 59L49 27Z"/><path fill="#fff" d="M80 25L86 39L102 41L90 52L93 66L80 59L67 66L70 52L58 41L74 39Z"/>',
-    boost:'<path d="M48 22L80 5L112 22V72L80 91L48 72Z" fill="currentColor"/><path fill="white" d="M89 12L60 53H78L70 85L102 41H83Z"/>'
+  // Hexagon with a shoe and the plus of a boost, and a shoe with its paint, after the slots of the game's own combiner.
+  const SHOE='M29 9C35 15 47 17 58 11L66 9C68 22 77 31 90 38L118 49C138 54 149 61 151 74V79H17C14 62 20 46 24 31C25 23 26 16 29 9Z';
+  const sole='M15 79H152V84Q152 91 143 91H25Q15 91 15 82Z';
+  const drawn={
+    shoe:'<path d="'+SHOE+'" fill="url(#ID)" stroke="#07060d" stroke-width="2.6"/><path d="M24 31C38 36 54 34 70 24L78 32C62 46 40 50 21 46Z" fill="#07060d" opacity=".8"/><path d="M18 79C17 66 19 56 21 50C34 54 44 62 48 79Z" fill="#07060d" opacity=".62"/><path d="M118 49C138 54 149 61 151 74V79H122C126 68 124 58 118 49Z" fill="#07060d" opacity=".55"/><path d="'+sole+'" fill="#fff" stroke="#07060d" stroke-width="2.6"/><path d="M22 85H146" stroke="url(#ID)" stroke-width="2.6"/><path d="M76 42L86 33M86 47L95 38M97 52L105 43M108 56L115 48" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/><path d="M54 66C74 74 98 74 118 62" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" opacity=".85"/><path d="M29 9C35 15 47 17 58 11" stroke="#fff" stroke-width="2.4" fill="none" opacity=".7"/>',
+    boost:'<path d="M80 1L124 25V75L80 99L36 75V25Z" fill="#07060d" stroke="url(#ID)" stroke-width="4.500"/><path d="M80 11L115 30V70L80 89L45 70V30Z" fill="none" stroke="url(#ID)" stroke-width="1.8" opacity=".85"/><g transform="translate(53 36) scale(.36)"><path d="'+SHOE+'" fill="url(#ID)"/><path d="'+sole+'" fill="url(#ID)"/></g><path d="M58 24H64V18H70V24H76V30H70V36H64V30H58Z" fill="url(#ID)"/>'
   };
+  const LEVEL=['','bronze','silver','gold','hof'];
+  const metalSvg=(type,lv)=>'<svg class="sv sv-'+type+'" aria-hidden="true" viewBox="'+(type==='boost'?'30 0 100 100':'8 4 150 92')+'"><defs><linearGradient id="mt-'+lv+'" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--m1)"/><stop offset=".45" stop-color="var(--m2)"/><stop offset=".56" stop-color="var(--m1)"/><stop offset="1" stop-color="var(--m3)"/></linearGradient></defs>'+drawn[type].replaceAll('#ID','#mt-'+lv)+'</svg>';
   function face(c){
-    return '<div class="card supply '+c.type+'" style="--c:'+GEMS[c.g][1]+'"><small>'+tier(c.type,c.r)+'</small>'+(c.type==='badge'?CardView.emblem(c.i,c.r):'<svg aria-hidden="true" viewBox="0 0 160 100">'+glyphs[c.type]+'</svg>')+'<strong>'+(c.type==='boost'?'+'+c.r+' ':'')+esc(c.n)+'</strong><span>'+c.desc+'</span></div>';
+    const lv=c.type==='badge'?LEVEL[c.r]:c.r===4?'diamond':LEVEL[c.r],kind=c.type==='badge'?['Finishing','Shooting','Playmaking','Defense'][c.i>>4]+' badge':c.desc;
+    return '<div class="card supply '+c.type+' lv-'+lv+'"><i class="rim"></i><i class="ray"></i><small>'+tier(c.type,c.r)+'</small><span class="art-box">'+(c.type==='badge'?CardView.emblem(c.i,c.r):metalSvg(c.type,lv))+(c.type==='boost'?'<em>+'+c.r+'</em>':'')+'</span><i class="floor"></i><strong>'+esc(c.n)+'</strong><span class="kind">'+esc(kind)+'</span></div>';
   }
   const bundles={
     kit:['Locker starter',0,'A Gold colorway, two boosts and two badges',()=>[draw('shoe',3),draw('boost',3),draw('boost',2),draw('badge',1),draw('badge',2)]],
@@ -62,15 +67,24 @@ const Gear=(()=>{
     elite:['Premium badges',2700,'Five badges · at least one Gold or Hall of Fame',()=>[draw('badge',Math.random()<.1?4:3),...Array.from({length:4},()=>draw('badge'))]],
     shoes:['Shoe Lab pack',1100,'One colorway and four attribute boosts',()=>[draw('shoe'),...Array.from({length:4},()=>draw('boost'))]]
   };
-  const packs=()=>'<div class="row sp mt"><h2>Locker packs</h2><button data-a="go" data-k="gear">My consumables</button></div><div class="supply-store">'+
-    Object.entries(bundles).filter(([k])=>k!=='kit'||!bag().starter).map(([k,[title,cost,desc]])=>'<article class="box"><svg aria-hidden="true" viewBox="0 0 160 100">'+glyphs[k==='shoes'?'shoe':k==='kit'?'boost':'badge']+'</svg><h3>'+title+'</h3><p>'+desc+'</p><button class="go" data-a="gearPack" data-k="'+k+'" '+(cost>S.mt?'disabled':'')+'>'+(cost?fmt(cost)+' MT':'Claim free')+'</button></article>').join('')+'</div>';
+  // The wrappers of the locker packs: badges, shoes and boosts of the levels that can be inside.
+  const em=(i,l)=>'<span class="em">'+CardView.emblem(i,l)+'</span>',sv=(t,l)=>'<span class="em lv-'+l+'">'+metalSvg(t,l)+'</span>';
+  const WR={
+    kit:{n:'Locker starter',top:'Free pack',w:['#7dffa0','#123a4a','tx_gem'],art:()=>sv('shoe','gold')+em(37,2)+em(27,1)},
+    badges:{n:'Badge pack',top:'3 badge cards',w:['#ffc857','#5a2a10','evo_diagonal'],art:()=>em(12,3)+em(27,2)+em(52,1)},
+    elite:{n:'Premium badges',top:'5 badge cards',w:['#a65cff','#1a0650','tx_nerve'],art:()=>em(24,4)+em(48,3)+em(37,3)},
+    shoes:{n:'Shoe Lab pack',top:'1 colorway, 4 boosts',w:['#ff5a4a','#1b2358','arena_lights'],art:()=>sv('shoe','diamond')+sv('boost','gold')+sv('boost','silver')}
+  };
+  const wrap=k=>Object.assign({id:'gear'},WR[k],{se:0,c:null,art:'<span class="fan3">'+WR[k].art()+'</span>'});
+  const packs=()=>'<div class="row sp mt"><h2>Locker packs</h2><button data-a="go" data-k="gear">My consumables</button></div><div class="pks mt locker">'+
+    Object.entries(bundles).filter(([k])=>k!=='kit'||!bag().starter).map(([k,[title,cost,desc]])=>'<article class="pk core" style="--a:'+WR[k].w[0]+';--b:'+WR[k].w[1]+'"><div class="pkw">'+wrapArt(wrap(k))+'</div><div class="pkt"><h3>'+title+'</h3><p>'+desc+'</p><button class="go" data-a="gearPack" data-k="'+k+'" '+(cost>S.mt?'disabled':'')+'>'+(cost?fmt(cost)+' MT':'Claim free')+'</button></div></article>').join('')+'</div>';
   A.gearPack=e=>{
     const k=e.dataset.k,[title,price,desc,roll]=bundles[k];
     const buy=()=>{
       if(Show.on||price>S.mt||!price&&bag().starter)return;
       if(!price)bag().starter=true;
       S.mt-=price;num('pack');
-      openPack({id:'gear',n:title,w:COREW.diamond},roll(),{pack:1});
+      openPack(wrap(k),roll(),{pack:1});
     };
     if(price)CourtUI.review(title,desc,-price,'Open pack',buy);else buy();
   };
