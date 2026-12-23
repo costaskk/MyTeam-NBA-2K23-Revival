@@ -7,9 +7,9 @@ function Get-Ms { $g.ms }
 function Wait-Ms([int]$n) { $g.ms += $n; if (-not $g.paused) { $g.t += $n / 1000 } }
 function Test-Stop { $g.ms -gt 3600000 }
 function Test-Game { $true }
-# j: which of my baskets are fours, by the score they made. wait: how long the second process needs for its verdict.
+# j: which baskets are fours, by the score they made. wait: how long the second process needs for its verdict.
 function Test-Stats { [bool]$g.j }
-function Save-Status { if ($g.j) { foreach ($n in @($Book.Keys)) { $x = $Book[$n]; if ($x.side -eq 'home' -and -not $x.what -and (Get-Ms) - $x.ms -ge $g.wait) { $x.what = $(if ("$($x.home)-$($x.away)" -in $g.j) { 'four' } else { 'three' }) } }; Update-Team }; if ($g.fixAt -and $g.t -ge $g.fixAt) { $g.fixAt = 0; Switch-Four }; $p = $St.ct.phase; if ($p -and $p -ne $g.phase) { $g.phase = $p; $g.trail += "$p@$([math]::Round($g.t,1))" } }
+function Save-Status { if ($g.j) { foreach ($n in @($Book.Keys)) { $x = $Book[$n]; if (-not $x.what -and (Get-Ms) - $x.ms -ge $g.wait) { $x.what = $(if ("$($x.home)-$($x.away)" -in $g.j) { 'four' } else { 'three' }) } }; Update-Team }; if ($g.fixAt -and $g.t -ge $g.fixAt) { $g.fixAt = 0; Switch-Four }; $p = $St.ct.phase; if ($p -and $p -ne $g.phase) { $g.phase = $p; $g.trail += "$p@$([math]::Round($g.t,1))" } }
 function Save-Picture($n) {}
 # t = seconds since tip-off as wall clock. The scenario turns it into score, quarter and clock.
 function Now { & $g.script $g.t }
@@ -59,6 +59,11 @@ Test-Case 'A four wins sudden death' { param($t) $n = Q $t 18 18; if ($t -gt 352
 Test-Case 'The owner corrects a three to a four with the shortcut' { param($t) F $t 18 15 200 18 } @{ is = 'final 19-18 win=True sudden=False board 18-18 fours 1 threes 0'; by = 312; more = $note } @{ j = @('none'); fixAt = 220 }
 Test-Case 'The owner takes back a four that was none' { param($t) F $t 17 15 200 18 } @{ is = 'final 18-17 win=True sudden=False board 18-17 fours 0 threes 1'; by = 312; more = $note } @{ j = @('18-17'); fixAt = 220 }
 Test-Case 'Reader restarted after a four: the point is kept' { param($t) Q ($t + 220) 18 18 } @{ is = 'final 19-18 win=True sudden=False board 18-18 fours 1 threes 0'; by = 92; more = $note } @{ j = @('none'); away = 18; home = 18; plays = 6; shots = @([pscustomobject]@{ n = 5; side = 'home'; points = 3; sure = $true; four = 'four'; who = 'K1'; clock = '1ST 1:40'; h = 18; a = 18 }) }
+# Fours of the other team decide just the same
+Test-Case 'Ahead on the board, their four makes it level: sudden death, then my two' { param($t) if ($t -lt 350) { $n = Q $t 15 19; if ($t -gt 200) { $n.a = 18 }; $n } else { Q $t 18 21 } } @{ is = 'final 21-19 win=True sudden=True board 21-18 fours 0 threes 0'; by = 358; more = $note } @{ j = @('19-18') }
+Test-Case 'Level on the board, their four at 100 seconds loses it at the horn' { param($t) $n = Q $t 15 18; if ($t -gt 200) { $n.a = 18 }; $n } @{ is = 'final 18-19 win=False sudden=False board 18-18 fours 0 threes 0'; by = 312; more = $note } @{ j = @('18-18') }
+Test-Case 'One four each: level again, sudden death, their four wins it' { param($t) if ($t -lt 100) { Q $t 15 15 } elseif ($t -lt 200) { Q $t 15 18 } elseif ($t -lt 350) { Q $t 18 18 } else { Q $t 21 18 } } @{ is = 'final 19-23 win=False sudden=True board 18-21 fours 1 threes 0'; by = 358; more = $note } @{ j = @('18-15', '18-18', '18-21') }
+Test-Case 'Their four at the horn is judged late: nothing is decided before' { param($t) $n = Q $t 15 18; if ($t -gt 299.5) { $n.a = 18 }; if ($t -ge 300 -and $t -lt 312) { $n.hide = $false }; $n } @{ is = 'final 18-19 win=False sudden=False board 18-18 fours 0 threes 0'; by = 316; more = $note } @{ j = @('18-18'); wait = 4200 }
 # The strip under the players
 Start-LiveRead ([pscustomobject]@{ lineup = $line; opp = @('Stephen Curry') }); $St.home = 8
 $strip = @((W 'K. THOMPSON' .45 .877), (W '8' .546 .877), (W '3/4' .583 .877), (W 'WARRIORS' .47 .903), (W '6' .546 .903), (W '2/3' .583 .903)) | ForEach-Object { $_ }

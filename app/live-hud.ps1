@@ -65,10 +65,15 @@ function Get-LiveObjectives($s, $c, [bool]$game, [int]$most = 5) {
   $all = @($pins + $rest); if ($all.Count -gt $most) { $all = $all[0..($most-1)] }
   ,$all
 }
-# The best lines of my own players, at most four.
-function Get-LiveLines($s, [int]$most = 4) {
-  if (-not $s.players) { return ,@() }
-  $rows = @($s.players.PSObject.Properties | Where-Object { $_.Name -and $_.Value.name } | ForEach-Object {
+# The best lines of both teams for the tracker: the opponent's top two under mine.
+function Get-BothLines($s) {
+  $foes = Get-LiveLines $s 2 'rivals'; foreach ($r in $foes) { $r.foe = $true; $r.hot = $false }
+  $mine = Get-LiveLines $s $(if ($foes.Count) { 3 } else { 4 }); ,@(@($mine) + @($foes))
+}
+# The best lines of my own players, at most four, or of the other team ('rivals').
+function Get-LiveLines($s, [int]$most = 4, [string]$from = 'players') {
+  if (-not $s.$from) { return ,@() }
+  $rows = @($s.$from.PSObject.Properties | Where-Object { $_.Name -and $_.Value.name } | ForEach-Object {
     $r = $_.Value; $bits = @(); foreach ($k in 'reb','ast','stl','blk','tp','fp') { if ([int]$r.$k -gt 0) { $bits += "$($r.$k) $($HudWord[$k])" } }
     if ($r.fg) { $bits = @("$($r.fg) FG") + $bits }
     @{ id=$_.Name; name=[string]$r.name; pts=[int]$r.pts; line=($bits -join '  '); hot=($s.hot -eq $_.Name); score=[int]$r.pts + .6*[int]$r.reb + .8*[int]$r.ast + ([int]$r.stl + [int]$r.blk) }
@@ -108,7 +113,7 @@ function Get-HudMoments($s, $c, $goals, $m) {
   if ($s.ct.phase -eq 'sudden') { $x = & $say 'sudden' @{ kind='sudden' }; if ($m.fresh) { $x = @{ kind='sudden' } }; $out += $x }
   # A shot from behind the four-point line. The stage plays it with the shooter's card, so the name gets a moment to show up.
   $ms = ([DateTime]::UtcNow.Ticks - 621355968000000000) / 10000
-  foreach ($f in @($s.fours)) { if (-not $f -or $f.side -eq 'away') { continue }; $at = [double](@($s.feed) | Where-Object { $_.n -eq $f.n } | Select-Object -Last 1).t; if ($f.who -or $m.fresh -or $ms - $at -gt 3500) { $out += & $say "four/$($f.n)" @{ kind='four'; n=[int]$f.n; who=[string]$f.who; name=[string]$f.name } } }
+  foreach ($f in @($s.fours)) { if (-not $f) { continue }; $at = [double](@($s.feed) | Where-Object { $_.n -eq $f.n } | Select-Object -Last 1).t; if ($f.who -or $m.fresh -or $ms - $at -gt 3500) { if ($f.side -eq 'away') { $out += & $say "four/$($f.n)" @{ kind='toast'; tone='bad'; head='THEY HIT A FOUR'; text="$(if ($f.name) { [string]$f.name } else { 'The shot' }) from behind the four-point line. It is $($s.home)-$($s.away)." }; continue }; $out += & $say "four/$($f.n)" @{ kind='four'; n=[int]$f.n; who=[string]$f.who; name=[string]$f.name } } }
   if ($s.run -and [int]$s.run.pts -ge 8) {
     $mine = $s.run.side -eq 'home'
     $out += & $say "run/$($s.run.side)/$([math]::Floor([int]$s.run.pts/8))" @{ kind='toast'; tone=$(if ($mine) { 'good' } else { 'bad' }); head="$($s.run.pts)-0 RUN"; text=$(if ($mine) { 'You are rolling.' } else { 'Time for a stop.' }) }

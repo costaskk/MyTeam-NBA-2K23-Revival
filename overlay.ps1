@@ -108,7 +108,7 @@ $ui = @{}; foreach ($n in 'Frame','Edge','Mark','PillBox','Dot','GameState','Boa
 try { $ui.Mark.Source = [Windows.Media.Imaging.BitmapImage]::new([Uri]::new((Join-Path $Root 'app\art\myteam.png'))) } catch {}
 $Mood = @{ idle='#FF8B5CF6'; wait='#FF8B5CF6'; live='#FF5FD04F'; read='#FF4FC3FF'; crunch='#FFFF9F43'; sudden='#FFFF3B57'; won='#FF5FD04F'; lost='#FFFF6B6B' }
 $script:Tone = @{}; foreach ($k in $Mood.Keys) { $script:Tone[$k] = New-Brush $Mood[$k] }
-$White = New-Brush '#FFFFFFFF'; $Soft = New-Brush '#FFA9A0CF'; $Gold = New-Brush '#FFFFD45B'; $Green = New-Brush '#FF5FD04F'; $Violet = New-Brush '#FFAE82FF'
+$White = New-Brush '#FFFFFFFF'; $Soft = New-Brush '#FFA9A0CF'; $Gold = New-Brush '#FFFFD45B'; $FoeTone = New-Brush '#FFFF8F9D'; $Green = New-Brush '#FF5FD04F'; $Violet = New-Brush '#FFAE82FF'
 $StateFile = Join-Path $Save 'overlay_state.json'; $PlaceFile = Join-Path $Save 'overlay_place.json'
 # Windows of this tracker stay out of the pictures the reader takes. The reader is told whether that works on this PC.
 $script:Unseen = $true
@@ -183,12 +183,12 @@ function Set-Goals($list) {
   foreach ($o in $list) { Set-Row $script:Rows[$o.key] $o }
 }
 function Set-Lines($list) {
-  $ui.Lines.Children.Clear()
+  $ui.Lines.Children.Clear(); $first = $true
   foreach ($r in $list) {
-    $d = [Windows.Controls.DockPanel]::new(); $d.Margin = '0,3,0,0'
-    $n = New-Text "$($r.pts)" 17 $(if ($r.hot) { $Gold } else { $White }) $true; $n.Width = 28; $n.TextAlignment = 'Right'; [Windows.Controls.DockPanel]::SetDock($n, 'Right'); [void]$d.Children.Add($n)
+    $d = [Windows.Controls.DockPanel]::new(); $d.Margin = $(if ($r.foe -and $first) { '0,9,0,0' } else { '0,3,0,0' }); if ($r.foe) { $first = $false }; $tint = $(if ($r.hot) { $Gold } elseif ($r.foe) { $FoeTone } else { $White })
+    $n = New-Text "$($r.pts)" 17 $tint $true; $n.Width = 28; $n.TextAlignment = 'Right'; [Windows.Controls.DockPanel]::SetDock($n, 'Right'); [void]$d.Children.Add($n)
     if ($r.line) { $x = New-Text $r.line 11.5 $Soft; $x.VerticalAlignment = 'Center'; [Windows.Controls.DockPanel]::SetDock($x, 'Right'); [void]$d.Children.Add($x) }
-    $w = New-Text $r.name 13.5 $(if ($r.hot) { $Gold } else { $White }) $true; $w.VerticalAlignment = 'Center'; [void]$d.Children.Add($w); [void]$ui.Lines.Children.Add($d)
+    $w = New-Text $r.name 13.5 $tint $true; $w.VerticalAlignment = 'Center'; [void]$d.Children.Add($w); [void]$ui.Lines.Children.Add($d)
   }
 }
 function Show-If($e, [bool]$on) { $want = if ($on) { 'Visible' } else { 'Collapsed' }; if ("$($e.Visibility)" -ne $want) { $e.Visibility = $want } }
@@ -278,12 +278,12 @@ function Draw-Tracker {
     if ($v.plate -and $script:PlateId -ne $s.id) { $script:PlateId = $s.id; if (-not $win.IsVisible) { $script:Away = $false; $script:Compact = $true; $script:Face = '' } }
     # Where Windows cannot keep the tracker out of pictures, it steps aside while the menus are read.
     $script:Aside = -not $script:Unseen -and ($s.state -eq 'reading' -or $s.ct.phase -eq 'buzzer' -or ($s.result -and -not $s.done))
-    Set-Hud $v $goals (Get-LiveLines $s)
+    Set-Hud $v $goals (Get-BothLines $s)
     if ($c.stage -ne 'off') {
       foreach ($x in (Get-HudMoments $s $c $goals $script:Moments)) {
         if ($x.kind -eq 'result') {
           $x.win = [bool]$s.result.win; $x.home = $s.result.home; $x.away = $s.result.away; $x.sudden = [bool]$s.result.sudden; $x.mode = $s.mode; $x.me = $v.me; $x.opp = $v.opp
-          $top = @(Get-LiveLines $s)[0]; $x.star = $(if ($top -and $top.pts) { "$($top.name)   $($top.pts) PTS   $($top.line)" } else { '' })
+          $top = Get-LiveLines $s; $top = $top[0]; $x.star = $(if ($top -and $top.pts) { "$($top.name)   $($top.pts) PTS   $($top.line)" } else { '' })
           $x.next = $(if ($v.plate) { "Four-pointers counted. NBA 2K23 shows $($s.board.home)-$($s.board.away). " } else { '' }) + 'Reading the box score. MyTEAM Revival opens next with your rewards and closes NBA 2K23 if you like.'
         }
         if ($x.kind -eq 'four') {

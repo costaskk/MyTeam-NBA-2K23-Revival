@@ -86,6 +86,26 @@ ok('four: counts without a box score',await p.evaluate(n=>S.n.fp-n.fp===3&&S.n.f
 await clear();
 const man=await p.evaluate(s=>{const n=Object.assign({},S.n);manual(__G,'',24,23,s);return n},S4);await p.click('#sf .go');await p.waitForTimeout(500);ok('four: counts when entered by hand',await p.evaluate(n=>S.n.fp-n.fp===3,man));
 await clear();
+// the opponent's fours: live page, score, box score, and none of my agendas
+const g5=await p.evaluate(()=>{const G=setup({k:'ct'});window.__G=G;const id='g'+(Date.now()+2);S.pend={id,m:G.m,eid:G.eid,name:G.opp.name,up:0,cards:G.opp.cards.map(c=>c.id),me:S.line.slice(),goals:liveGoals(G)};save();follow(G,id,'x');const f=c=>({id:c.id,n:c.n});return{id,me:G.me.cards.slice(0,3).map(f),opp:G.opp.cards.slice(0,5).map(f),job:gameJob(G,id).foes,squad:G.opp.cards.length,n:Object.assign({},S.n)};});
+ok('foes: the reader gets their ids',g5.job.length===g5.squad&&g5.job[0].id===g5.opp[0].id);
+const O=g5.opp,N=g5.me,S5=[{n:2,side:'away',points:3,four:'four',who:O[0].id,clock:'1ST 4:10',score:'0-4'},{n:4,side:'home',points:3,four:'four',who:N[0].id,clock:'1ST 3:10',score:'10-9'},{n:6,side:'away',points:3,four:'three',who:O[0].id,clock:'1ST 2:40',score:'14-12'},{n:9,side:'away',points:3,four:'four',who:'',clock:'1ST 0:50',score:'22-20'}];
+const st5={id:g5.id,done:false,at:at(),msg:'',mode:'ct',per:'1ST',clk:'0:50',state:'playing',home:22,away:20,board:{home:21,away:18},ct:{phase:'crunch',left:50,sd:false},players:Object.fromEntries(N.map((c,i)=>[c.id,{name:c.n,pts:[10,7,5][i],reb:2+i,fp:i?0:1}])),rivals:Object.fromEntries(O.map((c,i)=>[c.id,{name:c.n,pts:[7,6,4,2,1][i],reb:i,tp:i?0:1,fp:i?0:1,fg:i?'':'2/4'}])),team:{tp:0,fp:1,reb:9,ast:3,stl:1,blk:0},foe:{tp:1,fp:2,reb:10,ast:4,stl:0,blk:2},fours:[{n:2,side:'away',who:O[0].id,name:O[0].n},{n:4,side:'home',who:N[0].id,name:N[0].n},{n:9,side:'away',who:'',name:''}],feed:[{n:8,side:'home',pts:2,clk:'1:10',score:'22-16'},{n:9,side:'away',pts:4,four:true,clk:'0:50',score:'22-20'}],shots:S5};
+await post('auto',st5);await p.waitForSelector('#live-foes',{timeout:6000});
+ok('foes: real score live',await T('#live-home')==='22'&&await T('#live-away')==='20'&&/shows 21-18/.test(await T('#live-plate')));
+ok('foes: their players',await p.$$eval('#live-foes>div',e=>e.length)===3&&(await T('#live-foes>div')).includes(O[0].n)&&/1 4PM/.test(await T('#live-foes>div')));
+ok('foes: both totals',/1\s*2/.test(await T('.lg-team .four b')),await T('.lg-team .four b'));
+ok('foes: live counters are mine only',await p.evaluate(s=>liveCount(__G,s).now.fp,st5)===1);
+if(process.env.SHOT){await p.waitForTimeout(500);await p.screenshot({path:process.env.SHOT+'-foes-live.png'});}
+const bx5=[N.map((m,i)=>({n:m.n,min:5,pts:[9,7,5][i],reb:1,ast:0,stl:0,blk:0,fg:'3-5',tp:['1-2','0-0','0-1'][i]})),O.map((m,i)=>({n:m.n,min:5,pts:[6,5,4,2,1][i],reb:1,ast:0,stl:0,blk:0,fg:'2-4',tp:['2-4','1-2','0-0','0-0','0-0'][i]}))];
+await post('auto',Object.assign({},st5,{state:'final',done:true,at:at(),box:bx5,ct:{phase:'over',left:0,sd:false},result:{win:true,home:22,away:20,sudden:false,mode:'ct',at:at()}}));
+await p.waitForSelector('#fx',{timeout:6000});await p.waitForTimeout(900);
+ok('foes: end page score',await T('#fa')==='22'&&await T('#fb')==='20'&&/21-18/.test(await T('#fx-plate')));
+await p.selectOption('#modal [data-shooter="3"]',O[1].id);const cells=await p.$$eval('#fx-box table:last-of-type',t=>[...t[t.length-1].rows].slice(1,3).map(r=>[r.cells[2],r.cells[8],r.cells[9]].map(c=>c.textContent).join(' ')));
+ok('foes: their box score split',cells.join(' / ')==='7 1-3 1 / 6 0-1 1',cells.join(' / '));
+if(process.env.SHOT){await p.evaluate(()=>document.querySelectorAll('#modal details').forEach(e=>e.open=true));await p.screenshot({path:process.env.SHOT+'-foes-end.png'});}
+await p.click('[data-a=endstay]');await p.waitForTimeout(700);const d5=await p.evaluate(n=>['fp','fpg','tp','win'].map(k=>k+((S.n[k]||0)-(n[k]||0))).join(' '),g5.n);ok('foes: only my own four counts',d5==='fp1 fpg0 tp0 win1',d5);
+await clear();
 // small window
 await p.setViewportSize({width:900,height:640});await p.evaluate(()=>{A.close?.();go('home')});await p.waitForTimeout(500);
 ok('no sideways scroll',await p.evaluate(()=>document.querySelector('#main').scrollWidth<=document.querySelector('#main').clientWidth));

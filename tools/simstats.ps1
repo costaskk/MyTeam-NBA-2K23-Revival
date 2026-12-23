@@ -12,6 +12,8 @@ public class Sketch {
   // The court from behind the ball: basket at the top, the four-point line as a thin green arc, wide green side lines.
   public void Court() { for (double a = 0; a < Math.PI; a += .0004) { double x = 600 + Math.Cos(a) * 560, y = 170 + Math.Sin(a) * 300; for (int k = 0; k < 2; k++) Dot(x, y + k, 140, 184, 95); } for (double t = 0; t < 720; t += .5) for (int k = 0; k < 16; k++) { Dot(20 - t * .1 + k, t, 25, 192, 45); Dot(1190 + t * .1 + k, t, 25, 192, 45); } }
   public void Player(double x, double y, double w) { for (double a = 0; a < 6.283; a += .002) for (int k = 0; k < 4; k++) Dot(x + Math.Cos(a) * (w / 2 - k), y + Math.Sin(a) * (w * .3 - k), 214, 24, 28); Box(x - 18, y - w * 1.7, x + 18, y - 3, 40, 30, 30); Box(x - w / 2 - 2, y + w * .29 - 3, x + w / 2 + 2, y + w * .29 + 7, 20, 18, 0); Box(x - w / 2, y + w * .29, x + w / 2, y + w * .29 + 4, 190, 170, 20); }
+  // The grey ring of the opponent with the ball, a player on it, and what of it he hides.
+  public void Foe(double x, double y, double w) { for (double a = 0; a < 6.283; a += .002) for (int k = 0; k < 4; k++) { int v = k == 0 || k == 3 ? 186 : 142; Dot(x + Math.Cos(a) * (w / 2 - k), y + Math.Sin(a) * (w * .25 - k), v, v, v); } Box(x - 15, y - w * 1.7, x + 15, y - 3, 235, 236, 238); }
   public void Release(int seed) { Box(508, 37, 772, 80, 235, 235, 235); Box(510, 40, 770, 78, 30, 30, 30); Box(550 + seed, 62, 600 + seed, 73, 40, 220, 60); }
 }
 '@
@@ -36,6 +38,15 @@ foreach ($q in @(600, 560, 1), @(300, 560, 1), @(930, 540, 1), @(150, 480, 1), @
 $c = [Sketch]::new(1280, 720, 205, 170, 135); Is 'empty court' ([Spot]::Look($c.P, 1280, 720, 0).Seen) 'False'; Is 'no release panel' ([Spot]::Look($c.P, 1280, 720, 0).Panel) 0
 $c.Release(0); $a = [Spot]::Look($c.P, 1280, 720, 0).Panel; $c.Release(20); $b = [Spot]::Look($c.P, 1280, 720, 0).Panel; Is 'release panel, new text' "$($a -ne 0) $($a -ne $b)" 'True True'
 
+# ---- the opponent with the ball ----
+function Foe($x, $y, $w = 90) { $c = [Sketch]::new(1280, 720, 205, 170, 135); $c.Court(); $c.Foe($x, $y, $w); [Spot]::LookFoe($c.P, 1280, 720, 0) }
+foreach ($q in @(600, 560, 1), @(300, 560, 1), @(930, 540, 1), @(150, 480, 1), @(600, 400, 0), @(420, 330, 0), @(800, 340, 0), @(600, 260, 0)) { $r = Foe $q[0] $q[1]; Is "opponent at $($q[0]),$($q[1])" "$([math]::Abs($r.X - $q[0]) -lt 8 -and [math]::Abs($r.Y - $q[1]) -lt 8) $($r.Side)" "True $($q[2])" }
+$c = [Sketch]::new(1280, 720, 205, 170, 135); $c.Court(); Is 'no ring on an empty court' ([Spot]::LookFoe($c.P, 1280, 720, 0).Seen) 'False'; $c.Player(600, 560, 84); Is 'my own marker is none of theirs' ([Spot]::LookFoe($c.P, 1280, 720, 0).Seen) 'False'
+function Foe1($plan) { $l = [Trail]::new(); foreach ($q in $plan) { $z = [Spot]::new(); $z.T = $q[0]; $z.Side = $q[1]; $z.Seen = $q[1] -ge -1; $l.Add($z) }; $l }
+$why = ''; $key = $null; $l = Foe1 @(@(0, 0), @(200, 0), @(1000, 1), @(1200, 1), @(1400, 1), @(1600, -2), @(2400, -2)); Is 'their four' $l.JudgeFoe(3000, 0, [ref]$why, [ref]$key) 'four'
+Is 'board away: no guess' $l.JudgeFoe(3000, 5000, [ref]$why, [ref]$key) ''; $l = Foe1 @(@(1000, 1), @(1200, 0), @(1400, 0), @(1600, 0)); Is 'stepped in: a three' $l.JudgeFoe(3000, 0, [ref]$why, [ref]$key) 'three'
+$l = Foe1 @(@(1000, 1), @(1200, 0), @(1400, 1), @(1600, -1)); Is 'pictures disagree: no four' $l.JudgeFoe(3000, 0, [ref]$why, [ref]$key) ''; Is 'one look is not enough' (Foe1 @(, @(1400, 1))).JudgeFoe(3000, 0, [ref]$why, [ref]$key) ''
+
 # ---- the verdict: only the moment of the release counts ----
 function Trail1($plan) { $l = [Trail]::new(); foreach ($q in $plan) { $z = [Spot]::new(); $z.T = $q[0]; $z.Side = $q[1]; $z.Seen = $true; $z.Panel = $q[2]; $l.Add($z) }; $l }
 $why = ''; $l = Trail1 @(@(0, 1, 0), @(200, 1, 0), @(400, 1, 0), @(600, 1, 0), @(800, 1, 7), @(1000, 0, 7), @(1200, 0, 7), @(1400, 0, 7), @(1600, 0, 7), @(1800, 0, 7)); Is 'four, then running back' $l.Judge(2600, 0, [ref]$why) 'four'
@@ -51,7 +62,21 @@ $null = Read-ScoreStrip $strip; $h = Read-ScoreStrip $strip; Is 'strip read' "$(
 $both = @((W 'S.' 552 625), (W 'CURRY' 571 625), (W '3' 695 625), (W '1/1' 735 624), (W 'LAKERS' 552 644)); $script:Plays = @(@{ n = 1; side = 'away' }); $null = Read-ScoreStrip $both; Is 'a name both teams have, their basket' ([bool](Read-ScoreStrip $both)) 'False'
 $script:Plays = @(@{ n = 1; side = 'home' }); $null = Read-ScoreStrip $both; Is 'a name both teams have, my basket' (Read-ScoreStrip $both).id 'S1'
 
+# ---- the other team: its rows on the wall, names, points and fours ----
+$theirs = New-WallList @(@{ n = 'Stephen Curry'; id = 'S9' }, @{ n = 'LeBron James'; id = 'L1' }, @{ n = 'Glen Rice'; id = 'G1' }); $k = $mine.n.Count
+function New-Row($name, $x, $cell) { $i = [array]::IndexOf($mine.n, $name); $m = $i -ge 0; if (-not $m) { $i = $k + [array]::IndexOf($theirs.n, $name) }; [pscustomobject]@{ Mine = $m; Name = $i; X = $x; Cell = [int[]]$cell; Sure = [double[]](1, 1, 1, 1, 1) } }
+$ty = [Tally]::new(); foreach ($ms in 0, 400, 800, 1200) { $rows = @((New-Row 'THOMPSON' .2 @(3, 1, 0, 0, 0)), (New-Row 'JAMES' .8 @(2, 2, 1, 0, 0)), (New-Row 'CURRY' .8 @(2, 1, 0, 0, 0))); Set-WallSides $rows $mine $theirs; $null = Add-WallRows $rows $mine $ty $ms; $null = Add-WallRows $rows $mine $ty $ms $theirs }
+Is 'their rows are theirs' "$($ty.Get('o:L1/pts')) $($ty.Get('o:L1/reb')) $($ty.Get('L1/pts'))" '2 1 0'
+Is 'a shared surname goes to its side' "$($rows[2].Mine) $($ty.Get('S1/pts'))" 'False 0'
+$w1 = @(@{ t = 'JAMES' }); $w2 = @(@{ t = 'S.' }, @{ t = 'JAME5' }); $w3 = @(@{ t = 'RICE' }, @{ t = 'JAMES' }); Is 'the name under the ring' "$(Find-Tag $w1 $theirs) $(Find-Tag $w2 $theirs) [$(Find-Tag $w3 $theirs)]" 'L1 L1 []'
+$job2 = '{"mode":"ct","lineup":[{"n":"Klay Thompson","id":"K1"}],"opp":["LeBron James","Glen Rice"],"foes":[{"n":"LeBron James","id":"L1"},{"n":"Glen Rice","id":"G1"}]}' | ConvertFrom-Json
+Start-LiveRead $job2; $script:Mode = 'ct'; $script:St.id = 'g'; $script:St.home = 0; $script:St.away = 6; $script:Plays = @(@{ n = 1; side = 'away' })
+$strip = @((W 'L.' 552 625), (W 'JAMES' 571 625), (W '6' 695 625), (W '2/3' 735 624), (W 'LAKERS' 552 644)); $null = Read-ScoreStrip $strip; $h = Read-ScoreStrip $strip; Is 'their scorer on the strip' "$($h.id) $($h.pts) $($h.side) $($script:St.rivals.L1.fg) $($script:St.players.Count)" 'L1 6 away 2/3 0'
+$script:PlayBook = @{}; $script:ByPlay = @{}; $script:ByTag = @{}; $script:Judged = @{}; $script:StripPts = @{}; Update-Plays @(@{ n = 1; side = 'away'; pts = 3; t = 1000 }, @{ n = 2; side = 'home'; pts = 3; t = 1500 }); $null = Set-Scorer 'L1' 3 3000 'away'; Is 'the basket is his, mine has no name' "$($script:ByPlay[1]) $($script:ByPlay.Count)" 'L1 1'
+Update-Plays @(@{ n = 3; side = 'away'; pts = 3; t = 9000 }); $script:Judged[3] = 'four'; $script:ByTag[3] = 'L1'; $null = Set-Scorer 'G1' 3 10000 'away'; Is 'the ring was on somebody else: no four' "$($script:Judged[3]) $($script:ByPlay[3])" 'unsure G1'
+
 # ---- names for baskets, and fours apart from threes ----
+$script:ByPlay = @{}; $script:ByTag = @{}; $script:Judged = @{}; $script:StripPts = @{}
 $script:PlayBook = @{}; $script:Src = @{}; Update-Plays @(@{ n = 1; side = 'home'; pts = 3; t = 1000 }, @{ n = 2; side = 'away'; pts = 2; t = 2000 }, @{ n = 3; side = 'home'; pts = 3; t = 9000 })
 $null = Set-Scorer 'K1' 3 3000; $script:Judged[1] = 'three'; $null = Set-Scorer 'K1' 6 10000; $script:Judged[3] = 'four'; Is 'both baskets have their name' "$($script:ByPlay[1]) $($script:ByPlay[3])" 'K1 K1'
 # My board: 3, 6 (a four), 8 (a two), 11 (first taken for a three). Theirs: 3.
@@ -68,5 +93,11 @@ Verdict "$one,{`"n`":5,`"what`":`"four`",`"who`":`"K1`"}" 11 3; Is 'a late verdi
 $script:St.players.K1.box3 = 3; Update-Team; Is 'the box score counts fours as threes' "$($script:St.players.K1.tp) $($script:St.team.tp) $($script:St.team.fp)" '1 1 2'
 Switch-Four 5; Update-Team; $Out = Get-Out; Is 'taken back by the owner' "$($Out.home) $($Out.team.tp) $($Out.team.fp)" '12 2 1'; Switch-Four 3; Is 'a four of theirs, marked by the owner' "$((Get-True).away) $((Get-Plus).away)" '4 1'
 $n = $Out.shots; Start-LiveRead ([pscustomobject]@{ lineup = $job.lineup; opp = $job.opp; plays = 5; shots = ($n | ConvertTo-Json -Depth 4 | ConvertFrom-Json) }); $script:St.id = 'g'; $script:Mode = 'ct'; $script:St.home = 11; $script:St.away = 3; Update-Team; Is 'kept by a restarted reader' "$((Get-True).home) $($script:St.team.fp) $($script:St.team.tp) $($script:PlayNo)" '12 1 2 5'
+# The other team: a four and a three of theirs beside one four of mine.
+Start-LiveRead $job2; $script:Mode = 'ct'; $script:St.id = 'g'; Play 0 0; Play 0 3; Play 3 3; Play 3 6; Play 3 8
+Join-Stats ('{"id":"g","players":{"K1":{"name":"Klay Thompson","pts":3}},"rivals":{"L1":{"name":"LeBron James","pts":6,"reb":4,"ast":1}},"plays":[{"n":1,"what":"four","who":"L1"},{"n":2,"what":"four","who":"K1"},{"n":3,"what":"three","who":"L1"}]}' | ConvertFrom-Json); Update-Team; $Out = Get-Out
+Is 'both fours in the score' "$($Out.home)-$($Out.away) / $($Out.board.home)-$($Out.board.away)" '4-9 / 3-8'; Is 'their player' "$($Out.rivals.L1.pts) $($Out.rivals.L1.tp) $($Out.rivals.L1.fp) $($Out.rivals.L1.reb)" '7 1 1 4'
+Is 'their totals, mine untouched' "$($Out.foe.tp) $($Out.foe.fp) $($Out.foe.reb) / $($Out.team.tp) $($Out.team.fp) $($Out.team.reb)" '1 1 4 / 0 1 0'; Is 'their four has a name' (($Out.fours | ForEach-Object { "$($_.side) $($_.name)" }) -join ', ') 'away LeBron James, home Klay Thompson'
+$script:Mode = 'ct'; $script:St.home = 11; $script:Book = @{}; $script:Fix = @{}
 $script:Mode = ''; Is 'no fours outside Clutch Time' "$((Get-True).home)" '11'; $script:Mode = 'ct'
 if ($bad) { "$bad failed"; exit 1 }; 'all good'

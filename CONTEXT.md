@@ -13,5 +13,6 @@
 - 22 Dec 2026: live tracker over the game, Clutch Time ends by itself at the horn (level = next bucket wins, extra prize), win and loss sequence, prompt to close the game, app-style frame with a section list. Tested without the real game.
 - 23 Dec 2026 (v1.3.0): stats read live in a second process, four-pointers recognised for the owner's shooter with their own agendas and animation, badge art repaired, one card picture for app and game, eleven yearly events, token market with Series 1 rewards, Rewards page, tabs and pages instead of scroll bars, better controller use. Tested without the real game.
 - 23 Dec 2026 (v1.3.1): NBA 2K23 cannot be told to count fours without changing its program, so Revival keeps the real score itself. It decides Clutch Time and pays rewards; threes and fours are kept apart everywhere. Tested without the real game.
+- 23 Dec 2026 (v1.3.2): opponents' four-pointers and live stats read too and counted in the real score. The line test now asks on which side of the four-point line the feet are, for both teams. Not yet proven in a real game.
 - Old collection: stored on 2K's servers, not recoverable from this PC. Rebuild page covers it.
 - Rules: no changes to the game executable, no server emulation, art and stats from 2KDB are read per card, not copied in bulk.

@@ -351,40 +351,44 @@ function Switch-Four([int]$n = 0) {
   if ($n -lt 1) { $q = @($script:Book.Keys | Where-Object { $script:Book[$_].pts -eq 3 -or (Test-Four $_) } | Sort-Object); if (-not $q.Count) { return }; $n = $q[-1] }
   if (-not $script:Book.ContainsKey($n) -or $script:Book[$n].pts -lt 3) { return }; $script:Fix[$n] = -not (Test-Four $n); $t = Get-True; Write-Log2 "corrected by the owner: basket $n $(if ($script:Fix[$n]) { 'is a four' } else { 'is not a four' }), real score $($t.away)-$($t.home)"
 }
-# My last long shots may still be looked at by the second process. Nothing is decided before that.
-function Test-Unjudged { if ($script:Mode -ne 'ct' -or -not (Test-Stats)) { return $false }; foreach ($n in @($script:Book.Keys)) { $p = $script:Book[$n]; if ($p.side -eq 'home' -and $p.pts -in 3,4 -and -not $p.what -and -not $script:Fix.ContainsKey($n) -and (Get-Ms) - $p.ms -lt 5000) { return $true } }; $false }
+# The last long shots may still be looked at by the second process. Nothing is decided before that.
+function Test-Unjudged { if ($script:Mode -ne 'ct' -or -not (Test-Stats)) { return $false }; foreach ($n in @($script:Book.Keys)) { $p = $script:Book[$n]; if ($p.pts -in 3,4 -and -not $p.what -and -not $script:Fix.ContainsKey($n) -and (Get-Ms) - $p.ms -lt 5000) { return $true } }; $false }
 function Wait-Shots { for ($i = 0; $i -lt 14 -and (Test-Unjudged); $i++) { Save-Status; Wait-Ms 350 } }
 # What the launcher and the tracker get: the real score, with the game's own beside it.
 function Get-Out {
   $o = [ordered]@{}; foreach ($k in $script:St.Keys) { $o[$k] = $script:St[$k] }; if ($script:Mode -ne 'ct' -or $null -eq $script:St.home -or $null -eq $script:St.away) { return $o }
   $t = Get-True; $o.home = $t.home; $o.away = $t.away; $o.board = @{ home=[int]$script:St.home; away=[int]$script:St.away }
-  if ($script:St.players) { $o.players = @{}; foreach ($id in @($script:St.players.Keys)) { $q = @{}; foreach ($k in @($script:St.players[$id].Keys)) { $q[$k] = $script:St.players[$id][$k] }; if ($null -ne $q.pts) { $q.pts = [int]$q.pts + [int]$q.fp }; $o.players[$id] = $q } }
+  foreach ($side in 'players','rivals') { if (-not $script:St[$side]) { continue }; $o[$side] = @{}; foreach ($id in @($script:St[$side].Keys)) { $q = @{}; foreach ($k in @($script:St[$side][$id].Keys)) { $q[$k] = $script:St[$side][$id][$k] }; if ($null -ne $q.pts) { $q.pts = [int]$q.pts + [int]$q.fp }; $o[$side][$id] = $q } }
   if ($script:St.run) { $o.run = @{ side=$script:St.run.side; pts=[int]$script:St.run.pts + (Get-Plus ([int]$script:St.run.from))[$script:St.run.side] } }
   $o.feed = @(foreach ($f in @($script:St.feed)) { if (-not $f) { continue }; $p = Get-Plus 0 ([int]$f.n); $b = $script:Book[[int]$f.n]; $x = @{}; foreach ($k in @($f.Keys)) { $x[$k] = $f[$k] }; if ($b) { $x.score = "$($b.home + $p.home)-$($b.away + $p.away)" }; if (Test-Four $f.n) { $x.pts = [int]$f.pts + 1; $x.four = $true }; $x })
   $o.shots = @(foreach ($n in @($script:Book.Keys | Sort-Object)) { $b = $script:Book[$n]; $four = Test-Four $n; if ($b.pts -ne 3 -and -not $four) { continue }; $p = Get-Plus 0 $n; @{ n=$n; side=$b.side; points=[int]$b.pts; sure=[bool]$b.sure; four=$(if ($four) { 'four' } elseif ($b.what -eq 'four') { 'three' } else { [string]$b.what }); who=[string]$b.who; clock=$b.clk; score="$($b.home + $p.home)-$($b.away + $p.away)"; h=$b.home; a=$b.away } })
   $o
 }
 
-function Update-LivePlayer($name,$values,$id='') {
+# My players are in St.players, the other team's in St.rivals, both by the id of their card.
+function Update-LivePlayer($name,$values,$id='',[switch]$Foe) {
   $plain = Get-Plain $name
   if ($plain.Length -lt 4) { return }
   if (-not $id) { $id = $script:PlayerKeys[$plain] }
+  if (-not $id -and -not $script:HomeKeys.ContainsKey($plain)) { $id = Get-FoeId $plain; $Foe = [bool]$id }
   if (-not $id) { return }
-  if (-not $script:Samples[$id]) { $script:Samples[$id] = @{} }
+  $list = $(if ($Foe) { $script:St.rivals } else { $script:St.players }); $most = $(if ($Foe) { $script:St.away } else { $script:St.home }); $look = $(if ($Foe) { "o:$id" } else { "$id" })
+  if (-not $script:Samples[$look]) { $script:Samples[$look] = @{} }
   foreach ($key in 'pts','reb','ast','stl','blk','tp') {
     $v = [string]$values[$key]
     if ($key -eq 'tp') { $v = ($v -split '[-/]')[0] }
     if ($v -notmatch '^\d{1,2}$' -or ($key -ne 'pts' -and [int]$v -gt 40)) { continue }
-    if ($key -eq 'pts' -and $null -ne $script:St.home -and [int]$v -gt $script:St.home) { continue }
-    $prior = $script:Samples[$id][$key]
-    $script:Samples[$id][$key] = [int]$v
+    if ($key -eq 'pts' -and $null -ne $most -and [int]$v -gt $most) { continue }
+    $prior = $script:Samples[$look][$key]
+    $script:Samples[$look][$key] = [int]$v
     if ($null -eq $prior -or $prior -ne [int]$v) { continue }
-    if (-not $script:St.players[$id]) { $script:St.players[$id] = @{ name=$script:PlayerNames[$id] } }
+    if (-not $list[$id]) { $list[$id] = @{ name=$(if ($Foe) { $script:FoeNames[$id] } else { $script:PlayerNames[$id] }) } }
     # The game's own count of threes holds the four-point shots as well.
-    if ($key -eq 'tp') { $script:St.players[$id].tpBox = [int]$v; continue }
-    $script:St.players[$id][$key] = [int]$v
+    if ($key -eq 'tp') { $list[$id].tpBox = [int]$v; continue }
+    $list[$id][$key] = [int]$v
   }
 }
+function Get-FoeId([string]$plain) { $q = @($script:FoeKeys[$plain] | Where-Object { $_ }); if ($q.Count -eq 1) { $q[0] } else { '' } }
 
 function Read-LiveBanner($bmp) {
   # Only accept a single unambiguous player with explicitly labeled totals.
@@ -422,9 +426,9 @@ function Read-ScoreStrip($W) {
     if ($l -notmatch "([A-Z][A-Z .'\-]{3,}?)\s+([0-9OQIL|SBZ]{1,2})\s+([0-9OQIL|SBZ]{1,2})\s*[/1I|]\s*([0-9OQIL|SBZ]{1,2})$") { continue }
     $who = Get-Plain $Matches[1]; $pts = Get-Fix $Matches[2]; $m = Get-Fix $Matches[3]; $n = Get-Fix $Matches[4]
     if (-not $pts -or -not $m -or -not $n -or [int]$m -gt [int]$n -or [int]$pts -gt [int]$m * 4 + 40) { continue }
-    $id = Find-Scorer $who; if (-not $id) { continue }
-    Update-LivePlayer $who @{ pts=[string][int]$pts } $id
-    if ($script:St.players[$id] -and $script:St.players[$id].pts -eq [int]$pts) { $script:St.players[$id].fg = "$([int]$m)/$([int]$n)"; $script:St.hot = $id; return @{ id=$id; pts=[int]$pts } }
+    $id = Find-Scorer $who; $foe = $false; if (-not $id) { $id = Find-FoeScorer $who; $foe = [bool]$id }; if (-not $id) { continue }
+    Update-LivePlayer $who @{ pts=[string][int]$pts } $id -Foe:$foe; $q = $(if ($foe) { $script:St.rivals[$id] } else { $script:St.players[$id] })
+    if ($q -and $q.pts -eq [int]$pts) { $q.fg = "$([int]$m)/$([int]$n)"; if (-not $foe) { $script:St.hot = $id }; return @{ id=$id; pts=[int]$pts; side=$(if ($foe) { 'away' } else { 'home' }) } }
     return
   }
 }
@@ -436,11 +440,19 @@ function Find-Scorer([string]$who) {
   ''
 }
 
+# The same for the other team. A name my team has as well is theirs only when they scored last.
+function Find-FoeScorer([string]$who) {
+  $id = Get-FoeId $who; if (-not $id) { $near = @($script:FoeKeys.Keys | Where-Object { $_.Length -ge 6 -and (Get-Edit $_ $who) -le 1 } | Select-Object -First 2); if ($near.Count -ne 1) { return '' }; $who = $near[0]; $id = Get-FoeId $who }
+  if ($id -and $script:HomeKeys.ContainsKey($who)) { $last = @($script:Plays)[-1]; if (-not $last -or $last.side -ne 'away') { return '' } }; $id
+}
+
 function Start-LiveRead($Job) {
+  $script:St.rivals = @{}; $script:FoeKeys = @{}; $script:FoeNames = @{}
+  foreach ($x in @($Job.foes)) { if (-not $x -or -not $x.id) { continue }; $script:FoeNames[[string]$x.id] = [string]$x.n; foreach ($n in $x.n,(Get-Swap $x.n)) { foreach ($a in $n,($n -replace '^(\S)\S*\s+', '$1 ')) { $k = Get-Plain $a; if (-not $script:FoeKeys.ContainsKey($k)) { $script:FoeKeys[$k] = @([string]$x.id) } elseif ([string]$x.id -notin $script:FoeKeys[$k]) { $script:FoeKeys[$k] += [string]$x.id } } } }
   $script:St.players = @{}; $script:St.feed = @(); $script:St.run = $null; $script:PlayNo = 0
   $script:LastBoard = $null; $script:SeenShots = @{}; $script:Samples = @{}
   $script:Book = @{}; $script:Fix = @{}; $script:PlayerKeys = @{}; $script:PlayerNames = @{}; $script:HomeKeys = @{}; $script:Plays = @(); $script:NewKey = ''; $script:NewAt = 0; $script:StatsStamp = ''
-  $script:St.fours = @(); $script:St.team = @{}
+  $script:St.fours = @(); $script:St.team = @{}; $script:St.foe = @{}
   # A fresh reader for a game that is already running gets the long shots its predecessor knew.
   foreach ($x in @($Job.shots)) { if (-not $x -or -not $x.n) { continue }; $script:Book[[int]$x.n] = @{ side=[string]$x.side; pts=[int]$x.points; sure=[bool]$x.sure; what=$(if ($x.four) { [string]$x.four } else { 'unsure' }); who=[string]$x.who; t=0; ms=-99999; clk=[string]$x.clock; home=[int]$x.h; away=[int]$x.a }; $script:SeenShots["$($x.h)/$($x.a)"] = $true; $script:PlayNo = [math]::Max($script:PlayNo, [int]$x.n) }
   if ($Job.plays -as [int]) { $script:PlayNo = [math]::Max($script:PlayNo, [int]$Job.plays) }
@@ -464,20 +476,23 @@ function Start-LiveRead($Job) {
 function Join-Stats($o) {
   if (-not $o -or $o.id -ne $script:St.id -or $null -eq $script:St.players) { return }
   foreach ($p in @($o.plays)) { if (-not $p -or -not $script:Book.ContainsKey([int]$p.n)) { continue }; $b = $script:Book[[int]$p.n]; if ($p.who) { $b.who = [string]$p.who }; if ($p.what -and $b.what -ne [string]$p.what) { $b.what = [string]$p.what; if ($b.what -eq 'four') { $t = Get-True; Write-Log2 "four-pointer: basket $($p.n) at $($b.clk), board $($script:St.away)-$($script:St.home), real score $($t.away)-$($t.home)" } } }
-  if ($o.players) { foreach ($q in $o.players.PSObject.Properties) { $id = $q.Name; if (-not $script:St.players[$id]) { $script:St.players[$id] = @{ name = $q.Value.name } }; $have = $script:St.players[$id]
+  foreach ($side in 'players','rivals') { if (-not $o.$side) { continue }; $list = $script:St[$side]; foreach ($q in $o.$side.PSObject.Properties) { $id = $q.Name; if (-not $list[$id]) { $list[$id] = @{ name = $q.Value.name } }; $have = $list[$id]
     foreach ($k in 'pts','reb','ast','stl','blk') { $v = $q.Value.$k; if ($null -ne $v -and ($null -eq $have[$k] -or [int]$v -gt [int]$have[$k])) { $have[$k] = [int]$v } }; if ($q.Value.fg) { $have.fg = $q.Value.fg } } }
   if ($o.hot) { $script:St.hot = $o.hot }
   $script:StatsSrc = $o.src
 }
 # Team totals. Every long shot is either a three or a four, never both. The game's box score counts fours as threes, so they come off there.
 function Update-Team {
-  if ($null -eq $script:St.players) { return }; $t = [ordered]@{ tp = 0; fp = 0; reb = 0; ast = 0; stl = 0; blk = 0 }; $three = @{}; $four = @{}; $pt = 0; $pf = 0
-  foreach ($n in @($script:Book.Keys)) { $b = $script:Book[$n]; if ($b.side -ne 'home') { continue }; if (Test-Four $n) { $t.fp++; if ($b.who) { $four[$b.who] = 1 + [int]$four[$b.who] } } elseif ($b.pts -eq 3 -and $b.sure -and $script:Mode -ne 'tt') { $t.tp++; if ($b.who) { $three[$b.who] = 1 + [int]$three[$b.who] } } }
-  foreach ($id in @($three.Keys) + @($four.Keys)) { if (-not $script:St.players[$id]) { $script:St.players[$id] = @{ name = $script:PlayerNames[$id] } } }
-  foreach ($id in @($script:St.players.Keys)) { $p = $script:St.players[$id]; $p.fp = [int]$four[$id]; $p.tp = [math]::Max([int]$three[$id], [int]$p.box3 - $p.fp); foreach ($k in 'reb','ast','stl','blk') { $t[$k] += [int]$p[$k] }; $pt += $p.tp; $pf += $p.fp }
+  if ($null -eq $script:St.players) { return }; $script:St.team = Get-SideTotals 'home' $script:St.players $script:PlayerNames; $script:St.foe = Get-SideTotals 'away' $script:St.rivals $script:FoeNames
+  $script:St.fours = @(foreach ($n in @($script:Book.Keys | Sort-Object)) { if (Test-Four $n) { $b = $script:Book[$n]; $names = $(if ($b.side -eq 'home') { $script:PlayerNames } else { $script:FoeNames }); @{ n = $n; side = $b.side; who = [string]$b.who; name = [string]$names[[string]$b.who] } } })
+}
+function Get-SideTotals([string]$side, $list, $names) {
+  $t = [ordered]@{ tp = 0; fp = 0; reb = 0; ast = 0; stl = 0; blk = 0 }; $three = @{}; $four = @{}; $pt = 0; $pf = 0
+  foreach ($n in @($script:Book.Keys)) { $b = $script:Book[$n]; if ($b.side -ne $side) { continue }; if (Test-Four $n) { $t.fp++; if ($b.who) { $four[$b.who] = 1 + [int]$four[$b.who] } } elseif ($b.pts -eq 3 -and $b.sure -and $script:Mode -ne 'tt') { $t.tp++; if ($b.who) { $three[$b.who] = 1 + [int]$three[$b.who] } } }
+  foreach ($id in @($three.Keys) + @($four.Keys)) { if (-not $list[$id]) { $list[$id] = @{ name = $names[$id] } } }
+  foreach ($id in @($list.Keys)) { $p = $list[$id]; $p.fp = [int]$four[$id]; $p.tp = [math]::Max([int]$three[$id], [int]$p.box3 - $p.fp); foreach ($k in 'reb','ast','stl','blk') { $t[$k] += [int]$p[$k] }; $pt += $p.tp; $pf += $p.fp }
   # Fours nobody could be named for are still among the threes of somebody's box score line.
-  $t.tp = [math]::Max($t.tp, $pt - ($t.fp - $pf)); $script:St.team = $t
-  $script:St.fours = @(foreach ($n in @($script:Book.Keys | Sort-Object)) { if (Test-Four $n) { $b = $script:Book[$n]; @{ n = $n; side = $b.side; who = [string]$b.who; name = [string]$script:PlayerNames[[string]$b.who] } } })
+  $t.tp = [math]::Max($t.tp, $pt - ($t.fp - $pf)); $t
 }
 
 # Reuse the full-screen OCR already taken when the score bug disappears.
@@ -539,7 +554,7 @@ function Watch-Match($Job) {
     if ($Job.cardNames) { Update-CardCue (Get-CardCue $v.W $s $Job.cardNames) }
     if ($s -eq 'box') {
       if ($script:Over -or $Job.read) { $script:Over = $true; return 'final' }
-      foreach ($row in @(Read-Box $v.W $v.E)) { Update-LivePlayer $row.n $row }; foreach ($p in $script:St.players.Values) { if ($null -ne $p.tpBox) { $p.box3 = $p.tpBox } }
+      foreach ($row in @(Read-Box $v.W $v.E)) { Update-LivePlayer $row.n $row }; foreach ($p in @($script:St.players.Values) + @($script:St.rivals.Values)) { if ($null -ne $p.tpBox) { $p.box3 = $p.tpBox } }
       Say 'playing' 'Reading visible player totals. Resume play whenever ready.'
       Wait-Ms 500; continue
     }

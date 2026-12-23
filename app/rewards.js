@@ -55,22 +55,23 @@ A.setclaim = e => { const x = sets().find(y => y.k === e.dataset.k); if (!x || S
 
 // ---------- right after a game in NBA 2K23: the score is in, close the game, collect ----------
 // NBA 2K23 counts a shot from behind the four-point line as a three, on its scoreboard and in its box score.
-// Fours of my team among the shots the reader saw: how many, and whose.
-const fourTally = shots => { const by = {}, L = (Array.isArray(shots) ? shots : []).filter(x => x && x.side === 'home' && x.four === 'four'); L.forEach(x => { if (x.who) by[x.who] = (by[x.who] || 0) + 1; }); return { n: L.length, by }; };
+// Fours of one team among the shots the reader saw: how many, and whose.
+const fourTally = (shots, team = 'home') => { const by = {}, L = (Array.isArray(shots) ? shots : []).filter(x => x && x.side === team && x.four === 'four'); L.forEach(x => { if (x.who) by[x.who] = (by[x.who] || 0) + 1; }); return { n: L.length, by }; };
 // The game's box score with fours taken out of the threes and their extra point added.
-function withFours(G, R, F) {
+// F: my team's fours, O: the opponent's.
+function withFours(G, R, F, O) {
   if (!R || !R[0] || !F) return R; const split = (t, n) => { const m = /(\d+)(\D+)(\d+)/.exec(t || ''); return m ? `${Math.max(0, m[1] - n)}${m[2]}${Math.max(0, m[3] - n)}` : t; };
-  return [R[0].map(x => { const c = Missions.matchPlayer(G.me.cards, x), n = (c && F.by[c.id]) || 0; return n ? { ...x, pts: (+x.pts || 0) + n, tp: split(x.tp, n), fp: n } : x; }), ...R.slice(1)];
+  return R.map((L, i) => { const q = i ? O : F, cards = (i ? G.opp : G.me).cards; return q && L ? L.map(x => { const c = Missions.matchPlayer(cards, x), n = (c && q.by[c.id]) || 0; return n ? { ...x, pts: (+x.pts || 0) + n, tp: split(x.tp, n), fp: n } : x; }) : L; });
 }
 // a, b: the real score. board: what NBA 2K23 shows, without the extra points for fours.
 function ended(G, a, b, R, shots = [], sudden = false, board = null) {
   if (board) { a = board.home; b = board.away; }
   const events = (Array.isArray(shots) ? shots : []).filter(x => x && (x.points === 3 || x.four === 'four'));
   // A four nobody was named for came from a player with a three in the box score. With a single one the case is clear.
-  const shooters = G.me.cards.filter(c => !R || !R[0]?.length || R[0].some(x => parseInt(x.tp) > 0 && Missions.matchPlayer(G.me.cards, x)?.id === c.id)), named = events.map(x => x.who || (R && x.side === 'home' && shooters.length === 1 ? shooters[0].id : ''));
+  const squads = [G.me, G.opp], shooters = squads.map((t, k) => t.cards.filter(c => !R || !R[k]?.length || R[k].some(x => parseInt(x.tp) > 0 && Missions.matchPlayer(t.cards, x)?.id === c.id))), kOf = x => x.side === 'home' ? 0 : 1, named = events.map(x => x.who || (R && shooters[kOf(x)].length === 1 ? shooters[kOf(x)][0].id : ''));
   const review = events.map((x,i) => {
-    const team = x.side === 'home' ? G.me : G.opp, who = x.who && BY[x.who];
-    return `<div class="shot-row"><span class="who">${who ? mini(who) : ''}<b>${esc(who ? who.n : team.name)}</b> · ${esc(x.clock)} · ${esc(x.score)}</span><span class="row">${x.side === 'home' && !who ? `<select data-shooter="${i}" aria-label="Who made this shot?" hidden><option value="">Who made it?</option>${shooters.map(c => `<option value="${c.id}">${esc(c.n)}</option>`).join('')}</select>` : ''}<button data-a="adjustShot" data-i="${i}" aria-pressed="false">+3 · Count as 4</button></span></div>`;
+    const team = squads[kOf(x)], who = x.who && (team.cards.find(c => c.id === x.who) || BY[x.who]);
+    return `<div class="shot-row"><span class="who">${who ? mini(who) : ''}<b>${esc(who ? who.n : team.name)}</b> · ${esc(x.clock)} · ${esc(x.score)}</span><span class="row">${!who ? `<select data-shooter="${i}" aria-label="Who made this shot?" hidden><option value="">Who made it?</option>${shooters[kOf(x)].map(c => `<option value="${c.id}">${esc(c.n)}</option>`).join('')}</select>` : ''}<button data-a="adjustShot" data-i="${i}" aria-pressed="false">+3 · Count as 4</button></span></div>`;
   }).join('');
   const how = S.exit || 'ask', v = [0, 0], made = k => R && R[k]?.length ? R[k].reduce((s, x) => s + (parseInt(x.tp) || 0), 0) : 30, four = (k, n) => `<label class="four"><span>${esc(n)}</span><button type="button" data-a="f4" data-k="${k}" data-d="-1" aria-label="One less">-</button><b id="f4${k}">0</b><button type="button" data-a="f4" data-k="${k}" data-d="1" aria-label="One more">+</button></label>`;
   // Shots the launcher saw go up from behind the four-point line count already, as they did during the game.
@@ -82,8 +83,8 @@ function ended(G, a, b, R, shots = [], sudden = false, board = null) {
   <div id="fx-star"></div><div class="finq" id="fq2">${how === 'ask' ? say.ask : say.no}</div></div>
   <div class="fx-more">${G.ct ? `<details class="box" ${events.length ? 'open' : ''}><summary>Review four-pointers</summary><p>NBA 2K23 puts three points on the board for a shot from behind the four-point line. ${seen.length ? `${seen.length} ${seen.length > 1 ? 'shots were' : 'shot was'} seen from there and ${seen.length > 1 ? 'count' : 'counts'} as four already. They are never counted as threes. Undo one that was a normal three.` : 'None was seen from there in this game. Mark one the launcher missed.'}</p>${review}${G.me.cards.some(c=>c.id===bird)?`<label>Trophy Case Bird · four-pointers made <input type="number" id="bird-four" min="0" max="25" value="0"></label>`:""}${four(0, G.me.name)}${four(1, G.opp.name)}</details>` : ''}${R ? `<details class="box"><summary>Box score</summary><div id="fx-box"></div></details>` : '<p>The player stats could not be read this time. The score counts all the same.</p>'}</div></div>`, true);
   const score = () => [a + v[0], b + v[1]], draw = () => { const [p, q] = score(); $('#fa').textContent = p; $('#fb').textContent = q; $('#fw').textContent = p === q ? 'Tie · Review shots' : p > q ? 'Victory' : 'Defeat'; $('#fw').className = 'finw ' + (p > q ? 'w' : p === q ? 'tie' : ''); $('#fx').classList.toggle('win', p > q); $('#fx').classList.toggle('loss', p < q); v.forEach((x, k) => { const e = $('#f4' + k); if (e) e.textContent = x; });
-    const plate = $('#fx-plate'), F = tally(), X = withFours(G, R, F); plate.hidden = !v[0] && !v[1]; plate.innerHTML = `<b>Real score, four-pointers counted.</b> NBA 2K23 shows ${a}-${b}.`;
-    $('#fx-star').innerHTML = starOf(G, X); if (R) { G.fours = F; $('#fx-box').innerHTML = realBox(G, X); } const n = $('#bird-four'); if (n && !own) n.value = F.by[bird] || 0;
+    const plate = $('#fx-plate'), F = tally(), O = tally(1), X = withFours(G, R, F, O); plate.hidden = !v[0] && !v[1]; plate.innerHTML = `<b>Real score, four-pointers counted.</b> NBA 2K23 shows ${a}-${b}.`;
+    $('#fx-star').innerHTML = starOf(G, X); if (R) { G.fours = F; G.foeFours = O; $('#fx-box').innerHTML = realBox(G, X); } const n = $('#bird-four'); if (n && !own) n.value = F.by[bird] || 0;
     events.forEach((_, i) => { const e = $(`#modal [data-shooter="${i}"]`); if (e) { e.hidden = !marked.has(i); e.value = named[i] || ''; } }); };
   const marked = new Set(); let own = false;   // own: the number of Bird's fours was typed in
   const side = i => events[i].side === 'home' ? 0 : 1;
@@ -97,10 +98,10 @@ function ended(G, a, b, R, shots = [], sudden = false, board = null) {
     button.textContent = on ? 'Counted as 4 · Undo' : '+3 · Count as 4';
     draw();
   };
-  const tally = () => {
-    const by = {}, L = [...marked].filter(i => side(i) === 0); L.forEach(i => { const w = named[i]; if (w) by[w] = (by[w] || 0) + 1; });
-    if (own) { const q = parseInt($('#bird-four').value) || 0; if (q > 0) by[bird] = q; else delete by[bird]; }
-    return { n: Math.max(v[0], Object.values(by).reduce((x, y) => x + y, 0)), by };
+  const tally = (k = 0) => {
+    const by = {}, L = [...marked].filter(i => side(i) === k); L.forEach(i => { const w = named[i]; if (w) by[w] = (by[w] || 0) + 1; });
+    if (own && !k) { const q = parseInt($('#bird-four').value) || 0; if (q > 0) by[bird] = q; else delete by[bird]; }
+    return { n: Math.max(v[k], Object.values(by).reduce((x, y) => x + y, 0)), by };
   };
   seen.forEach(i => { marked.add(i); v[side(i)]++; const e = $('#modal [data-a=adjustShot][data-i="' + i + '"]'); e.setAttribute('aria-pressed', 'true'); e.textContent = 'Counted as 4 · Undo'; }); draw();
   $('#bird-four')?.addEventListener('input', () => { own = true; draw(); });
@@ -111,7 +112,7 @@ function ended(G, a, b, R, shots = [], sudden = false, board = null) {
     if (+e.dataset.d < 0 && markedTeam.length && v[k] === markedTeam.length) return toggle(markedTeam.pop());
     v[k] = Math.max(0, Math.min(made(k), v[k] + +e.dataset.d)); draw();
   };
-  const pay = close => { if (!live) return; const [p, q] = score(); if (p === q) return toast('The adjusted score is tied. Review the four-pointers or undo the adjustment to keep the game result.', 1); live = false; if (close) shut(); S.pend = null; if (G.ct) G.fours = tally(); finish(G, p, q, null, 1.5, G.ct ? withFours(G, R, G.fours) : R, { asked: 1, sudden, closing: close ? closing : how === 'close' ? shut() : null }); };
+  const pay = close => { if (!live) return; const [p, q] = score(); if (p === q) return toast('The adjusted score is tied. Review the four-pointers or undo the adjustment to keep the game result.', 1); live = false; if (close) shut(); S.pend = null; if (G.ct) { G.fours = tally(); G.foeFours = tally(1); } finish(G, p, q, null, 1.5, G.ct ? withFours(G, R, G.fours, G.foeFours) : R, { asked: 1, sudden, closing: close ? closing : how === 'close' ? shut() : null }); };
   A.endclose = () => pay(true); A.endstay = () => pay(false); if (how === 'close') shut(); else if (how === 'ask') api('info').then(i => { if (!i.running && live && $('#fq2')) $('#fq2').innerHTML = say.no; }).catch(() => { });
   const go1 = $('#fq2 .go'); if (go1) go1.focus({ preventScroll: true }); const [p0, q0] = score(); if (p0 > q0 && !calm()) $('#fx').insertAdjacentHTML('afterbegin', confetti()); Snd.play(p0 > q0 ? 'level-up-overlay' : 'overlay-box-reveal-card-comes-back-lands', { v: .45, len: 2.5 });
 }

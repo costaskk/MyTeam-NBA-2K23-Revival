@@ -211,7 +211,7 @@ const hostFor = m => m.k === 'dom' && m.t % 100 === S.host ? (S.host + 1) % 30 :
 const awayFor = m => m.k === 'dom' ? m.t % 100 : [28, 4, 1].find(t => t !== hostFor(m));
 const CTCOURT = 202;   // row of the Clutch Time arena in the game's own arena table
 const ttFill = L => pickBy(dayNo(), ALL.filter(c => c.o <= 74 && c.r >= 0 && !L.some(x => x.n === c.n)), 7);   // seven low cards, so the six chosen ones lead the list on the Blacktop screen
-const gameJob = (G, id, x) => Object.assign(G.size === 3 ? { id, mode: 'tt', left: 0, right: 0, me: G.me.cards.map(c => c.n), opp: G.opp.cards.map(c => c.n) } : { id, mode: G.ct ? 'ct' : '', qlen: G.ql, left: awayFor(G.m), right: hostFor(G.m), me: ((S.pend && S.pend.id === id && S.pend.me) || lineFor(G.m.k)).map(i => BY[i]).filter(Boolean).map(c => c.n), opp: G.opp.cards.map(c => c.n) }, { diff: G.lv, lineup: G.me.cards.map(c => ({id:c.id,n:c.n})) }, x || {});
+const gameJob = (G, id, x) => Object.assign(G.size === 3 ? { id, mode: 'tt', left: 0, right: 0, me: G.me.cards.map(c => c.n), opp: G.opp.cards.map(c => c.n) } : { id, mode: G.ct ? 'ct' : '', qlen: G.ql, left: awayFor(G.m), right: hostFor(G.m), me: ((S.pend && S.pend.id === id && S.pend.me) || lineFor(G.m.k)).map(i => BY[i]).filter(Boolean).map(c => c.n), opp: G.opp.cards.map(c => c.n) }, { diff: G.lv, lineup: G.me.cards.map(c => ({id:c.id,n:c.n})), foes: G.opp.cards.map(c => ({id:c.id,n:c.n})) }, x || {});
 async function startGameReader(G,id,options){
   const job=gameJob(G,id,options);
   job.cardNames=await Portraits.present(G,id);
@@ -328,7 +328,7 @@ function finish(G, a, b, g, mul, real, x = {}) {
 
 // A box score read from the game: teams[0] is mine. Rows carry the names exactly as the game prints them, "J. Embiid".
 function realBox(G, R) {
-  return `<div class="grid g2 mt">${R.map((L, i) => `<div style="overflow:auto"><h3>${esc((i ? G.opp : G.me).name)}</h3><table><tr><th>Player</th><th>MIN</th><th>PTS</th><th>REB</th><th>AST</th><th>STL</th><th>BLK</th><th>FG</th><th>3P</th>${i || !G.fours?.n ? '' : '<th>4P</th>'}</tr>${L.map(x => `<tr><td><span class="who">${mini(Missions.matchPlayer((i ? G.opp : G.me).cards, x))}${esc(x.n)}</span></td><td>${x.min}</td><td>${x.pts}</td><td>${x.reb}</td><td>${x.ast}</td><td>${x.stl}</td><td>${x.blk}</td><td>${esc(x.fg)}</td><td>${esc(x.tp)}</td>${i || !G.fours?.n ? '' : `<td>${x.fp || 0}</td>`}</tr>`).join('') || '<tr><td colspan="9">Not read</td></tr>'}</table></div>`).join('')}</div>`;
+  return `<div class="grid g2 mt">${R.map((L, i) => `<div style="overflow:auto"><h3>${esc((i ? G.opp : G.me).name)}</h3><table><tr><th>Player</th><th>MIN</th><th>PTS</th><th>REB</th><th>AST</th><th>STL</th><th>BLK</th><th>FG</th><th>3P</th>${G.fours?.n || G.foeFours?.n ? '<th>4P</th>' : ''}</tr>${L.map(x => `<tr><td><span class="who">${mini(Missions.matchPlayer((i ? G.opp : G.me).cards, x))}${esc(x.n)}</span></td><td>${x.min}</td><td>${x.pts}</td><td>${x.reb}</td><td>${x.ast}</td><td>${x.stl}</td><td>${x.blk}</td><td>${esc(x.fg)}</td><td>${esc(x.tp)}</td>${G.fours?.n || G.foeFours?.n ? `<td>${x.fp || 0}</td>` : ''}</tr>`).join('') || '<tr><td colspan="9">Not read</td></tr>'}</table></div>`).join('')}</div>`;
 }
 
 document.addEventListener('visibilitychange', () => { if (!document.hidden && follow.now && S.pend) follow.now(); });

@@ -10,7 +10,7 @@ using System.Threading;
 // The screen on the arena wall: "33 PIPPEN 0 1 0 0 0" for five players a side, under the heading PTS AST RB FL BL.
 // The letters are too small for Windows' text recognition, so names are compared with the names of the ten players on the court.
 public class Wall {
-  public class Row { public int Name; public double Fit, Next, Y; public int[] Cell = new int[5]; public double[] Sure = new double[5]; public bool Mine; }
+  public class Row { public int Name; public double Fit, Next, Y; public int[] Cell = new int[5]; public double[] Sure = new double[5]; public bool Mine; public double X; }
   static readonly Dictionary<char, string[]> F = new Dictionary<char, string[]>();
   static void Add(string c, string rows) { F[c[0]] = rows.Split(' '); }
   static Wall() {
@@ -79,7 +79,7 @@ public class Wall {
         if (!ok || Math.Abs(c[i + 1].X - c[i].X - pitch) > pitch * .3) continue;
         int top = H, foot = 0; double tall = 0; for (int k = 0; k < 5; k++) { top = Math.Min(top, c[i + k].Y0); foot = Math.Max(foot, c[i + k].Y1); tall = Math.Max(tall, c[i + k].Y1 - c[i + k].Y0); }
         if (top <= 0 || foot >= H || foot - top > tall * 1.35) continue; for (int k = 0; k < 5; k++) if (c[i + k].Y1 - c[i + k].Y0 < tall * .72 || c[i + k].X1 - c[i + k].X0 > pitch * .95) ok = false; if (!ok) continue;
-        Row r = new Row(); r.Y = (top + foot) / 2.0 / H; if (!Who(c[i].X, pitch, top, foot, mine, other, r)) continue;
+        Row r = new Row(); r.X = c[i].X / W; r.Y = (top + foot) / 2.0 / H; if (!Who(c[i].X, pitch, top, foot, mine, other, r)) continue;
         for (int k = 0; k < 5; k++) Digits(c[i + k], r, k);
         o.Add(r); i += 4;
       }
@@ -129,7 +129,7 @@ public class Tally {
 // Where the player with the ball stands. The game marks the player the owner controls with a yellow bar under a red ring,
 // and the Clutch Time court has a thin green line four points out.
 public class Spot {
-  public long T; public bool Seen; public double X, Y, Bar; public int Side = -1; public int Panel;   // Side: 1 behind the green line, 0 in front of it, -1 unknown
+  public long T; public bool Seen; public double X, Y, Bar; public int Side = -1; public int Panel; public double Fit; public int Hit, Clear;   // Side: 1 behind the green line, 0 in front of it, -1 unknown
   static bool Yellow(byte[] p, int i) { int b = p[i], g = p[i + 1], r = p[i + 2]; return r > 98 && g > 84 && b < 100 && r - b > 62 && g - b > 52 && Math.Abs(r - g) < 38; }
   static int Green(byte[] p, int i) { return p[i + 1] - Math.Max(p[i], p[i + 2]); }
   // p: the whole window, 1280 by 720, 4 bytes per pixel.
@@ -156,21 +156,36 @@ public class Spot {
       if (v * w > score) { score = v * w; s.Seen = true; s.Bar = w; s.X = cx; s.Y = y - w * .29; } y += n - 1;
     }
   }
-  // Follows several lines from the feet towards the far basket and looks for the thin green line.
-  static int Behind(byte[] p, int W, int H, Spot s) {
-    double[] off = { -2.4, -1.7, -1.1, 1.1, 1.7, 2.4 }; int hit = 0, clear = 0; double hoopY = H * .185, run = Math.Max(1, s.Y - hoopY);
-    if (run < 30) return 0; double last = -1;
+  // Follows several lines from the feet towards the far basket and looks for the thin green line. Seeing it says more than not
+  // seeing it: players, the letters on the floor and the basket's stand hide it here and there.
+  // At the sides the line runs so steeply that a look ahead starts in front of it. Then the ground just behind him is looked at too.
+  static int Behind(byte[] p, int W, int H, Spot s) { int a = Behind(p, W, H, s, 0), hit = s.Hit, clear = s.Clear; if (a == 1 || hit > 3) return a; int b = Behind(p, W, H, s, 1.1); if (s.Hit > 3) return b; s.Hit = hit; s.Clear = clear; return a; }
+  static int Behind(byte[] p, int W, int H, Spot s, double from) {
+    double[] off = { -3, -2.6, -2.2, -1.8, -1.45, -1.1, 1.1, 1.45, 1.8, 2.2, 2.6, 3 }; int hit = 0, clear = 0; double hoopY = H * .185, run = Math.Max(1, s.Y - hoopY);
+    if (run < 30) return 0; List<double[]> at = new List<double[]>();
     foreach (double o in off) {
-      double x0 = s.X + o * s.Bar, x1 = W * .47 + (x0 - W * .47) * .25, y0 = s.Y, len = Math.Sqrt((x1 - x0) * (x1 - x0) + run * run); if (x0 < 6 || x0 > W - 6) continue;
-      int streak = 0, floor = 0, seen = 0; double found = -1; int before = -99;
+      double x0 = s.X + o * s.Bar, x1 = W * .47 + (x0 - W * .47) * .25, back = Math.Min(s.Bar * from, H - 4 - s.Y), y0 = s.Y + back, len = Math.Sqrt((x1 - x0) * (x1 - x0) + (run + back) * (run + back)); if (x0 < 6 || x0 > W - 6) continue;
+      int streak = 0, floor = 0, seen = 0; int found = 0, before = -99;
       for (double d = 0; d < len; d += .5) {
-        int x = (int)(x0 + (x1 - x0) * d / len), y = (int)(y0 - run * d / len); if (x < 3 || x >= W - 3 || y < 60) break; int e = Green(p, (y * W + x) * 4), i = (y * W + x) * 4;
+        int x = (int)(x0 + (x1 - x0) * d / len), y = (int)(y0 - (run + back) * d / len); if (x < 3 || x >= W - 3 || y < 60) break; int e = Green(p, (y * W + x) * 4), i = (y * W + x) * 4;
         if (e < -6 && p[i + 2] > 120) floor++; seen++;
-        if (e > 14 && p[i + 1] > 105) streak++; else { if (streak >= 2 && streak <= 18 && d - before > 8 && found < 0 && Thin(p, W, H, x, y + streak / 4)) found = y; if (streak > 18) before = (int)d; streak = 0; }
+        if (e > 14 && p[i + 1] > 105) streak++; else { if (streak >= 2 && streak <= 18 && d - before > 8 && Thin(p, W, H, x, y + streak / 4)) { found++; at.Add(new double[] { x, y, o }); } if (streak > 18) before = (int)d; streak = 0; }
       }
-      if (seen > 0 && floor > seen * .2) { if (found >= 0) { if (last < 0 || Math.Abs(found - last) < s.Bar * 1.1 + 12) hit++; last = found; } else clear++; }
+      if (found == 0 && floor > seen * .72) clear++;
     }
-    if (hit >= 3 && hit > clear) return 1; if (clear >= 3 && clear > hit) return 0; return -1;
+    double[] pa = null; double slope = 0;
+    // The hits have to lie on one flat line. The largest set that does counts.
+    foreach (double[] a in at) foreach (double[] b in at) { if (b[0] - a[0] < s.Bar * .6) continue; double k = (b[1] - a[1]) / (b[0] - a[0]); if (Math.Abs(k) > .75) continue; int n = 0; double was = -99; foreach (double[] c in at) if (c[2] != was && Math.Abs(c[1] - a[1] - k * (c[0] - a[0])) < s.Bar * .1 + 4) { n++; was = c[2]; } if (n > hit) { hit = n; pa = a; slope = k; } }
+    s.Hit = hit; s.Clear = clear; if (clear >= 4 && clear > hit * 2.5) return 0; if (hit < 4) return -1;
+    // A line beside him counts only if it passes behind his feet as well: where is it at his place? With hits on both sides the bend is known too.
+    List<double[]> on = new List<double[]>(); bool left = false, right = false; foreach (double[] c in at) if (Math.Abs(c[1] - pa[1] - slope * (c[0] - pa[0])) < s.Bar * .1 + 4) { on.Add(c); if (c[0] < s.X) left = true; else right = true; }
+    double ly = Bend(on, s.X, left && right && on.Count >= 5); double gap = s.Y - ly, sure = s.Bar * .06 + 1; return gap > sure ? 1 : gap < -sure ? 0 : -1;
+  }
+  // Least squares through the points, straight or with a bend, read at x.
+  static double Bend(List<double[]> q, double x, bool bend) {
+    double n = q.Count, a = 0, b = 0, c = 0, d = 0, e = 0, f = 0, g = 0; foreach (double[] z in q) { double u = (z[0] - x) / 100, v = z[1]; a += u; b += u * u; c += u * u * u; d += u * u * u * u; e += v; f += u * v; g += u * u * v; }
+    double k = n * b - a * a, line = Math.Abs(k) < 1e-6 ? e / n : (e * b - a * f) / k; if (!bend) return line;
+    double det = n * (b * d - c * c) - a * (a * d - c * b) + b * (a * c - b * b); if (Math.Abs(det) < 1e-3) return line; double r = (e * (b * d - c * c) - a * (f * d - c * g) + b * (f * c - b * g)) / det; return Math.Abs(r - line) < 40 ? r : line;
   }
   // The four-point line runs on to both sides at nearly the same height. Letters on the floor do not.
   static bool Thin(byte[] p, int W, int H, int x, int y) {
@@ -184,11 +199,69 @@ public class Spot {
     int h = 17; for (int c = 0; c < 16; c++) { int s = 0; for (int x = 512 + c * 16; x < 526 + c * 16; x++) for (int y = 60; y < 76; y++) { int i = (y * W + x) * 4; if (Math.Max(p[i + 1], p[i + 2]) > 110) s++; } h = h * 31 + s / 28; }
     return h == 0 ? 1 : h;
   }
+  // ---- the opponent with the ball: a thin grey ring under his feet. It is a neutral grey, which the court has nowhere else in that shape. ----
+  static readonly double[] CosA = new double[48], SinA = new double[48];
+  static Spot() { for (int i = 0; i < 48; i++) { CosA[i] = Math.Cos(i * Math.PI / 24); SinA[i] = Math.Sin(i * Math.PI / 24); } }
+  static bool Grey(byte[] p, int i) { int b = p[i], g = p[i + 1], r = p[i + 2], hi = Math.Max(b, Math.Max(g, r)), lo = Math.Min(b, Math.Min(g, r)); return lo > 104 && hi < 214 && hi - lo < 27 && b <= r + 8; }
+  public static Spot LookFoe(byte[] p, int W, int H, long t) { Spot s = new Spot(); s.T = t; FindRing(p, W, H, s); if (s.Seen) { s.Side = Behind(p, W, H, s); s.Tag = Cut(p, W, H, (int)s.X - TagW / 2, (int)s.Foot - 3); } return s; }
+  // His name stands right under the ring.
+  public const int TagW = 180, TagH = 32; public byte[] Tag; public double Foot;
+  static byte[] Cut(byte[] p, int W, int H, int x0, int y0) { byte[] o = new byte[TagW * TagH * 4]; for (int y = 0; y < TagH; y++) for (int x = 0; x < TagW; x++) { int a = x0 + x, b = y0 + y, i = (y * TagW + x) * 4; o[i + 3] = 255; if (a < 0 || b < 0 || a >= W || b >= H) continue; int q = (b * W + a) * 4; o[i] = p[q]; o[i + 1] = p[q + 1]; o[i + 2] = p[q + 2]; } return o; }
+  static bool Ink(byte[] m, int W, int H, double x, double y, int r) { int a = (int)Math.Round(x), b = (int)Math.Round(y); if (a < r || b < r || a >= W - r || b >= H - r) return false; for (int v = -r; v <= r; v++) for (int u = -r; u <= r; u++) if (m[(b + v) * W + a + u] != 0) return true; return false; }
+  // Share of the ring that is there, minus ink where a ring has none. o: how many of its eight parts are there.
+  static double RingFit(byte[] m, int W, int H, double cx, double cy, double rx, double ry, double tilt, out int o) {
+    double c = Math.Cos(tilt), s = Math.Sin(tilt); int hit = 0, off = 0; int[] part = new int[8];
+    for (int i = 0; i < 48; i++) {
+      double u = CosA[i] * rx, v = SinA[i] * ry; if (Ink(m, W, H, cx + u * c - v * s, cy + u * s + v * c, 1)) { hit++; part[i / 6]++; }
+      double k = 1 + 9 / rx, q = 1 + 9 / ry; if (Ink(m, W, H, cx + u * k * c - v * q * s, cy + u * k * s + v * q * c, 1)) off++; k = 1 - 9 / rx; q = 1 - 9 / ry; if (Ink(m, W, H, cx + u * k * c - v * q * s, cy + u * k * s + v * q * c, 1)) off++;
+    }
+    o = 0; foreach (int n in part) if (n >= 3) o++; return (hit - off * .4) / 48.0;
+  }
+  public static bool Black;   // only for old pictures of a game whose floor was missing
+  static bool Floor(byte[] p, int i) { if (Black) return p[i] < 26 && p[i + 1] < 26 && p[i + 2] < 26; return Green(p, i) < -6 && p[i + 2] > 120 && p[i + 2] - p[i] > 24 && p[i + 2] - p[i + 1] < 62; }
+  // How much of the ground just outside the ring is court.
+  static double Ground(byte[] p, int W, int H, double[] q) {
+    double c = Math.Cos(q[4]), s = Math.Sin(q[4]); int n = 0, k = 0; foreach (double z in new double[] { 1.24, 1.45 }) for (int i = 0; i < 48; i += 2) { double u = CosA[i] * q[2] * z, v = SinA[i] * q[3] * z; int x = (int)(q[0] + u * c - v * s), y = (int)(q[1] + u * s + v * c); if (x < 0 || y < 0 || x >= W || y >= H) continue; n++; if (Floor(p, (y * W + x) * 4)) k++; } return n < 12 ? 0 : (double)k / n;
+  }
+  static double Inside(byte[] p, int W, int H, double[] q) { int n = 0, k = 0; foreach (double z in new double[] { .3, .55, .78 }) for (int i = 0; i < 48; i += 3) { int x = (int)(q[0] + CosA[i] * q[2] * z), y = (int)(q[1] + SinA[i] * q[3] * z); if (x < 0 || y < 0 || x >= W || y >= H) continue; n++; if (Floor(p, (y * W + x) * 4)) k++; } return n == 0 ? 0 : (double)k / n; }
+  static void FindRing(byte[] p, int W, int H, Spot s) {
+    const int Top = 120; byte[] m = new byte[W * H]; int[] sum = new int[(W + 1) * (H + 1)];
+    for (int y = 0; y < H; y++) { int row = 0; for (int x = 0; x < W; x++) { bool k = y >= Top && !(y > 560 && x > 1020) && Grey(p, (y * W + x) * 4); if (k) { m[y * W + x] = 1; row++; } sum[(y + 1) * (W + 1) + x + 1] = sum[y * (W + 1) + x + 1] + row; } }
+    // Shirts and shoes are areas, a ring is a line.
+    List<int> ink = new List<int>(); byte[] n = new byte[W * H];
+    for (int y = Top; y < H - 8; y++) for (int x = 8; x < W - 8; x++) { if (m[y * W + x] == 0) continue; int a = sum[(y + 7) * (W + 1) + x + 7] - sum[(y - 6) * (W + 1) + x + 7] - sum[(y + 7) * (W + 1) + x - 6] + sum[(y - 6) * (W + 1) + x - 6]; if (a >= 12 && a <= 88) { n[y * W + x] = 1; if (((x + y) & 1) == 0) ink.Add(y * W + x); } }
+    if (ink.Count < 30) return; if (ink.Count > 9000) { List<int> l = new List<int>(); int st = ink.Count / 9000 + 1; for (int i = 0; i < ink.Count; i += st) l.Add(ink[i]); ink = l; }
+    int cw = W / 5 + 2, ch = H / 5 + 2; int[] acc = new int[cw * ch]; List<double[]> top = new List<double[]>();
+    for (double w = 46; w < 172; w *= 1.11) foreach (double r in new double[] { .40, .50, .62 }) {
+      Array.Clear(acc, 0, acc.Length); double rx = w / 2, ry = rx * r;
+      for (int i = 0; i < 48; i += 2) { int dx = (int)Math.Round(CosA[i] * rx), dy = (int)Math.Round(SinA[i] * ry); foreach (int q in ink) { int x = q % W + dx, y = q / W + dy; if (x < 0 || y < Top || x >= W || y >= H) continue; acc[y / 5 * cw + x / 5]++; } }
+      int a1 = 0, b1 = 0; for (int i = 0; i < acc.Length; i++) if (acc[i] > acc[a1]) a1 = i; for (int i = 0; i < acc.Length; i++) if (acc[i] > acc[b1] && (Math.Abs(i % cw - a1 % cw) > 6 || Math.Abs(i / cw - a1 / cw) > 6)) b1 = i;
+      foreach (int k in new int[] { a1, b1 }) top.Add(new double[] { acc[k] / w, k % cw * 5 + 2, k / cw * 5 + 2, rx, ry });
+    }
+    top.Sort(delegate(double[] a, double[] b) { return b[0].CompareTo(a[0]); }); double best = 0;
+    for (int i = 0; i < top.Count && i < 40; i++) {
+      double[] q = { top[i][1], top[i][2], top[i][3], top[i][4], 0 }; int o; double f = RingFit(n, W, H, q[0], q[1], q[2], q[3], 0, out o); double[] step = { 4, 4, 4, 3, .09 };
+      for (int round = 0; round < 4; round++) { bool moved = true; for (int loop = 0; loop < 5 && moved; loop++) { moved = false; for (int d = 0; d < 5; d++) foreach (int g in new int[] { -1, 1 }) { double[] z = (double[])q.Clone(); z[d] += g * step[d]; if (z[2] < 20 || z[3] < z[2] * .3 || z[3] > z[2] * .8 || Math.Abs(z[4]) > .35) continue; int e; double v = RingFit(n, W, H, z[0], z[1], z[2], z[3], z[4], out e); if (v > f + 1e-9) { f = v; q = z; o = e; moved = true; } } } for (int d = 0; d < 5; d++) step[d] *= .6; }
+      if (f <= best || f < .60 || o < 5) continue; double land = Ground(p, W, H, q); if (land > .5 && Inside(p, W, H, q) > .3) { best = f; s.Seen = true; s.X = q[0]; s.Y = q[1]; s.Bar = q[2] * 2; s.Fit = f; s.Foot = q[1] + q[3]; }
+    }
+  }
 }
 // The last seconds of play. Judge says whether the shot that changed the score at time t came from behind the four-point line.
 public class Trail {
   readonly List<Spot> L = new List<Spot>(); public int Frames, Seen;
   public void Add(Spot s) { lock (L) { L.Add(s); Frames++; if (s.Seen) Seen++; while (L.Count > 90) L.RemoveAt(0); } }
+  // The same for a shot of the other team. The game shows no release for it, so the last second the ring was seen on the shooter counts:
+  // it is with him until the ball is on its way. A wrong four would cost the owner a point, so the pictures have to agree more clearly.
+  public string JudgeFoe(long t, long gap, out string why, out Spot key) {
+    key = null; lock (L) {
+      if (gap >= 2600) { why = "the scoreboard was away for " + gap + " ms"; return ""; }
+      long end = 0; foreach (Spot s in L) if (s.Seen && s.T >= t - 4600 && s.T <= t - 1200) end = s.T; if (end == 0) { why = "no ring seen"; return ""; }
+      int far = 0, near = 0, blind = 0; foreach (Spot s in L) { if (!s.Seen || s.T < end - 1300 || s.T > end) continue; if (s.Side == 1) far++; else if (s.Side == 0) near++; else blind++; key = s; }
+      why = "ring last seen " + (t - end) + " ms before, behind the line " + far + ", in front " + near + ", unclear " + blind; int n = far + near;
+      if (n < 2) return ""; if (far >= 2 && far >= n * .75) return "four"; if (near >= n * .6) return "three"; return "";
+    }
+  }
+  public List<Spot> Tags(long from, long to) { lock (L) { List<Spot> o = new List<Spot>(); foreach (Spot s in L) if (s.Seen && s.Tag != null && s.T >= from && s.T <= to) o.Add(s); return o; } }
   // gap: how long the scoreboard was out of sight before it changed. Then only a release that was seen tells when the shot went up.
   public string Judge(long t, long gap, out string why) {
     lock (L) {
@@ -231,14 +304,14 @@ public static class Cam {
 }
 // Looks at the court five times a second in its own thread, so reading text never makes it miss a shot.
 public class Lookout {
-  public readonly Trail Trail = new Trail(); public byte[] Snap; public long SnapAt; public string Error = ""; volatile bool stop; readonly int pid; int panel;
+  public readonly Trail Trail = new Trail(), Foe = new Trail(); public byte[] Snap, FoeSnap; public long SnapAt, FoeAt; public string Error = ""; volatile bool stop; readonly int pid; int panel;
   public Lookout(int gamePid) { pid = gamePid; }
   public static long Now() { return (DateTime.UtcNow.Ticks - 621355968000000000L) / 10000; }
   public void Start() { Thread t = new Thread(Run); t.IsBackground = true; t.Priority = ThreadPriority.BelowNormal; t.Start(); }
   public void Stop() { stop = true; }
   void Run() {
     while (!stop) {
-      long a = Now(); try { IntPtr h = Cam.Front(pid); int[] z; if (h != IntPtr.Zero) { byte[] p = Cam.Grab(h, 0, 0, 1, 1, 1280, 720, out z); if (p != null) { Spot s = Spot.Look(p, 1280, 720, a); Trail.Add(s); if (s.Panel != 0 && s.Panel != panel) { Snap = p; SnapAt = a; } panel = s.Panel; } } } catch (Exception e) { Error = e.Message; }
+      long a = Now(); try { IntPtr h = Cam.Front(pid); int[] z; if (h != IntPtr.Zero) { byte[] p = Cam.Grab(h, 0, 0, 1, 1, 1280, 720, out z); if (p != null) { Spot s = Spot.Look(p, 1280, 720, a); Trail.Add(s); if (s.Panel != 0 && s.Panel != panel) { Snap = p; SnapAt = a; } panel = s.Panel; Spot f = Spot.LookFoe(p, 1280, 720, a); Foe.Add(f); if (f.Seen) { FoeSnap = p; FoeAt = a; } } } } catch (Exception e) { Error = e.Message; }
       int left = 190 - (int)(Now() - a); Thread.Sleep(Math.Max(60, left));
     }
   }
@@ -253,23 +326,49 @@ function Get-WallNames([string]$Name) {
   @($w[-1], ($w[1..($w.Count - 1)] -join ' ')) | Select-Object -Unique
 }
 function New-WallList($Players) { $n = @(); $id = @(); foreach ($p in @($Players)) { if (-not $p.n) { continue }; foreach ($a in @(Get-WallNames $p.n)) { $n += $a; $id += [string]$p.id } }; @{ n = [string[]]$n; id = $id } }
-# Rows of one look at the wall. Players the job does not know are left out, and so is a surname that both of my players share.
-function Add-WallRows($Rows, $Mine, $Tally, [long]$Ms) {
+# Which team a row belongs to. A surname both teams have goes to the half of the screen where the other names of that team stand.
+function Set-WallSides($Rows, $Mine, $Theirs) {
+  $n = $Mine.n.Count; $x = @{ mine = @(); foe = @() }; $open = @()
+  foreach ($r in $Rows) { $name = if ($r.Mine) { $Mine.n[$r.Name] } else { $Theirs.n[$r.Name - $n] }; if ($name -in $Mine.n -and $name -in $Theirs.n) { $open += @{ r = $r; name = $name } } elseif ($r.Mine) { $x.mine += $r.X } else { $x.foe += $r.X } }
+  foreach ($q in $open) { $a = if ($x.mine.Count) { [math]::Abs($q.r.X - ($x.mine | Measure-Object -Average).Average) } else { $null }; $b = if ($x.foe.Count) { [math]::Abs($q.r.X - ($x.foe | Measure-Object -Average).Average) } else { $null }
+    if ($null -eq $a -and $null -eq $b) { $q.r.Name = -1; continue }; $mineIt = if ($null -eq $a) { $b -gt .12 } elseif ($null -eq $b) { $a -lt .12 } else { $a -lt $b }
+    $q.r.Mine = $mineIt; $q.r.Name = if ($mineIt) { [array]::IndexOf($Mine.n, $q.name) } else { $n + [array]::IndexOf($Theirs.n, $q.name) } }
+}
+# Rows of one look at the wall. Players the job does not know are left out, and so is a surname that two of one team share.
+function Add-WallRows($Rows, $Mine, $Tally, [long]$Ms, $Foes = $null) {
+  if ($Foes) {
+    # The other team's rows as if they were the only ones, with keys of their own.
+    $k = $Mine.n.Count; $own = @{ n = $Foes.n; id = @($Foes.id | ForEach-Object { if ($_) { "o:$_" } else { '' } }) }; $theirs = @($Rows | Where-Object { -not $_.Mine -and $_.Name -ge $k } | ForEach-Object { [pscustomobject]@{ Mine = $true; Name = $_.Name - $k; Cell = $_.Cell; Sure = $_.Sure } })
+    return Add-WallRows $theirs $own $Tally $Ms
+  }
   $new = $false; $keys = 'pts', 'ast', 'reb', 'pf', 'blk'
   foreach ($r in $Rows) {
-    if (-not $r.Mine) { continue }; $name = $Mine.n[$r.Name]; $ids = @(for ($i = 0; $i -lt $Mine.n.Count; $i++) { if ($Mine.n[$i] -eq $name) { $Mine.id[$i] } }) | Select-Object -Unique; if (@($ids).Count -ne 1 -or -not @($ids)[0]) { continue }
+    if (-not $r.Mine -or $r.Name -lt 0) { continue }; $name = $Mine.n[$r.Name]; $ids = @(for ($i = 0; $i -lt $Mine.n.Count; $i++) { if ($Mine.n[$i] -eq $name) { $Mine.id[$i] } }) | Select-Object -Unique; if (@($ids).Count -ne 1 -or -not @($ids)[0]) { continue }
     for ($k = 0; $k -lt 5; $k++) { if ($Tally.See("$(@($ids)[0])/$($keys[$k])", $r.Cell[$k], $r.Sure[$k], $Ms, $(if ($k) { 1 } else { 4 }))) { $new = $true } }
   }
   $new
 }
 
 # ---------- the second process: auto.ps1 -Role stats ends up here, with its window and text functions already loaded ----------
-$script:Seq = 0; $script:Judged = @{}; $script:ByPlay = @{}; $script:StripPts = @{}
-# The strip under the players named a scorer. The newest basket of my side that has no name yet is that player's.
-function Set-Scorer([string]$Id, [int]$Pts, [long]$Now) {
-  $was = 0; if ($script:StripPts.ContainsKey($Id)) { $was = $script:StripPts[$Id] }; if ($Pts -le $was) { return $false }
-  $script:StripPts[$Id] = $Pts; $q = @($script:Plays | Where-Object { $_.side -eq 'home' -and -not $script:ByPlay.ContainsKey([int]$_.n) -and $_.t -le $Now -and $Now - $_.t -lt 9000 }); if (-not $q.Count) { return $false }
-  $p = $q[-1]; if ($p.pts -gt $Pts - $was -and $was) { return $false }; $script:ByPlay[[int]$p.n] = $Id; $true
+$script:Seq = 0; $script:Judged = @{}; $script:ByPlay = @{}; $script:ByTag = @{}; $script:StripPts = @{}
+# The strip under the players named a scorer. The newest basket of that side that has no name yet is that player's.
+function Set-Scorer([string]$Id, [int]$Pts, [long]$Now, [string]$Side = 'home') {
+  $was = 0; $key = "$Side/$Id"; if ($script:StripPts.ContainsKey($key)) { $was = $script:StripPts[$key] }; if ($Pts -le $was) { return $false }
+  $script:StripPts[$key] = $Pts; $q = @($script:Plays | Where-Object { $_.side -eq $Side -and -not $script:ByPlay.ContainsKey([int]$_.n) -and $_.t -le $Now -and $Now - $_.t -lt 9000 }); if (-not $q.Count) { return $false }
+  $p = $q[-1]; if ($p.pts -gt $Pts - $was -and $was) { return $false }; $n = [int]$p.n; $script:ByPlay[$n] = $Id
+  # The ring was on somebody else, so where it was says nothing about this shot.
+  if ($Side -eq 'away' -and $script:ByTag[$n] -and $script:ByTag[$n] -ne $Id) { if ($script:Judged[$n] -eq 'four') { $script:Judged[$n] = 'unsure'; Write-Log "shot $n`: the ring was on $($script:FoeNames[$script:ByTag[$n]]), $($script:FoeNames[$Id]) scored, so it is no four" }; $script:ByTag.Remove($n) }
+  $true
+}
+# The name under the ring. Words: what was read there.
+function Find-Tag($Words, $Foes) {
+  $hit = @(); foreach ($w in @($Words)) { $p = Get-Plain $w.t; if ($p.Length -lt 3) { continue }; for ($i = 0; $i -lt $Foes.n.Count; $i++) { $n = Get-Plain $Foes.n[$i]; if ($Foes.id[$i] -and ($p -eq $n -or ($n.Length -ge 5 -and (Get-Edit $p $n) -le 1))) { $hit += $Foes.id[$i] } } }
+  $hit = @($hit | Select-Object -Unique); if ($hit.Count -eq 1) { $hit[0] } else { '' }
+}
+function Read-Tag($Spots, $Foes) {
+  $votes = @{}; foreach ($s in @($Spots | Select-Object -Last 4)) { $b = $null; $z = $null; try { $b = New-Object Drawing.Bitmap ([Spot]::TagW), ([Spot]::TagH), ([Drawing.Imaging.PixelFormat]::Format32bppArgb); $d = $b.LockBits((New-Object Drawing.Rectangle 0, 0, $b.Width, $b.Height), 'WriteOnly', 'Format32bppArgb'); [Runtime.InteropServices.Marshal]::Copy($s.Tag, 0, $d.Scan0, $s.Tag.Length); $b.UnlockBits($d)
+      $z = [Win]::Part($b, 0, 0, 1, 1, 4); $id = Find-Tag @(Read-Words $z 0 0 1 1) $Foes; if ($id) { $votes[$id] = 1 + [int]$votes[$id] } } catch {} finally { if ($z) { $z.Dispose() }; if ($b) { $b.Dispose() } } }
+  $top = @($votes.GetEnumerator() | Sort-Object Value -Descending); if ($top.Count -and ($top.Count -eq 1 -or $top[0].Value -gt $top[1].Value)) { $top[0].Key } else { '' }
 }
 function Save-LivePicture([byte[]]$Raw, [int]$W, [int]$H, [string]$Name) {
   try {
@@ -280,16 +379,19 @@ function Save-LivePicture([byte[]]$Raw, [int]$W, [int]$H, [string]$Name) {
   } catch {}
 }
 function Save-Stats($Watcher) {
-  $o = [ordered]@{ id = $script:St.id; seq = (++$script:Seq); at = [Lookout]::Now(); players = @{}; plays = @(); hot = $script:St.hot; src = $script:Src }
-  $ids = @($script:St.players.Keys) + @($script:ByPlay.Values) | Select-Object -Unique
+  $o = [ordered]@{ id = $script:St.id; seq = (++$script:Seq); at = [Lookout]::Now(); players = @{}; rivals = @{}; plays = @(); hot = $script:St.hot; src = $script:Src }
+  $side = @{}; foreach ($p in $script:Plays) { $side[[int]$p.n] = $p.side }; $named = { param($s) foreach ($n in @($script:ByPlay.Keys)) { if ($side[$n] -eq $s) { $script:ByPlay[$n] } } }
+  $ids = @($script:St.players.Keys) + @(& $named 'home') | Where-Object { $_ } | Select-Object -Unique
   foreach ($id in $ids) { $p = @{}; if ($script:St.players[$id]) { foreach ($k in @($script:St.players[$id].Keys)) { $p[$k] = $script:St.players[$id][$k] } }; $p.name = $script:PlayerNames[$id]; $o.players[$id] = $p }
-  foreach ($n in $script:PlayBook.Keys) { if ($script:Judged[$n] -or $script:ByPlay[$n]) { $o.plays += @{ n = $n; what = [string]$script:Judged[$n]; who = [string]$script:ByPlay[$n] } } }
+  $ids = @($script:St.rivals.Keys) + @(& $named 'away') | Where-Object { $_ } | Select-Object -Unique
+  foreach ($id in $ids) { $p = @{}; if ($script:St.rivals[$id]) { foreach ($k in @($script:St.rivals[$id].Keys)) { $p[$k] = $script:St.rivals[$id][$k] } }; $p.name = $script:FoeNames[$id]; $o.rivals[$id] = $p }
+  foreach ($n in $script:PlayBook.Keys) { $who = if ($script:ByPlay[$n]) { $script:ByPlay[$n] } else { $script:ByTag[$n] }; if ($script:Judged[$n] -or $who) { $o.plays += @{ n = $n; what = [string]$script:Judged[$n]; who = [string]$who } } }
   try { $f = Join-Path $Save 'auto_stats.json'; $t = "$f.tmp"; [IO.File]::WriteAllText($t, ($o | ConvertTo-Json -Depth 6 -Compress)); if ([IO.File]::Exists($f)) { [IO.File]::Copy($t, $f, $true); [IO.File]::Delete($t) } else { [IO.File]::Move($t, $f) } } catch {}
 }
 function Update-Plays($Feed) { foreach ($p in @($Feed)) { if (-not $p) { continue }; $n = [int]$p.n; if (-not $script:PlayBook.ContainsKey($n)) { $script:PlayBook[$n] = $p } }; $script:Plays = @($script:PlayBook.Keys | Sort-Object | ForEach-Object { $script:PlayBook[$_] }) }
 function Start-StatsLoop($Job, [int]$Parent) {
   Start-LiveRead $Job; $script:St.id = $Job.id; $script:Mode = $Job.mode; $script:PlayBook = @{}; $script:Plays = @(); $script:LivePics = 0; $script:Src = @{ strip = 0; wall = 0; box = 0 }
-  $mine = New-WallList @($Job.lineup | ForEach-Object { @{ n = $_.n; id = $_.id } }); $theirs = New-WallList @($Job.opp | ForEach-Object { @{ n = $_; id = '' } }); $tally = New-Object Tally
+  $mine = New-WallList @($Job.lineup | ForEach-Object { @{ n = $_.n; id = $_.id } }); $theirs = New-WallList $(if ($Job.foes) { @($Job.foes | ForEach-Object { @{ n = $_.n; id = $_.id } }) } else { @($Job.opp | ForEach-Object { @{ n = $_; id = '' } }) }); $tally = New-Object Tally
   $g = Get-Game; $eye = $null; if ($g -and $Job.mode -eq 'ct') { $eye = New-Object Lookout $g.Id; $eye.Start() }
   $stamp = ''; $state = ''; $bannerAt = 0; $wallAt = 0; $shownWall = 0; $shownStrip = 0; $told = @{}; $f = Join-Path $Save 'auto_status.json'
   Write-Log "stats reader started, $($mine.n.Count) names, shot tracking $([bool]$eye)"; Save-Stats $eye
@@ -303,19 +405,26 @@ function Start-StatsLoop($Job, [int]$Parent) {
     $b = $null; $z = $null
     try {
       $b = [Win]::Area($h, .34, .815, .66, .945); if ($b) { $z = [Win]::Part($b, 0, 0, 1, 1, $(if ($size[1] -ge 1300) { 2 } else { 3 })); $hit = Read-ScoreStrip @(Read-Words $z .34 .815 .32 .13)
-        if ($hit) { $script:Src.strip++; $new = $true; $null = Set-Scorer $hit.id $hit.pts $now; if ($shownStrip -lt 3) { $shownStrip++; Save-LivePicture ([Win]::Raw($b)) $b.Width $b.Height 'strip' } } }
+        if ($hit) { $script:Src.strip++; $new = $true; $null = Set-Scorer $hit.id $hit.pts $now $hit.side; if ($shownStrip -lt 3) { $shownStrip++; Save-LivePicture ([Win]::Raw($b)) $b.Width $b.Height 'strip' } } }
     } catch { if (-not $told.strip) { $told.strip = 1; Write-Log "strip: $($_.Exception.Message)" } } finally { if ($z) { $z.Dispose() }; if ($b) { $b.Dispose() } }
     # 2. the screen on the arena wall: points, assists, rebounds and blocks of the five on the court
     try {
       $d = $null; $raw = [Cam]::Grab($h, .27, 0, .76, .13, 0, 0, [ref]$d)
       if ($raw) { $rows = [Wall]::Read($raw, $d[0], $d[1], $size[1], $mine.n, $theirs.n); if ($rows.Count) {
-          $script:Src.wall += $rows.Count; if (Add-WallRows $rows $mine $tally $now) { $new = $true; foreach ($id in @($mine.id | Select-Object -Unique)) { foreach ($k in 'pts', 'reb', 'ast', 'blk') { $v = $tally.Get("$id/$k"); if (-not $v) { continue }; if ($k -eq 'pts' -and $null -ne $script:St.home -and $v -gt $script:St.home) { continue }; if (-not $script:St.players[$id]) { $script:St.players[$id] = @{ name = $script:PlayerNames[$id] } }; if ([int]$script:St.players[$id][$k] -lt $v) { $script:St.players[$id][$k] = $v } } }; Write-Log "wall: $(@($rows | Where-Object { $_.Mine } | ForEach-Object { $mine.n[$_.Name] + ' ' + ($_.Cell -join ' ') }) -join ', ')" }
+          $script:Src.wall += $rows.Count; Set-WallSides $rows $mine $theirs; $a1 = Add-WallRows $rows $mine $tally $now; $a2 = Add-WallRows $rows $mine $tally $now $theirs
+          if ($a2) { $new = $true; foreach ($id in @($theirs.id | Where-Object { $_ } | Select-Object -Unique)) { foreach ($k in 'pts', 'reb', 'ast', 'blk') { $v = $tally.Get("o:$id/$k"); if (-not $v -or ($k -eq 'pts' -and $null -ne $script:St.away -and $v -gt $script:St.away)) { continue }; if (-not $script:St.rivals[$id]) { $script:St.rivals[$id] = @{ name = $script:FoeNames[$id] } }; if ([int]$script:St.rivals[$id][$k] -lt $v) { $script:St.rivals[$id][$k] = $v } } } }
+          if ($a1) { $new = $true; foreach ($id in @($mine.id | Select-Object -Unique)) { foreach ($k in 'pts', 'reb', 'ast', 'blk') { $v = $tally.Get("$id/$k"); if (-not $v) { continue }; if ($k -eq 'pts' -and $null -ne $script:St.home -and $v -gt $script:St.home) { continue }; if (-not $script:St.players[$id]) { $script:St.players[$id] = @{ name = $script:PlayerNames[$id] } }; if ([int]$script:St.players[$id][$k] -lt $v) { $script:St.players[$id][$k] = $v } } }; Write-Log "wall: $(@($rows | Where-Object { $_.Mine } | ForEach-Object { $mine.n[$_.Name] + ' ' + ($_.Cell -join ' ') }) -join ', ')" }
           if ($rows.Count -ge 2 -and $shownWall -lt 6 -and $now - $wallAt -gt 40000) { $shownWall++; $wallAt = $now; Save-LivePicture $raw $d[0] $d[1] 'wall' } } }
     } catch { if (-not $told.wall) { $told.wall = 1; Write-Log "wall: $($_.Exception.Message)" } }
     # 3. the player panel at the top right
     if ($now -gt $bannerAt) { $bannerAt = $now + 1100; $b = $null; try { $b = [Win]::Shot($h); if ($b) { $k = $script:St.players | ConvertTo-Json -Depth 4 -Compress; Read-LiveBanner $b; if (($script:St.players | ConvertTo-Json -Depth 4 -Compress) -ne $k) { $new = $true } } } catch { if (-not $told.panel) { $told.panel = 1; Write-Log "panel: $($_.Exception.Message)" } } finally { if ($b) { $b.Dispose() } } }
-    # 4. threes from my side: where did the shooter stand? The game never puts four on the board at once, so a jump of four is two baskets.
-    if ($eye) { foreach ($p in $script:Plays) { $n = [int]$p.n; if ($p.side -ne 'home' -or $p.pts -notin 3, 4 -or $script:Judged.ContainsKey($n)) { continue }
+    # 4. threes of both sides: where did the shooter stand? The game never puts four on the board at once, so a jump of four is two baskets.
+    if ($eye) { foreach ($p in $script:Plays) { $n = [int]$p.n; if ($p.pts -notin 3, 4 -or $script:Judged.ContainsKey($n)) { continue }
+        if ($p.side -ne 'home') {
+          $why = ''; $key = $null; $v = $eye.Foe.JudgeFoe([long]$p.t, [long]$p.gap, [ref]$why, [ref]$key); if (-not $v) { $v = 'unsure' }; $who = ''; if ($key) { $who = Read-Tag $eye.Foe.Tags($key.T - 1300, $key.T) $theirs }
+          if ($who -and $script:ByPlay[$n] -and $script:ByPlay[$n] -ne $who) { if ($v -eq 'four') { $v = 'unsure' }; $why += ", but the ring was on $($script:FoeNames[$who])"; $who = '' }; if ($who) { $script:ByTag[$n] = $who }
+          $script:Judged[$n] = $v; $new = $true; Write-Log "their shot $n $($p.clk): $v ($why, name '$($script:FoeNames[$who])', $($eye.Foe.Seen) of $($eye.Foe.Frames) pictures with a ring)$($eye.Error)"
+          if ($eye.FoeSnap -and [math]::Abs($eye.FoeAt - $p.t) -lt 7000) { Save-LivePicture $eye.FoeSnap 1280 720 "foe_$v" }; continue }
         $why = ''; $v = $eye.Trail.Judge([long]$p.t, [long]$p.gap, [ref]$why); if (-not $v) { $v = 'unsure' }; $script:Judged[$n] = $v; $new = $true; Write-Log "shot $n $($p.clk): $v ($why, $($eye.Trail.Seen) of $($eye.Trail.Frames) pictures with a player)$($eye.Error)"
         if ($eye.Snap -and [math]::Abs($eye.SnapAt - $p.t) -lt 7000) { Save-LivePicture $eye.Snap 1280 720 "shot_$v" } } }
     if ($new) { Save-Stats $eye }

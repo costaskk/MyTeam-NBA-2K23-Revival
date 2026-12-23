@@ -60,7 +60,7 @@
 .price.tok{display:flex;align-items:center;justify-content:center;gap:7px}.price.tok img{width:19px}.price.ok{display:block;text-align:center}
 @keyframes rise{from{opacity:0}}
 /* live page totals */
-.lg-team{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin:4px 0 16px}.lg-team>div{min-width:104px;padding:9px 16px;border-radius:14px;text-align:center;background:#0a0b1a99;border:1px solid var(--hair)}.lg-team b{display:block;font:800 28px/1 var(--disp);font-variant-numeric:tabular-nums}.lg-team span{font-size:13px;color:var(--dim)}
+.lg-team{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin:4px 0 16px}.lg-team>div{min-width:104px;padding:9px 16px;border-radius:14px;text-align:center;background:#0a0b1a99;border:1px solid var(--hair)}.lg-team b{display:block;font:800 28px/1 var(--disp);font-variant-numeric:tabular-nums}.lg-team span{font-size:13px;color:var(--dim)}.lg-team b i{margin-left:9px;padding-left:9px;border-left:1px solid #ffffff2b;font:700 19px/1 var(--disp);color:var(--dim)}.lg-grid .lg-foe{margin:14px 0 4px;color:#ff8f9d}.lg-pl.two div{padding:3px 0}.lg-pl.foe div:first-child :is(b,em){color:#ff8f9d}
 .lg-team .four{display:block;margin:0;border-color:#ff9a2e;background:linear-gradient(#7a2a0a99,#0a0b1a99)}.lg-team .four span{min-width:0}.lg-team .four b{font:800 28px/1 var(--disp);color:#ffbf5a}.lg-feed .four{background:linear-gradient(90deg,#ff7a1a44,transparent);border-left:3px solid #ff9a2e}.lg-feed .four b{color:#ffbf5a;font-style:italic}
 
 /* ---------- screens instead of long pages ---------- */
