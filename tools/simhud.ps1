@@ -1,4 +1,4 @@
-# Checks what the tracker over the game would show for made-up games. Runs without Windows: pwsh tools/simhud.ps1
+﻿# Checks what the tracker over the game would show for made-up games. Runs without Windows: pwsh tools/simhud.ps1
 $Root = Split-Path -Parent $PSScriptRoot; . (Join-Path $Root 'app/live-hud.ps1')
 $bad = 0; function Is($name, $got, $want) { if ("$got" -eq "$want") { "ok   $name" } else { $script:bad++; "FAIL $name`: got '$got', wanted '$want'" } }
 function J($t) { $t | ConvertFrom-Json }
