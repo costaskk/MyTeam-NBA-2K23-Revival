@@ -538,7 +538,7 @@ while ($true) {
       }
       'GET /api/info' {
         $s = Get-Slot; $patched = $false
-        if ($s) { $patched = -not [RosterSlot]::Same($s.Read(), [IO.File]::ReadAllBytes($Orig)) }
+        if ($s -and (Test-Path -LiteralPath $Orig)) { $patched = -not [RosterSlot]::Same($s.Read(), [IO.File]::ReadAllBytes($Orig)) }
         Send-Json $ctx @{ game = $Cfg.game; found = [bool]$s; error = $script:SlotError; patched = $patched; running = (Test-Running) }
       }
       'POST /api/game' {

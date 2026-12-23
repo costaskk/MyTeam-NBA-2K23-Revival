@@ -20,8 +20,8 @@ foreach ($k in 'live','crunch','sudden','read','won','idle','small') {
 }
 $win.Hide(); $script:StageWindow = New-StageWindow; $st = $script:StageWindow; $st.Left = -4000; $st.Top = 0; $st.Width = 1920; $st.Height = 1080; $st.Show(); $rootEl = $st.FindName('Root')
 $me = @{ me='Night Shift'; opp='Lakers All-Time'; star='Klay Thompson   11 PTS   4/6 FG  3 3PM'; next='Reading the box score. MyTEAM Revival opens next with your rewards and closes NBA 2K23 if you like.' }
-foreach ($k in 'toast','sudden','win','loss') {
-  switch ($k) { 'toast' { [void](Show-Toast @{ tone='gold'; head='OBJECTIVE COMPLETE'; text='Score 80 points across your games' }); Wait-Ui 700 } 'sudden' { [void](Show-Sudden); Wait-Ui 700 } 'win' { [void](Show-Final (@{ win=$true; home=20; away=18; sudden=$true; mode='ct' } + $me)); Wait-Ui 3200 } 'loss' { [void](Show-Final (@{ win=$false; home=15; away=21; sudden=$false; mode='ct' } + $me)); Wait-Ui 3200 } }
+foreach ($k in 'toast','sudden','four','win','loss') {
+  switch ($k) { 'toast' { [void](Show-Toast @{ tone='gold'; head='OBJECTIVE COMPLETE'; text='Score 80 points across your games' }); Wait-Ui 700 } 'sudden' { [void](Show-Sudden); Wait-Ui 700 } 'four' { [void](Show-Four @{ kind='four'; name='Klay Thompson'; n=2; line='2 four-pointers this game' }); Wait-Ui 900 } 'win' { [void](Show-Final (@{ win=$true; home=20; away=18; sudden=$true; mode='ct' } + $me)); Wait-Ui 3200 } 'loss' { [void](Show-Final (@{ win=$false; home=15; away=21; sudden=$false; mode='ct' } + $me)); Wait-Ui 3200 } }
   Save-View $rootEl 1920 1080 "stage-$k"; Close-Scene; Wait-Ui 500; "stage $k"
 }
 $st.Hide()
