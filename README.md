@@ -81,7 +81,7 @@ You can own **one of each** player, jersey, court, ball and logo. A second one o
 
 **Packs** come single, deluxe and as boxes of 10 and 20. Each pack page shows its cards, its chances and its lock-in reward. 2K never published a complete table of chances, so the ones shown are Revival's own and are the ones it really uses. Jerseys, courts, balls and logos are cards with levels and come out of packs.
 
-**Profile → Team** sets your team name, abbreviation and logo. They replace the Lakers in regular NBA 2K23 games started from Revival.
+**Lineup → Team name and logo** sets your team name, abbreviation and logo. They replace the Lakers in regular NBA 2K23 games started from Revival.
 
 ## Token market and collection rewards
 
