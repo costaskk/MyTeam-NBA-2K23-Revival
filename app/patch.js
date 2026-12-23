@@ -273,7 +273,7 @@
   // What two PCs compare before a Head to Head game: both teams as they stand in the finished file, without the parts that are
   // only numbers of the file itself (unique IDs, portraits).
   function sheet(iff, teams, M, pako) {
-    const d = open(iff, pako).raw, start = sect(0xe34fad55);
+    const d = open(iff, pako).raw, start = (sections(d).find(p => u32(d, p + 8) === 0xe34fad55) + 60) * 8;
     return JSON.stringify(teams.map(t => { const T = readTeam(d, start, t); return [T.name, T.city, T.abbr, T.logo.main, slots(d, t).map(i => { const r = read(d, i), e = extras(d, i, M); return [r.n, r.f, r.p, r.q, r.j, r.a.map(Math.round), r.b, e.td, e.hz, e.sg, e.dk]; })]; }));
   }
   function read(d, i) { const b = at(i); return { n: (str(d, b + F.first) + ' ' + str(d, b + F.last)).trim(), t: get(d, b + F.team, 8), f: get(d, b + F.face, 16), q: get(d, b + F.pos2, 3), b: Array.from({ length: 64 }, (_, q) => get(d, b + F.badge + q * 3, 3)).join(''), w: (() => { const v = new DataView(new ArrayBuffer(4)); v.setUint32(0, get(d, b + F.weight, 32)); return v.getFloat32(0); })(), uid: get(d, b + 968, 16), tend: Array.from({ length: 102 }, (_, q) => get(d, b + 8339 + q * 8, 8)), j: get(d, b + F.jersey, 8), p: get(d, b + F.pos, 3), a: Array.from({ length: 37 }, (_, q) => get(d,b+(q<35 ? F.attr+q*8 : q===35 ? F.hands : F.vision),8)/3+25) }; }
