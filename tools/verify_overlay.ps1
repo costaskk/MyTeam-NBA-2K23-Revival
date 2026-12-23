@@ -18,6 +18,12 @@ foreach ($k in 'live','four','smallfour','crunch','sudden','read','won','idle','
   switch ($k) { { $_ -in 'four','smallfour' } { $s.home = 19; $s.away = 18; $s | Add-Member board (J '{"home":17,"away":18}'); $s.players.K1.pts = 13; $s.players.K1 | Add-Member fp 2; $s.feed[0].pts = 4; $script:FixGame = 'g1'; $script:Compact = $k -eq 'smallfour' } 'crunch' { $s.ct = J '{"phase":"crunch","left":31}'; $s.clk = '31.4'; $s.home = 14; $s.away = 15 } 'sudden' { $s.ct = J '{"phase":"sudden","left":0,"sd":true}'; $s.home = 18; $s.away = 18; $s.per = '2ND'; $s.clk = '4:51' } 'read' { $s.state = 'reading'; $s.home = 20; $s.away = 18 } 'won' { $s.home = 20; $s.away = 18; $s | Add-Member result (J '{"win":true,"home":20,"away":18,"sudden":true,"at":0}') } 'idle' { $s = J '{"id":""}' } 'small' { $script:Compact = $true } }
   $v = Get-HudView $s $c; Set-Hud $v (Get-LiveObjectives $s $c $v.game) (Get-BothLines $s); Wait-Ui 750; Save-View $frame ([int]$frame.ActualWidth) ([int]$frame.ActualHeight) "hud-$k" 2; "hud $k $([int]$frame.ActualWidth)x$([int]$frame.ActualHeight)"
 }
+# The tracker button of the app opens it and closes it again, and the state file tells the launcher which it was.
+$win.Hide(); foreach ($want in $true, $false, $true) {
+  [IO.File]::WriteAllText($signal, 'toggle'); Draw-Tracker; $said = (Get-Content (Join-Path $Save 'overlay_state.json') -Raw | ConvertFrom-Json).shown
+  "tracker button: shown $($win.IsVisible) $(if ($win.IsVisible -eq $want -and $said -eq $want -and -not [IO.File]::Exists($signal)) { 'ok' } else { 'WRONG' })"
+}
+[IO.File]::WriteAllText($signal, 'show'); Draw-Tracker; "opened by a game: shown $($win.IsVisible) $(if ($win.IsVisible) { 'ok' } else { 'WRONG' })"
 $win.Hide(); $script:StageWindow = New-StageWindow; $st = $script:StageWindow; $st.Left = -4000; $st.Top = 0; $st.Width = 1920; $st.Height = 1080; $st.Show(); $rootEl = $st.FindName('Root')
 $me = @{ me='Night Shift'; opp='Lakers All-Time'; star='Klay Thompson   11 PTS   4/6 FG  3 3PM'; next='Reading the box score. MyTEAM Revival opens next with your rewards and closes NBA 2K23 if you like.' }
 foreach ($k in 'toast','theirs','sudden','four','win','loss') {

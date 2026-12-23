@@ -1,10 +1,17 @@
 'use strict';
 // Standard Gamepad API. Only the focused launcher consumes input.
+// The buttons of a PS5 controller as pictures: cross, circle, square, triangle, L1 to R3, the sticks, up and down.
+const PadIcon = k => {
+  const SH = {x:'<path d="M7 7L17 17M17 7L7 17"/>',o:'<circle cx="12" cy="12" r="5.700"/>',s:'<path d="M6.800 6.800H17.200V17.200H6.800Z"/>',t:'<path d="M12 5.600L18.200 16.400H5.800Z"/>'}, NM = {x:'Cross',o:'Circle',s:'Square',t:'Triangle',rs:'Right stick',ls:'Left stick',ud:'D-pad up and down',l1:'L1',r1:'R1',l2:'L2',r2:'R2',l3:'L3',r3:'R3'};
+  const body = SH[k] ? `<svg viewBox="0 0 24 24" aria-hidden="true">${SH[k]}</svg>` : k==='ud' ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3H15V9H21V15H15V21H9V15H3V9H9Z"/><path class="f" d="M12 4.500L14 7.500H10ZM12 19.500L10 16.500H14Z"/></svg>' : /s$/.test(k) ? `<i>${k[0].toUpperCase()}</i>` : k.toUpperCase();
+  return `<b class="ps p-${k}" role="img" aria-label="${NM[k]}">${body}</b>`;
+};
 (() => {
   if (!navigator.getGamepads) return;
   const guide = document.createElement('aside');
   guide.id = 'pad-guide';
   document.body.append(guide);
+  const tracker = !document.body.classList.contains('web') && typeof A.openTracker === 'function', P = PadIcon;
   const scope = () => Array.from(document.querySelectorAll('dialog[open]')).at(-1) || $('#show:not([hidden])') || $('#modal:not([hidden])') || document.body;
   const selector = 'button,a[href],input,select,textarea,summary,[role=button],.ac,.dr,.opc,[tabindex="0"]';
   const usable = e => e && !e.matches(':disabled,[data-a=nop],.fc.on:not(.opc,.selectable),.ac.on,.wl2 .fc,[aria-disabled=true]') &&
@@ -129,8 +136,9 @@
     const padMode = document.body.classList.contains('using-pad');
     const root = scope(), show = root.id==='show', modal = root.id==='modal';
     if (editing && (!editing.isConnected || editing !== document.activeElement)) editing=null;
-    const hint = editing ? '<span>← → Change</span><span><b>A / B</b> Finish</span>' :
-      '<span><b class="ga">A</b> Select</span><span><b class="gb">B</b> Back</span>'+(modal?'':'<span><b class="gx">X</b> Tracker</span><span><b class="gy">Y</b> Find</span>')+'<span><b class="gl">LB</b><b class="gl">RB</b> '+(modal?'Tabs':'Sections')+'</span><span><b class="gl">LT</b><b class="gl">RT</b> '+(root.querySelector('.pager')?.getClientRects().length?'Pages':'Tabs')+'</span><span><b class="gl">RS</b> Scroll</span>';
+    const hint = editing ? `<span>${P('ud')} Change</span><span>${P('x')}${P('o')} Finish</span>` :
+      `<span>${P('x')} Select</span><span>${P('o')} Back</span>`+(show||!tracker?'':`<span>${P('s')} Tracker</span>`)+(modal||show?'':`<span>${P('t')} Find</span>`)+
+      (show?'':`<span>${P('l1')}${P('r1')} ${modal?'Tabs':'Sections'}</span><span>${P('l2')}${P('r2')} ${root.querySelector('.pager')?.getClientRects().length?'Pages':'Tabs'}</span>`)+(show&&!root.querySelector('.asc')||!show?`<span>${P('rs')} Scroll</span>`:'');
     if (hint!==lastGuide) {guide.innerHTML=hint;lastGuide=hint;}
     const action = [0,1,2,3,4,5,6,7,9].some(tap);
     if (!action && !moved && !axis(2) && !axis(3)) return;
@@ -155,10 +163,11 @@
       return;
     }
     if (!show && !root.open && (tap(4)||tap(5)||tap(6)||tap(7))) return cycle(root,tap(4)||tap(6)?-1:1,tap(4)||tap(5));
+    // The same button opens the tracker over the game and closes it, also with a window open.
+    if (tap(2) && !show && tracker && S?.started) return A.openTracker();
     if (root===document.body && S?.started) {
       if (tap(3)) return A.find();
       if (tap(9)) return focus($('#top [aria-current]'));
-      if (tap(2)) return A.openTracker();
     }
     if (show && tap(0) && Show.skip) return Show.skip();
     const list = targets(root);

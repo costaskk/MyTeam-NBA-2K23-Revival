@@ -114,7 +114,7 @@ const Portraits=(()=>{
   }
   function controls(){
     return '<label><input type="checkbox" id="show-presentation" '+(showCards()?'checked':'')+'> Show both teams’ cards over NBA 2K23</label>'+
-      '<p>Use borderless or windowed mode. Automatic matchups show cards during loading and recognized replays. Press F8 or hold LB + RB and tap R3 to cycle starters, reserves and off. Manual matchups use the shortcut. Imported art takes priority. Unavailable images show the edition, team and jersey number.</p>'+
+      '<p>Use borderless or windowed mode. Automatic matchups show cards during loading and recognized replays. Press F8 or hold '+PadIcon('l1')+' '+PadIcon('r1')+' and tap '+PadIcon('r3')+' to cycle starters, reserves and off. Manual matchups use the shortcut. Imported art takes priority. Unavailable images show the edition, team and jersey number.</p>'+
       '<p>Cards as player portraits inside NBA 2K23 are under Settings.</p>';
   }
   document.addEventListener('change',e=>{

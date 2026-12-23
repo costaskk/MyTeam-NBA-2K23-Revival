@@ -84,7 +84,11 @@ main .dash .hh{padding:22px 24px;gap:18px}.dash .fban{min-height:0;padding:22px;
 @media(max-width:1180px){.dash{grid-template-columns:1fr;grid-template-rows:none}.dash .modes{grid-column:auto}}
 /* controller */
 body.using-pad #pad-guide{padding:8px 24px;gap:4px 22px;justify-content:flex-start;padding-left:calc(var(--side) + 28px);background:linear-gradient(#07081400,#070814 40%);border:0;font:600 14px var(--body)}
-#pad-guide span{display:flex;align-items:center;gap:7px}#pad-guide b{display:grid;place-items:center;min-width:25px;height:25px;border-radius:50%;color:#0a0b1a;font:800 13px var(--disp);background:#d9d8ee}#pad-guide .gl{border-radius:7px;padding:0 6px;background:#3a3c62;color:#fff}#pad-guide .ga{background:#7be05a}#pad-guide .gb{background:#ff5d5d}#pad-guide .gx{background:#58a6ff}#pad-guide .gy{background:#ffd45b}
+#pad-guide span{display:flex;align-items:center;gap:7px}
+/* the buttons of a PS5 controller */
+.ps{display:inline-grid;place-items:center;vertical-align:middle;box-sizing:border-box;width:26px;height:26px;border-radius:50%;background:radial-gradient(circle at 50% 32%,#3b3e55,#15172a 72%);box-shadow:inset 0 0 0 1.500px #8b90b066,0 1px 3px #000a;font:800 12px/1 var(--disp);color:#f3f4ff}.ps svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2.300;stroke-linejoin:round;stroke-linecap:round}.ps.p-x{color:#8fb8ff}.ps.p-o{color:#ff7d86}.ps.p-s{color:#f39ad4}.ps.p-t{color:#4fe0b0}
+.ps:is(.p-l1,.p-r1,.p-l3,.p-r3){width:32px;height:22px;border-radius:8px}.ps:is(.p-l2,.p-r2){width:32px;height:26px;border-radius:13px 13px 6px 6px}.ps:is(.p-rs,.p-ls){box-shadow:inset 0 0 0 3px #15172a,inset 0 0 0 4.500px #8b90b0}.ps i{font-style:normal;font-size:11px}.ps.p-ud{background:none;box-shadow:none;color:#dfe1f5}.ps.p-ud svg{stroke-width:1.500}.ps.p-ud .f{fill:currentColor;stroke:none}
+#pad-guide .ps{color:#f3f4ff}#pad-guide .p-x{color:#8fb8ff}#pad-guide .p-o{color:#ff7d86}#pad-guide .p-s{color:#f39ad4}#pad-guide .p-t{color:#4fe0b0}#pad-guide .ps+.ps{margin-left:-2px}
 body.using-pad :focus:not([role=dialog]):not(main){outline:3px solid #fff!important;outline-offset:3px;box-shadow:0 0 0 7px #7e55ea,0 0 34px #ae82ffa0!important}
 body.using-pad .card:focus{transform:translateY(-6px) scale(1.06);z-index:6}body.using-pad{cursor:none}
 main .dash .hh{grid-template-columns:minmax(300px,1fr) minmax(0,1fr);padding:18px 22px}.dash .hh .hi h1{font-size:clamp(26px,2.300vw,42px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dash .crst{width:54px}

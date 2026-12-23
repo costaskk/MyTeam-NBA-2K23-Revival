@@ -300,11 +300,11 @@ function Reset-Ball {
     if (-not [RosterSlot]::Same($target.slot.Read(),$original)) { $target.slot.Put($original) }
   }
 }
-function Start-Tracker([bool]$standby) {
+function Start-Tracker([bool]$standby, [bool]$toggle = $false) {
   $scriptPath = Join-Path $Root 'overlay.ps1'
   if (-not (Test-Path -LiteralPath $scriptPath)) { throw 'The game tracker overlay file is missing.' }
   if ($script:Overlay -and -not $script:Overlay.HasExited) {
-    if (-not $standby) { [IO.File]::WriteAllText((Join-Path $Save 'overlay-show'),'show') }
+    if (-not $standby) { [IO.File]::WriteAllText((Join-Path $Save 'overlay-show'), $(if ($toggle) { 'toggle' } else { 'show' })) }
     return
   }
   $params = @('-NoProfile','-STA','-ExecutionPolicy','Bypass','-File',('"' + $scriptPath + '"'),'-Root',('"' + $Root + '"'),'-LauncherId',$PID)
@@ -725,9 +725,11 @@ while ($true) {
       }
       'POST /api/autostop' { $null = Read-Body $ctx; Stop-Auto; [IO.File]::Delete($CardFile); Send-Json $ctx @{ ok = $true } }
       'POST /api/overlay' {
-        $null = Read-Body $ctx
-        Start-Tracker $false
-        Send-Json $ctx @{ ok = $true }
+        # The button of the app opens the tracker and closes it again. The tracker answers in its state file.
+        $toggle = [Text.Encoding]::UTF8.GetString((Read-Body $ctx)) -match '"toggle"\s*:\s*true'; $runs = $script:Overlay -and -not $script:Overlay.HasExited; $open = $true
+        Start-Tracker $false $toggle
+        if ($toggle -and $runs) { $n = 0; while ([IO.File]::Exists((Join-Path $Save 'overlay-show')) -and $n++ -lt 30) { Start-Sleep -Milliseconds 50 }; Start-Sleep -Milliseconds 60; try { $open = (Get-Content -LiteralPath (Join-Path $Save 'overlay_state.json') -Raw | ConvertFrom-Json).shown -ne $false } catch {} }
+        Send-Json $ctx @{ ok = $true; open = $open }
       }
       'POST /api/closegame' {
         # Asks the game to close the normal way, like its own window button. Forced only when the owner presses that button.

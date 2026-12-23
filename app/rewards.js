@@ -3,8 +3,8 @@
 // Pictures: look/fx/asc_*, vault, coins_*, prize, trophy (tools/art/fx2.py and fx3.py). Sounds: look/snd.
 
 const ascS = () => {
-  if (S.asc) return S.asc; tick0(); let old = 0; for (let i = 1; i <= 30; i++) if (S.per.s.got['l' + i]) old += reward(i).pick || 0;   // levels claimed before Ascension existed
-  return S.asc = { p: 5 + old, lv: 0, n: 0, x: 1, op: [], b: null, won: [] };
+  if (S.asc) return S.asc.v === 2 ? S.asc : ascMove(S.asc); tick0(); let old = 0; for (let i = 1; i <= 30; i++) if (S.per.s.got['l' + i]) old += reward(i).pick || 0;   // levels claimed before Ascension existed
+  return S.asc = { v: 2, p: 5 + old, lv: 0, n: 0, x: 1, f: 0, op: [], b: null, won: [] };
 };
 const vltS = () => S.vault = S.vault || { m: 0, n: 0, wait: 0 };
 const setCard = (n, set) => ALL.find(c => c.n === n && SN(c).includes(set));
@@ -198,49 +198,5 @@ V.tt = () => {
 };
 After.tt = () => { const e = document.querySelector('.ld.nx'), l = document.querySelector('.lad'); if (e) l.scrollLeft = e.offsetLeft - l.offsetLeft - 160; };
 
-// ---------- Ascension: five floors, one prize at the top ----------
-const ASCG = [['Isiah Thomas', 'Season 6 Rewards'], ['Monta Ellis', 'Season 5 Rewards'], ['B.J. Armstrong', 'Season 1 / Season Rewards']];
-const ascGrand = (n = ascS().n) => { const L = ASCG.map(g => setCard(...g)).filter(Boolean); return L[modn(MON() + n, L.length)]; };
-const ASCF = ['Street level', 'Second floor', 'Third floor', 'Skyline', 'The summit'];
-function ascBoard(lv) {
-  const mt = k => ({ k: 'mt', n: Math.round([600, 1200, 2200, 4000, 8000][lv] * (.8 + Math.random() * .6) / 50) * 50 }), tok = () => ({ k: 'tok', n: [4, 7, 12, 20, 40][lv] + rnd(3) }), pack = p => ({ k: 'pack', n: 1, p }), crd = g => { const L = poolOf(g); return { k: 'card', n: 1, id: L[rnd(L.length)].id }; }, x = n => ({ k: 'x', n }), up = { k: 'up' }, free = { k: 'pick', n: 1 };
-  const L = [[up, up, x(2), pack(0), free, tok(), tok(), tok(), mt(), mt(), mt(), mt()], [up, up, x(2), pack(1), free, tok(), tok(), mt(), mt(), mt()], [up, x(2), pack(1), crd('amethyst'), tok(), tok(), mt(), mt()], [up, x(3), pack(2), crd('diamond'), tok(), mt()], [{ k: 'top' }, pack(3), crd('pink'), tok(), mt()]][lv];
-  for (let i = L.length - 1; i; i--) { const j = rnd(i + 1); [L[i], L[j]] = [L[j], L[i]]; } return L;
-}
-const ascNow = () => { const s = ascS(); if (!s.b) { s.b = ascBoard(s.lv); s.op = []; save(); } return s; };
-const Asc = {
-  face(x, grand) { if (x.k === 'up') return '<div class="aup"><img alt="" src="look/fx/asc_up.webp"><b>Ascend</b></div>'; if (x.k === 'top') return '<div class="aup"><img alt="" src="look/fx/asc_grand.webp"><b>Grand prize</b></div>'; if (x.k === 'x') return `<div class="amul"><b>${x.n}x</b><span>on your next MT or tokens</span></div>`; return still(x.k === 'card' ? { k: 'card', n: 1, c: BY[x.id], nw: true } : x); },
-  tower() { const s = ascS(); return `<div class="twr"><div class="tgp">${card(ascGrand(), { sm: 1, a: 'nop' })}<small>Grand prize</small></div>${[4, 3, 2, 1, 0].map(i => `<div class="tf ${i === s.lv ? 'on' : i < s.lv ? 'ok' : ''}" style="--w:${100 - i * 12}%"><span>${ASCF[i]}</span></div>`).join('')}</div>`; },
-  board() { const s = ascNow(); return `<div class="abd f${s.lv}">${s.b.map((x, i) => `<div class="fc ac ${s.op.includes(i) ? 'on' : ''}" data-i="${i}" ${s.op.includes(i) ? '' : 'tabindex="0" role="button"'} aria-label="Card ${i + 1}" style="--d:${i * 45}ms;--c:#b49cff"><div class="in"><div class="bk"></div><div class="ft">${s.op.includes(i) ? this.face(x) : ''}</div></div></div>`).join('')}</div>`; },
-  draw(fresh) { const s = ascNow(); Show.st.innerHTML = `<div class="asc ${fresh || ''}"><div class="al">${this.tower()}</div><div class="am"><h1>${ASCF[s.lv]}</h1><p>${s.lv === 4 ? 'One of these cards holds the grand prize.' : `Find ${s.b.filter(x => x.k === 'up').length > 1 ? 'an' : 'the'} Ascend card to climb.`}</p>${this.board()}</div><div class="ar" id="ar"></div></div>`; this.side(); wantArt([ascGrand(), ...s.b.filter((x, i) => x.id && s.op.includes(i)).map(x => BY[x.id])]); },
-  side() { const s = ascS(), a = $('#ar'); if (a) a.innerHTML = `<div class="apk"><b>${s.p}</b><span>pick${s.p === 1 ? '' : 's'} left</span></div>${s.x > 1 ? `<div class="amx">${s.x}x waiting</div>` : ''}<h3>This visit</h3><ul>${this.log.slice(-9).reverse().map(t => `<li>${esc(t)}</li>`).join('') || '<li>Nothing yet</li>'}</ul>`; Show.ui.innerHTML = s.p ? '<span class="dim">Turn over any card. Your place in the tower is kept.</span><button data-k="out">Leave</button>' : '<span><b>No picks left.</b> <span class="dim">Your place in the tower is kept.</span></span><button class="go" data-k="out">Done</button>'; Show.ui.querySelector('[data-k=out]').onclick = () => this.leave && this.leave(); },
-  log: [],
-  async open() {
-    if (Show.on) return; Show.on = true; this.log = []; ascNow(); const before = snap();
-    try {
-      Show.up(); Show.rearm = null; Show.theme({ w: ['#a45cf0', '#2b1470'] }); Show.el.classList.add('ascm'); this.draw('rise'); Show.play('ascension-open-atrium-tier', { v: .6, len: 5 });
-      await new Promise(done => { let hold = false; this.leave = () => { if (!hold) done(); }; Show.click = async e => { const f = e.target.closest('.ac'); if (!f || hold || f.classList.contains('on')) return; if (ascS().p < 1) return toast('No picks left. Play games and claim agendas to earn more.', 1); hold = true; try { await this.pick(f); } finally { hold = false; } }; });
-    } finally { this.leave = null; Show.on = false; Show.down(); save(); go(view); } const g = gained(before).filter(x => x.k !== 'pick'); if (g.length > 1) toast(`${g.length} prizes collected in Ascension.`);
-  },
-  async pick(f) {
-    const s = ascS(), i = +f.dataset.i, x = s.b[i]; s.p--; s.op.push(i); num('asc'); let say = '', grand = null, card0 = null; const P = { mt: ['ascension-card-coins-appear'], tok: ['ascension-card-coins-appear'], x: [x.n > 2 ? 'ascension-card-3x-noreplace-appear' : 'ascension-card-2x-appear'], up: ['pachinko-spwin-reward-medal-appear'], top: ['pachinko-spwin-reward-medal-appear'] };
-    // Pay first, so closing the window in the middle of the animation loses nothing.
-    if (x.k === 'mt' || x.k === 'tok') { const n = x.n * s.x; S[x.k] += n; say = `${fmt(n)} ${x.k === 'mt' ? 'MT' : 'tokens'}${s.x > 1 ? `, ${s.x}x` : ''}`; s.x = 1; x.n = n; } else if (x.k === 'pack') { payPrize({ pack: x.p }); say = PACKS[x.p].n; } else if (x.k === 'pick') { s.p++; say = 'Free pick'; } else if (x.k === 'x') { s.x = Math.min(6, s.x * x.n); say = `${x.n}x multiplier`; } else if (x.k === 'card') { card0 = BY[x.id]; x.nw = !S.own[x.id]; add(card0); say = `${card0.o} ${card0.n}`; } else if (x.k === 'up') { say = 'Ascended'; } else { grand = ascGrand(); x.nw = !S.own[grand.id]; add(grand); S.tok += 100; payPrize({ pack: 3 }); say = `Grand prize: ${grand.o} ${grand.n}`; }
-    const B = s.b, op = s.op.slice(); if (x.k === 'up') { s.lv++; s.b = null; s.op = []; } if (x.k === 'top') { (s.won = s.won || []).push(grand.id); s.n++; s.lv = 0; s.b = null; s.op = []; s.x = 1; } save(); this.log.push(say);
-    f.classList.add('lift'); Show.play('ascension-card-popup-before-flip', { v: .8 }); await nap(calm() ? 0 : 480); f.querySelector('.ft').innerHTML = this.face(x); f.classList.remove('lift'); f.classList.add('on', 'now'); Show.play('ascension-card-flip-with-pop'); await nap(calm() ? 0 : 260); if (P[x.k]) Show.play(P[x.k][0], { v: .8 }); const [a, b] = mid2(f), big = ['up', 'top', 'card', 'x'].includes(x.k); Fx.burst(a, b, card0 ? pal(gq(card0)) : RT[x.k] ? RT[x.k][2] || RT.pack[2] : ['#7ad7ff', '#ffb3e6', '#ffe99a'], big ? 110 : 42, { v: big ? 950 : 520, k: 1, s: big ? 12 : 7 }); if (x.k === 'mt') Fx.burst(a, b, RT.mt[2], 30, { up: 1, w: .9, v: 820, k: 3, s: 9, g: 900, dr: .4 });
-    if (card0) { wantArt([card0]); if (isTop(card0) && card0.o >= 92 && (S.cut || 'full') !== 'off') { await nap(calm() ? 0 : 700); await Show.cut(card0, x.nw, 'Ascension'); } }
-    hud(); if (x.k !== 'up' && x.k !== 'top') { this.side(); await nap(calm() ? 0 : 320); return f.classList.remove('now'); }
-    await nap(calm() ? 0 : 900); for (const o of Show.st.querySelectorAll('.ac:not(.on)')) { o.querySelector('.ft').innerHTML = this.face(B[+o.dataset.i]); o.classList.add('on', 'lost'); const id = B[+o.dataset.i].id; if (id) wantArt([BY[id]]); } Show.play('flipall', { v: .4 }); await nap(calm() ? 0 : 1500);
-    if (grand) { if ((S.cut || 'full') !== 'off') await Show.cut(grand, x.nw, 'Ascension grand prize'); for (let i = 0; i < 5; i++) setTimeout(() => Fx.burst(innerWidth * (.15 + Math.random() * .7), innerHeight * (.2 + Math.random() * .3), pal('opal'), 60, { v: 600, g: 200, s: 8 }), i * 260); Show.st.innerHTML = `<div class="rwz"><div class="lite"></div><h1>You reached the top</h1><p>${esc(grand.n)}, 100 tokens and an End Game Pack are yours. The next tower starts now.</p><div class="rwl">${still({ k: 'card', n: 1, c: grand, nw: x.nw })}${still({ k: 'tok', n: 100 })}${still({ k: 'pack', n: 1, p: 3 })}</div></div>`; wantArt([grand]); Show.ui.innerHTML = '<button class="go">Start the next tower</button>'; await new Promise(r => { Show.ui.firstChild.onclick = r; Show.ui.firstChild.focus(); }); return this.draw('rise'); }
-    const z = Show.st.querySelector('.asc'); z.classList.add('climb'); Show.play('ascension-radio-tower-tier', { v: .8, len: 6 }); if (!calm()) for (let i = 0; i < 7; i++) { Fx.burst(innerWidth / 2, innerHeight + 20, ['#b49cff', '#7ad7ff', '#ffffff'], 34, { up: 1, w: .7, v: 1700, sx: innerWidth * .9, g: -300, dr: .3, l: 1 }); await nap(130); } Show.flash('#b49cff'); this.draw('land');
-  }
-};
-const ASCH = () => { const s = season(), nl = Array.from({ length: 30 }, (_, i) => i + 1).find(i => i > s.l && reward(i).pick), l = ttW(), nt = TTL.find(([n, r]) => r.pick && n > l); return [['Season levels', nl ? `Level ${nl} pays ${reward(nl).pick}` : 'All levels reached', 'agenda'], ['Login streak', 'Days 3 and 6 pay 1 each', 'agenda'], ['Triple Threat ladder', nt ? `${nt[0]} wins pay ${nt[1].pick}` : 'Ladder finished', 'tt'], ['Clutch Time run', '2, 5 and 8 wins pay 1, 1 and 2', 'play'], ['Events', 'Spotlight pays 2, Flash Challenge 1', 'events'], ['Limited doors', 'Some doors hold picks', 'lim'], ['Sets', 'Every completed set pays 2', 'sets'], ['The Vault', 'Some boxes hold picks', 'tt']]; };
-A.asc = () => Asc.open();
-V.asc = () => {
-  const s = ascNow(), g = ascGrand(), up = s.b.filter((x, i) => ['up', 'top'].includes(x.k) && !s.op.includes(i)).length, left = s.b.length - s.op.length; return `<section class="ach"><div class="al">${Asc.tower()}</div><div class="act"><h1>Ascension</h1><p>Turn over cards, climb five floors and reach the grand prize. Every card pays something, and you keep your place between visits.</p><div class="apk"><b>${s.p}</b><span>pick${s.p === 1 ? '' : 's'}</span></div><button class="go" data-a="asc">${s.p ? `Enter the tower with ${s.p} pick${s.p === 1 ? '' : 's'}` : 'Look at your floor'}</button><p>You are on ${s.lv === 4 ? 'the summit' : `floor ${s.lv + 1} of 5`}. ${left} cards are face down and ${up === 1 ? 'one of them' : up + ' of them'} ${s.lv === 4 ? 'is the grand prize' : up === 1 ? 'takes you up' : 'take you up'}.${s.x > 1 ? ` A ${s.x}x multiplier is waiting.` : ''}</p></div><div class="agp">${card(g, { cls: 'big' })}<p><b>${g.o} ${esc(g.n)}</b>${GEMS[g.g][0]}, ${esc(TH(g))}. With it come 100 tokens and an End Game Pack.</p></div></section>
-  <h2 class="mt">Ways to earn picks</h2><div class="ways">${ASCH().map(([n, d, k]) => `<button data-a="go" data-k="${k}"><img alt="" src="look/fx/asc_img.webp"><span><b>${n}</b>${d}</span></button>`).join('')}</div>
-  <h2 class="mt">Next towers</h2><p>${s.n ? `You have reached the top ${s.n} time${s.n > 1 ? 's' : ''}. ` : ''}Each finished tower moves you on to the next grand prize.</p><div class="cards mt">${[1, 2, 3, 4, 5, 6].map(i => card(ascGrand(s.n + i), { n: 1 })).join('')}</div>`;
-};
 NAV.splice(3, 0, ['asc', 'Ascension']); SUB.tt = 'play';
 const navDot = k => k === 'asc' ? ascS().p : k === 'play' ? vltS().wait + limS().doors : 0;

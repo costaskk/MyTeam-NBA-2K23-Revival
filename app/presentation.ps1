@@ -17,7 +17,7 @@ function New-CardView {
    <Border Background="#F4100E22" CornerRadius="0,0,14,14" BorderBrush="#9B83FF" BorderThickness="0,0,0,3" Padding="30,9,30,12">
     <StackPanel>
      <TextBlock x:Name="Caption" Foreground="White" FontWeight="Bold" FontSize="20" TextAlignment="Center"/>
-     <TextBlock Text="F8   /   LB + RB + R3     •     CYCLE CARDS" Foreground="#C5BAF4" FontSize="12" TextAlignment="Center" Margin="0,3,0,0"/>
+     <TextBlock Text="F8   /   L1 + R1 + R3     •     CYCLE CARDS" Foreground="#C5BAF4" FontSize="12" TextAlignment="Center" Margin="0,3,0,0"/>
     </StackPanel>
    </Border>
   </Viewbox>

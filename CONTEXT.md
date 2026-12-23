@@ -17,6 +17,7 @@
 - 23 Dec 2026 (v1.4.0): loading screen with both lineups, result screens for every mode, Domination by division and conference, collection by season and set with lock-in rewards, one of each card, jerseys/courts/balls/logos as cards, exact shoes, boxes of 10 and 20, studio pack opening, own team name and logo, fullscreen, online profile takes packs and games. Not yet proven in a real game.
 - 23 Dec 2026 (v1.5.0): the web companion runs the app's own pages (`web/build_assets.py` copies them, `web/web.js` stands in for the launcher), with a phone layout. New club profile, account, sign-in and Auction House pages in both. Tested against the real migrations on a local database, not yet on the live site.
 - 23 Dec 2026 (v1.5.2): layout pass after the owner's screenshot, Clutch Time art, `tools/verify_layout.js`. The 2KDB pictures load on the owner's PC.
+- 23 Dec 2026 (v1.6.0): Ascension rebuilt after pictures of the original (9, 36 and 81 cards, fouls, free packs), PS5 buttons, Square opens and closes the tracker. Not yet used in a real game.
 - 23 Dec 2026 (v1.5.1): 2KDB card pictures are the default again, painted cards only stand in. `app/versions.js` decides which roster version of a player a card means (chosen by the owner, then known pictures, then the set's team). Not yet proven in a real game.
 - Old collection: stored on 2K's servers, not recoverable from this PC. Rebuild page covers it.
 - Rules: no changes to the game executable, no server emulation, art and stats from 2KDB are read per card, not copied in bulk.

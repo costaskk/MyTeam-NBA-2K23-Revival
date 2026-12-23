@@ -88,6 +88,18 @@ const Gear=(()=>{
   };
   const free={kit:'starter',first:'style0'};   // once each
   const wrap=k=>Object.assign({id:'gear'},WR[k],{se:0,c:null,art:'<span class="fan3">'+WR[k].art()+'</span>'});
+  // Free packs of the Ascension boards, "g:kind:level": badges, a shoe with boosts, boosts, or courts, jerseys, balls and logos.
+  const ICO={badge:'<path d="M50 6C64 15 78 17 88 17V52C88 74 72 88 50 96C28 88 12 74 12 52V17C22 17 36 15 50 6Z" fill="#e9b84a"/><path d="M50 15C62 22 72 24 80 24V52C80 69 67 81 50 88Z" fill="#c3172c"/><path d="M50 15C38 22 28 24 20 24V52C20 69 33 81 50 88Z" fill="#e8e2d2"/><path d="M57 24a6 6 0 1 1-.1 0M41 34L49 36L58 47L55 62L62 78H55L47 65L40 78H33L42 58L41 47L31 44L33 38Z" fill="#111"/>',
+    arena:'<path d="M8 58L50 38L92 58V76H8Z" fill="#2f7fc4"/><path d="M8 58L50 38L92 58L50 66Z" fill="#7cc7ff"/><path d="M30 46H70V54H30Z" fill="#f5d44a"/><path d="M34 60H46V76H34ZM54 60H66V76H54Z" fill="#e2562e"/><path d="M14 62H26V76H14ZM74 62H86V76H74Z" fill="#46b05c"/><path d="M20 44V26L32 30L20 34M50 38V16L63 20L50 25M80 44V26L68 30L80 34" fill="#e2562e" stroke="#fff" stroke-width="2.500"/>'};
+  const LVN=['','bronze','silver','gold'],LKM=[,'gold','emerald','sapphire'],svgI=k=>'<svg class="em ico" viewBox="0 0 100 100" aria-hidden="true">'+ICO[k]+'</svg>';
+  const GK={
+    badge:['Badge Pack','3 badge cards',()=>svgI('badge'),r=>[draw('badge',r),draw('badge'),draw('badge')]],
+    shoe:['Shoe Pack','1 colorway, 4 boosts',r=>'<span class="em one lv-'+LVN[r]+'">'+metalSvg('shoe',LVN[r])+'</span>',r=>[draw('shoe',r),...Array.from({length:4},()=>draw('boost'))]],
+    boost:['Shoe Boost Pack','5 attribute boosts',r=>'<span class="em one lv-'+LVN[r]+'">'+metalSvg('boost',LVN[r])+'</span>',r=>[draw('boost',r),...Array.from({length:4},()=>draw('boost'))]],
+    arena:['Arena Pack','Courts, jerseys, balls',()=>svgI('arena'),r=>[Looks.draw(LKM[r]),...Array.from({length:4},()=>Looks.draw())]]
+  };
+  const held=k=>{const [,kind,lv]=k.split(':'),[n,top,art,roll]=GK[kind]||GK.badge,r=Math.min(3,Math.max(1,+lv||1));
+    return {id:'gear',gear:1,kind,lv:r,se:0,c:null,n:tiers[r]+' '+n,short:n,top,w:[['','#b3743c','#aeb6c4','#e3b03a'][r],['','#3a2110','#23262f','#5b3a0c'][r],'planks'+r],art:'<span class="solo">'+art(r)+'</span>',roll:()=>roll(r)};};
   const packs=()=>'<div class="row sp mt"><h2>Locker packs</h2><button data-a="go" data-k="gear">My consumables</button></div><div class="pks mt locker">'+
     Object.entries(bundles).filter(([k])=>!free[k]||!bag()[free[k]]).map(([k,[title,cost,desc]])=>'<article class="pk core" style="--a:'+WR[k].w[0]+';--b:'+WR[k].w[1]+'"><div class="pkw">'+wrapArt(wrap(k))+'</div><div class="pkt"><h3>'+title+'</h3><p>'+desc+'</p><button class="go" data-a="gearPack" data-k="'+k+'" '+(cost>S.mt?'disabled':'')+'>'+(cost?fmt(cost)+' MT':'Claim free')+'</button></div></article>').join('')+'</div>';
   A.gearPack=e=>{
@@ -204,5 +216,5 @@ const Gear=(()=>{
       up.b[b.i]=b.r-Number(c.b[b.i]);use(k);num('up');save();equip(id);toast(b.n+' upgraded.');
     });
   };
-  return {svg:metalSvg,wrap,gameShoe,pack,collect,face,packs,afterGame,addShoe,equipped,can,item};
+  return {svg:metalSvg,wrap,gameShoe,pack,collect,face,packs,afterGame,addShoe,equipped,can,item,held};
 })();

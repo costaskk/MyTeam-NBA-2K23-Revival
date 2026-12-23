@@ -11,7 +11,7 @@ function modeLv(m) {
 }
 
 // ---------- prizes that the other modes do not have ----------
-const promoNow = () => onSale().find(x => !x.p.theme && !x.flash).p, heldP = k => /^\d+$/.test(k) ? PACKS[k] : pk(k), heldArt = p => p.se ? p : coreP(p), heldName = p => p.se ? `${p.n} Pack` : p.n;
+const promoNow = () => onSale().find(x => !x.p.theme && !x.flash).p, heldP = k => /^\d+$/.test(k) ? PACKS[k] : /^g:/.test(k) ? Gear.held(k) : pk(k), heldArt = p => p.se || p.gear ? p : coreP(p), heldName = p => p.se ? `${p.n} Pack` : p.n;
 const TAKE = ['Season 5 / Bracket Busters Takeover Rewards', 'Season 4 / S4 Takeover Rewards III', 'Season 4 / S4 Takeover Rewards II', 'Season 4 / S4 Takeover Rewards', 'Season 3 / S3 Takeover Rewards', 'Season 2 / S2 Takeover Rewards', 'Season 1 / Takeover Rewards'];
 const takeSet = (s = limWk().s) => ALL.filter(c => SN(c) === TAKE[modn(s, TAKE.length)] && !['collect','bracket'].includes(RewardCards[c.id]?.kind)).sort(better).slice(0, 12);
 const optS = () => S.opts = S.opts || [], cupS = () => S.cups = S.cups || { ring: 0, six: 0, unl: 0 };

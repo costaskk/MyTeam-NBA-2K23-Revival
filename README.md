@@ -109,13 +109,14 @@ Connect a standard gamepad, focus the Windows app and press a button.
 | --- | --- |
 | D-pad or left stick | Move focus |
 | Right stick | Scroll the current panel |
-| A / B | Select or go back |
-| LB / RB | Switch sections or player tabs |
-| LT / RT | Turn the pages of a list, otherwise change tabs |
-| X / Y | Open the tracker or find a card |
-| Menu | Focus the section list |
+| ✕ / ○ | Select or go back |
+| L1 / R1 | Switch sections or player tabs |
+| L2 / R2 | Turn the pages of a list, otherwise change tabs |
+| □ | Open the tracker, and close it again |
+| △ | Find a card |
+| Options | Focus the section list |
 
-Press **A** on a text field for the on-screen keyboard. For lists and numbers, press **A**, change the value with the D-pad and press **A** or **B** to finish. Outside clicks dismiss player details and transaction confirmations.
+The hints show the buttons of a PS5 controller; on an Xbox controller they are A, B, X, Y, LB, RB, LT and RT in the same places. Press ✕ on a text field for the on-screen keyboard. For lists and numbers, press ✕, change the value with the D-pad and press ✕ or ○ to finish. Outside clicks dismiss player details and transaction confirmations.
 
 ## Playing with the new collection
 
@@ -127,7 +128,7 @@ Both clients include all **3,284 player editions** with edition-specific ratings
 
 Play in **borderless or windowed mode** on Windows. The desktop launcher shows your starters on the right and your opponent on the left. Triple Threat shows the two trios. The center and lower scoreboard stay clear.
 
-- **F8** or **hold LB + RB and tap R3** while NBA 2K23 has focus. Dismiss an automatic panel, or cycle starters → reserves → off. Manual panels disappear after 20 seconds. The shortcut works even when you handle game setup yourself.
+- **F8** or **hold L1 + R1 and tap R3** while NBA 2K23 has focus. Dismiss an automatic panel, or cycle starters → reserves → off. Manual panels disappear after 20 seconds. The shortcut works even when you handle game setup yourself.
 - Automatic matchups show the lineup during loading. The reader also looks for English lineup and replay labels or replay camera controls when the scoreboard disappears. A unique full name highlights the player on the correct side, including reserves. With no clear match, the panel shows both starting groups. Use the shortcut for short or unlabeled replays.
 - Under **Settings → Artwork on this device**, turn **Show both teams’ cards over NBA 2K23** on or off for the next game. Imported edition images take priority. Windows can display the collection’s online thumbnails where available. If a link is blocked or the edition has no image, you still see a team or MyTEAM logo, rating, position and edition.
 - Revival draws a click-through layer over the game. It does not change the recorded replay or the game’s camera. The launcher stages small previews of imported images locally for the active session and deletes the temporary presentation file on normal exit. They stay out of profile sync and installers.

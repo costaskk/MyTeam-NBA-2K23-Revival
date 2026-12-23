@@ -139,7 +139,7 @@ $StateFile = Join-Path $Save 'overlay_state.json'; $PlaceFile = Join-Path $Save 
 $script:Unseen = $true
 function Hide-FromCapture($h) { if (-not [OverlayNative]::KeepOut($h)) { $script:Unseen = $false }; Save-OverlayState }
 # hold: the game whose result is on screen until the owner leaves it. The reader then does not switch to the app itself.
-function Save-OverlayState { try { [IO.File]::WriteAllText($StateFile, (@{ pid=$PID; hidden=$script:Unseen; hold=[string]$script:Hold } | ConvertTo-Json -Compress)) } catch {} }
+function Save-OverlayState { try { [IO.File]::WriteAllText($StateFile, (@{ pid=$PID; hidden=$script:Unseen; hold=[string]$script:Hold; shown=[bool]($win -and $win.IsVisible) } | ConvertTo-Json -Compress)) } catch {} }
 $script:Place = $null; try { if ([IO.File]::Exists($PlaceFile)) { $script:Place = [IO.File]::ReadAllText($PlaceFile) | ConvertFrom-Json } } catch {}
 $script:ChordSince = $null; $script:ChordLatched = $false
 $script:Away = $false      # hidden by the owner until the next game or the shortcut
@@ -287,7 +287,12 @@ $launcher = if ($LauncherId) { [Diagnostics.Process]::GetProcessById($LauncherId
 $script:Moments = @{}
 function Draw-Tracker {
   if ($launcher -and $launcher.HasExited) { $win.Close(); return }
-  if ([IO.File]::Exists($signal)) { [IO.File]::Delete($signal); $script:Away = $false; $script:Pinned = $true; Show-Tracker }
+  if ([IO.File]::Exists($signal)) {
+    # "toggle" comes from the tracker button of the app: the same button opens and closes it.
+    $want = ''; try { $want = [IO.File]::ReadAllText($signal) } catch {}
+    if ($want -eq 'toggle' -and $win.IsVisible) { $script:Away = $true; $script:Pinned = $false; $win.Hide() } else { $script:Away = $false; $script:Pinned = $true; Show-Tracker }
+    Save-OverlayState; [IO.File]::Delete($signal)
+  }
   $s = Read-Cached 'auto_status.json'
   $c = Read-Cached 'collection.json'
   if (-not $c) { return }

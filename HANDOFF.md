@@ -25,6 +25,18 @@ NBA 2K23's servers closed on 31 December 2024, which removed MyTEAM. The owner (
 | Head coaches | 103 coaches, eight systems, bonuses by gem. Applied in the launcher and written into the ratings |
 | Batch add | Rebuild page: filter, then "Add all matching cards" |
 
+## Added 23 December 2026: Ascension boards, PS5 buttons (v1.6.0)
+- **What is known of the original** comes from public still pictures of videos the owner named and of about 150 others: boards of 3x3, 6x6 and 9x9 cards, six foul cells, picks puck, multiplier slot, opened cards leave gaps, the purple +1 corner, card kinds and their wording, the grand prize card. The videos themselves were not watched. **Not known**: how many cards of each kind a board had, and what six fouls did.
+- **`app/ascension.js`**: `ascBoard(level)` holds the mix (own choice; 3 ways up on level 1, 6 on level 2, one grand prize on level 3). `S.asc` = v 2, p picks, lv level 0-2, b board, op opened, x waiting multiplier, f fouls, n finished towers, won prizes. `ascMove` turns saves of the five-floor version into this. `Asc.pay` pays and saves before anything moves on screen. MT amounts are five times the original's, to fit this app's prices. Turning cards at random takes about 35 picks to the grand prize.
+- **Six fouls** end the visit and take the waiting multiplier; picks, level and prizes stay (own choice).
+- **Grand prizes** `ASCG`: B.J. Armstrong, Ben Wallace, Josh Smith, Grant Hill, Monta Ellis, Isiah Thomas, Baron Davis. C.J. McCollum of Season 7 is left out because the online rules give that card for wins.
+- **Free packs** have keys `g:badge|shoe|boost|arena:1..3` in `S.held` (`Gear.held`). `heldP` and `heldArt` read them; more than four kinds of earned packs fold into one window.
+- **Picks** also come from the first win of the day (3), beside the older ways.
+- **`PadIcon(k)`** in `app/gamepad.js` draws the PS5 buttons as SVG; styles `.ps` in `app/events.css`.
+- **Tracker button**: Square, the page button and Ctrl+Shift+O inside the app send `{toggle:true}` to `/api/overlay`. The launcher writes `toggle` to `save/overlay-show`; the tracker shows or hides itself, writes `shown` to `overlay_state.json`, then deletes the signal, and the launcher answers `open`. In the game Square is not used, because it shoots there: L3 + R3 or Ctrl+Shift+O.
+- **`tools/verify_ascension.js`** checks all of this; `tools/verify_overlay.ps1` checks the tracker button on Windows.
+
+
 ## Added 23 December 2026: layout pass (v1.5.2)
 - The owner's screenshot of Home shows that the 2KDB pictures **do load** in the app window on their PC.
 - The rules are at the end of `app/events.css` ("nothing cut off"). `--padh` is the height of the controller hint strip: 40px with `using-pad`, else 0. The body grid gets a third row for it, so nothing needs its own space at the bottom.
@@ -80,7 +92,7 @@ Finished and tested in a browser with a fake game. Not yet seen with the real ga
 - **Reward screen (`Rw.show`)**: `snap()` before, `gained(b)` after, one animated tile per thing added. Wrapped around `finish`, agendas, season levels, login, sets. `Rw.extra` takes extra tiles. New ways to pay need no extra work as long as they change `S` between the two calls.
 - **Triple Threat page (`V.tt`)**: `TTL` = ladder by season wins (`since('s','tt')`, restarts monthly, paid flags `S.per.s.got['t'+n]`). `TTD` = six difficulty levels: wins needed, opponent overall against the trio, points added to every rating (`lifted`, at most 4), pay. The names are the game's own difficulty levels and are set in the game. `S.ttd` = a lower level chosen by hand.
 - **Vault (`Vault`, `S.vault` = m misses, wait, box)**: 12% plus 4% per miss, sure on the ninth win. Vault Rush (event `vault`, Wednesday and Saturday from 18:00): 50%, sure on the third. Five boxes, one pick. Star card per month from `vltStars()`.
-- **Ascension (`Asc`, `S.asc` = p picks, lv floor, b board, op opened, x multiplier, n towers)**: five floors of 12, 10, 8, 6 and 5 cards (`ascBoard`). Prizes are paid before the animation. Grand prizes in `ASCG`, one step per month and per finished tower. About 18 picks per tower. Picks come from season levels, login days 3 and 6, the ladder, Clutch Time runs (2, 5, 8 wins), Spotlight, Flash Challenge, sets and the Vault.
+- **Ascension** moved to `app/ascension.js` in v1.6.0, see above.
 - The Clutch Time run prizes are in `CTP` (`modes.js`), opponents get 2 rating points per 3 wins in the run.
 - The game's own difficulty is set by `auto.ps1`, see the next section.
 - Pictures `asc_*`, `vault`, `coins_*`, `prize`, `trophy`: `tools/art/fx2.py`, `fx3.py`. Previous version: `tools/old/before_ascension`, save copy `save/collection_before_ascension.json`.
