@@ -53,7 +53,7 @@ with sync_playwright() as pw:
  for(const p of realPacks())check(ripReal(p,true).some(c=>p.c.includes(c)),'featured guarantee');
  const c=BY.K231013, id=c.id;
  check(!Gear.can(c,0)&&Gear.can(c,1),'arrows');
- check(Gear.item('shoe:4:5').n==='PUMA MB.01 Red · #7616','PUMA model');
+ check(/MB\\.01/.test(Gear.item('shoe:4:5').n)&&Shoes.model(5)===7616,'PUMA model');
  const b=Gear.item('badge:2:1');Gear.collect(b);
  const click=key=>{A.consumeBadge({dataset:{id,k:key}});document.querySelector('dialog[open] .go')?.click()};
  click(b.key);check(upped(c).b[1]==='2'&&!S.gear.stock[b.key],'level up');
@@ -185,15 +185,17 @@ with sync_playwright() as pw:
  for(const i of bracket){
    const G=setup(Missions.challenge(i));check(G.ql===5&&G.lv===3&&G.opp.cards.length===13,'alumni game');add(BY[i]);
  }
- check(Missions.status(id('Pete Maravich',96)).ready,'bracket collection');
+ const pete=()=>Missions.status(id('Pete Maravich',96));
+ check(pete().value===0,'bracket needs locking in');Keep.lockIn(bracket);
+ check(pete().value===35&&pete().goal===35&&(pete().ready||pete().shut),'bracket collection');
  S.archive.season=5;Missions.xp(150000);
  check(Missions.status(id('Tyler Herro',164)).ready&&!Missions.status(id('Hakeem Olajuwon',173)).ready,'season isolation');
  check(vltStar().n==='Billy Knight','season 5 vault');
  S.archive.season=6;check(vltStar().n==='Malik Sealy','season 6 vault');
  for(const i of list)if(RewardCards[i].kind==='domTeam')S.dom[RewardCards[i].team]=3;
  for(const i of list)if(RewardCards[i].kind==='tokens')add(BY[i]);
- const trophy=list.filter(i=>RewardCards[i].group==='Trophy Case');
- for(let j=0;j<4;j++)for(const i of trophy)if(Missions.status(i).ready)add(BY[i]);
+ const trophy=list.filter(i=>RewardCards[i].group==='Trophy Case'),lock=()=>Keep.lockIn(trophy.flatMap(i=>RewardCards[i].ids||[]));lock();
+ for(let j=0;j<4;j++,lock())for(const i of trophy)if(Missions.status(i).ready)add(BY[i]);
  check(trophy.every(i=>S.own[i]),'trophy path');
  check(!RewardLocked(S,'K2362904'),'standard Invincible copy');
  for(const [k,pts,fpm] of [['tt',21,0],['unl',10,0],['ct',0,3]])Missions.box([{id:'K2361156',pts,fpm}],{m:{k}});

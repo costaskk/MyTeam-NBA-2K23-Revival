@@ -39,7 +39,7 @@ with sync_playwright() as p:
  assert result[1]==0 and len(result[0])==10
  assert page.evaluate("""async()=>{
   const send=window.api, get=Artwork.get;
-  let deck;
+  let deck,undo;
   try {
     window.api=async(path,data)=>{if(path==='presentation')deck=data;else throw Error(path)};
     for(const [mode,{g}] of Object.entries(previews)){
@@ -57,18 +57,19 @@ with sync_playwright() as p:
     Artwork.get=async()=>art;
     await Portraits.present({me:{cards:[a]},opp:{cards:[b]},size:5},'m2',true);
     if(!deck.manual||!deck.images[a.id]||!deck.images[b.id])throw Error('Local art');
-    localStorage.setItem('mt.userPortraits','1');
-    window.api=async(path)=>{if(path.includes('id='+(26000+Object.keys(cardThumbnails).sort().indexOf(a.id))))throw Error('Portrait slot occupied');return {id:Number(path.split('=')[1])}};
+    const load=GameArt.load,paint=GameArt.paint,I={hook:1,r:new Set(),g:new Set(),have:{},m:{}},slot=26000+Object.keys(cardThumbnails).sort().indexOf(a.id);
+    const own=GameArt.own;undo=()=>{GameArt.load=load;GameArt.own=own;GameArt.paint=paint;};GameArt.load=async()=>I;GameArt.own=()=>[];GameArt.paint=async()=>canvas;
+    window.api=async path=>{if(path.startsWith('portrait?id='+slot+'&'))throw Error('Portrait slot occupied');return {ok:true}};
     const first={id:a.id},second={id:b.id},copy={id:b.id};
     await Portraits.prepare([{cards:[first]},{cards:[second,copy]}]);
     if(first.portrait||!second.portrait||second.portrait!==copy.portrait)throw Error('Portrait conflict affected opponent');
     localStorage.setItem('mt.presentation','0');
     window.api=async(path,data)=>{deck=data};
     await Portraits.present(previews.tt.g,'g3');
-    return deck.off===true;
+    return deck.cards===false&&deck.off===false;
   } finally {
-    localStorage.removeItem('mt.userPortraits');localStorage.removeItem('mt.presentation');
-    window.api=send;Artwork.get=get;
+    localStorage.removeItem('mt.presentation');
+    window.api=send;Artwork.get=get;if(undo)undo();
   }
  }""")
  print('Both presentation lineups, import thumbnails, opt-out and portrait collision passed')

@@ -36,12 +36,13 @@ const Gear=(()=>{
     const all=players.slice();
     while(all.length<count){
       const x=Math.random();
-      all.push(draw(x<.44?'boost':x<.79?'badge':'shoe'));
+      all.push(x<.16?Looks.draw():draw(x<.5?'boost':x<.82?'badge':'shoe'));
     }
     for(let i=all.length-1;i>0;i--){const j=rnd(i+1);[all[i],all[j]]=[all[j],all[i]];}
     return all;
   }
   function collect(c){
+    if(c.look)return Looks.collect(c);
     const inv=bag().stock;
     inv[c.key]=(inv[c.key]||0)+1;
   }
@@ -55,6 +56,7 @@ const Gear=(()=>{
   const LEVEL=['','bronze','silver','gold','hof'];
   const metalSvg=(type,lv)=>'<svg class="sv sv-'+type+'" aria-hidden="true" viewBox="'+(type==='boost'?'30 0 100 100':'8 4 150 92')+'"><defs><linearGradient id="mt-'+lv+'" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--m1)"/><stop offset=".45" stop-color="var(--m2)"/><stop offset=".56" stop-color="var(--m1)"/><stop offset="1" stop-color="var(--m3)"/></linearGradient></defs>'+drawn[type].replaceAll('#ID','#mt-'+lv)+'</svg>';
   function face(c){
+    if(c.look)return Looks.face(c);
     const lv=c.type==='badge'?LEVEL[c.r]:c.r===4?'diamond':LEVEL[c.r],kind=c.type==='badge'?['Finishing','Shooting','Playmaking','Defense'][c.i>>4]+' badge':c.desc;
     const back='<img class="g2k" data-2k="gooeymyteam/image_myteam_card_background_'+({boost:'shoe_boost'}[c.type]||c.type)+'" alt=""><img class="g2k ln" data-2k="gooeymyteam/image_myteam_card_lines_'+({boost:'shoe_boost'}[c.type]||c.type)+'" alt="">';
     if(c.type==='shoe'){
@@ -64,27 +66,33 @@ const Gear=(()=>{
     return '<div class="card supply '+c.type+' lv-'+lv+'" data-pics><i class="rim"></i>'+back+'<i class="ray"></i><small>'+tier(c.type,c.r)+'</small><span class="art-box">'+(c.type==='badge'?CardView.emblem(c.i,c.r):metalSvg(c.type,lv))+(c.type==='boost'?'<em>+'+c.r+'</em>':'')+'</span><i class="floor"></i><strong>'+esc(c.n)+'</strong><span class="kind">'+esc(kind)+'</span></div>';
   }
   const bundles={
-    kit:['Locker starter',0,'A Gold colorway, two boosts and two badges',()=>[draw('shoe',3),draw('boost',3),draw('boost',2),draw('badge',1),draw('badge',2)]],
+    kit:['Locker starter',0,'Gold shoes, two boosts and two badges',()=>[draw('shoe',3),draw('boost',3),draw('boost',2),draw('badge',1),draw('badge',2)]],
     badges:['Badge pack',650,'Three badge cards · Bronze through Hall of Fame',()=>[draw('badge',1),draw('badge'),draw('badge')]],
     elite:['Premium badges',2700,'Five badges · at least one Gold or Hall of Fame',()=>[draw('badge',Math.random()<.1?4:3),...Array.from({length:4},()=>draw('badge'))]],
-    shoes:['Shoe Lab pack',1100,'One colorway and four attribute boosts',()=>[draw('shoe'),...Array.from({length:4},()=>draw('boost'))]]
+    shoes:['Shoe Lab pack',1100,'One pair of shoes and four attribute boosts',()=>[draw('shoe'),...Array.from({length:4},()=>draw('boost'))]],
+    first:['Style starter',0,'Five jerseys, courts, balls or logos to begin with',()=>Looks.five()],
+    style:['Style pack',1500,'Five jerseys, courts, balls or logos · one Emerald or better',()=>Looks.five()]
   };
   // The wrappers of the locker packs: badges, shoes and boosts of the levels that can be inside.
   const em=(i,l)=>'<span class="em">'+CardView.emblem(i,l)+'</span>',sv=(t,l)=>'<span class="em lv-'+l+'">'+metalSvg(t,l)+'</span>';
+  const lks=(u,b,l)=>'<span class="em lkw"><img alt="" src="'+LIMG.uni(u)+'"></span><span class="em lkw"><img alt="" src="'+LIMG.ball(b)+'"></span><span class="em lkw"><img alt="" src="'+LIMG.logo(l)+'"></span>';
   const WR={
     kit:{n:'Locker starter',top:'Free pack',w:['#7dffa0','#123a4a','tx_gem'],art:()=>sv('shoe','gold')+em(37,2)+em(27,1)},
     badges:{n:'Badge pack',top:'3 badge cards',w:['#ffc857','#5a2a10','evo_diagonal'],art:()=>em(12,3)+em(27,2)+em(52,1)},
     elite:{n:'Premium badges',top:'5 badge cards',w:['#a65cff','#1a0650','tx_nerve'],art:()=>em(24,4)+em(48,3)+em(37,3)},
-    shoes:{n:'Shoe Lab pack',top:'1 colorway, 4 boosts',w:['#ff5a4a','#1b2358','arena_lights'],art:()=>sv('shoe','diamond')+sv('boost','gold')+sv('boost','silver')}
+    shoes:{n:'Shoe Lab pack',top:'1 colorway, 4 boosts',w:['#ff5a4a','#1b2358','arena_lights'],art:()=>sv('shoe','diamond')+sv('boost','gold')+sv('boost','silver')},
+    first:{n:'Style starter',top:'Free pack',w:['#35d0a0','#12324a','arena_lights'],art:()=>lks('u000phi_current_home','2k_day','logo013')},
+    style:{n:'Style pack',top:'Jerseys, courts, balls',w:['#ff7ad0','#2a1464','arena_lights'],art:()=>lks(HOMES&&ownUni(S.host),'gemball_gem_darkmatter','logo000')}
   };
+  const free={kit:'starter',first:'style0'};   // once each
   const wrap=k=>Object.assign({id:'gear'},WR[k],{se:0,c:null,art:'<span class="fan3">'+WR[k].art()+'</span>'});
   const packs=()=>'<div class="row sp mt"><h2>Locker packs</h2><button data-a="go" data-k="gear">My consumables</button></div><div class="pks mt locker">'+
-    Object.entries(bundles).filter(([k])=>k!=='kit'||!bag().starter).map(([k,[title,cost,desc]])=>'<article class="pk core" style="--a:'+WR[k].w[0]+';--b:'+WR[k].w[1]+'"><div class="pkw">'+wrapArt(wrap(k))+'</div><div class="pkt"><h3>'+title+'</h3><p>'+desc+'</p><button class="go" data-a="gearPack" data-k="'+k+'" '+(cost>S.mt?'disabled':'')+'>'+(cost?fmt(cost)+' MT':'Claim free')+'</button></div></article>').join('')+'</div>';
+    Object.entries(bundles).filter(([k])=>!free[k]||!bag()[free[k]]).map(([k,[title,cost,desc]])=>'<article class="pk core" style="--a:'+WR[k].w[0]+';--b:'+WR[k].w[1]+'"><div class="pkw">'+wrapArt(wrap(k))+'</div><div class="pkt"><h3>'+title+'</h3><p>'+desc+'</p><button class="go" data-a="gearPack" data-k="'+k+'" '+(cost>S.mt?'disabled':'')+'>'+(cost?fmt(cost)+' MT':'Claim free')+'</button></div></article>').join('')+'</div>';
   A.gearPack=e=>{
     const k=e.dataset.k,[title,price,desc,roll]=bundles[k];
     const buy=()=>{
-      if(Show.on||price>S.mt||!price&&bag().starter)return;
-      if(!price)bag().starter=true;
+      if(Show.on||price>S.mt||!price&&bag()[free[k]])return;
+      if(!price)bag()[free[k]]=true;
       S.mt-=price;num('pack');
       openPack(wrap(k),roll(),{pack:1});
     };

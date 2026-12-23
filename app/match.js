@@ -42,5 +42,5 @@ const Match = (() => {
     if (f.kind === 'bar') { const g = win ? gain(f.win, d) : gain(f.loss, d), w = v => Math.max(0, Math.min(100, (v - f.floor) / Math.max(1, f.goal - f.floor) * 100)); return `<div class="mp"><div class="row sp"><b>${esc(f.label)}</b><b class="mp-g">+${fmt(g)}</b></div><div class="mp-b"><i style="width:${w(f.from)}%"></i><u style="left:${w(f.from)}%;width:${w(f.from + g) - w(f.from)}%"></u></div><div class="row sp"><span>${fmt(f.from + g)} of ${fmt(f.goal)}</span><span>${esc(f.goalText)}</span></div></div>`; }
     const to = win ? Math.min(f.size, f.from + (f.stay ? 0 : 1)) : f.reset ? 0 : f.from; return `<div class="mp"><b>${esc(f.label)}</b><div class="mp-p">${Array.from({ length: f.size }, (_, i) => `<i class="${i < to ? 'on' : ''} ${i >= f.from && i < to ? 'new' : ''} ${f.marks.includes(i + 1) ? 'pz' : ''}"></i>`).join('')}</div><p>${esc(win ? f.note : f.bad)}</p></div>`;
   }
-  return { info, fin, panel, gain, NAME, COLOR };
+  return { info, fin, panel, gain, cats, ATG, NAME, COLOR };
 })();

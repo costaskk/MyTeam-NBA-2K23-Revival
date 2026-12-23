@@ -124,15 +124,17 @@ const Missions = (() => {
   }
   function status(id,counts){
     const r=RewardCards[id],p=progress(),a=book();
-    let value=p[id]||0, goal=r.price||r.goal, details='', playable=false;
+    let value=p[id]||0, goal=r.price||r.goal, details='', playable=false, lock=false, locks=[];
     const dom=()=>Number((S.dom[r.team]||0)>0);
     switch(r.kind){
       case 'collect':
-        value=r.ids.filter(has).length;
+        // A collection counts what is locked in, except for one-card rematch goals.
+        lock=r.ids.length>1;value=r.ids.filter(i=>has(i)&&(!lock||S.locked?.[i])).length;locks=lock?r.ids.filter(i=>has(i)&&!S.locked?.[i]):[];
         if(r.rematch){playable=value===goal;goal++;value+=p[id]||0;}
         else if(r.team!==undefined){goal++;value+=dom();}
         details=r.ids.filter(i=>!has(i)).slice(0,3).map(i=>BY[i].n).join(' · ');
         if(details)details='Missing '+details;
+        else if(locks.length)details='All collected. Lock them in to finish.';
         break;
       case 'join':value=Number(a.season===r.season);break;
       case 'xp':value=a.xp[r.season]||0;break;
@@ -153,7 +155,7 @@ const Missions = (() => {
       default:value=p[r.kind]||S.n?.[r.kind]||0;
     }
     const owned=has(id),done=owned||!!a.claimed[id],shut=!done&&Fest.shut(id);
-    return {id,r,value:Math.min(goal,value),goal,details,owned,done,shut,ready:!done&&!shut&&value>=goal,playable:!shut&&playable&&value<goal};
+    return {id,r,value:Math.min(goal,value),goal,details,owned,done,shut,locks,ready:!done&&!shut&&value>=goal,playable:!shut&&playable&&value<goal};
   }
   const counts=()=>({players:ALL.reduce((n,c)=>n+Number(has(c.id)),0),stars:Object.values(S.dom).reduce((a,b)=>a+b,0)});
   let group='Crossover',filter='all',query='',page=0;
@@ -166,10 +168,11 @@ const Missions = (() => {
     return r?`<aside class="mission-note"><strong>Non-auctionable · ${esc(r.group)}</strong><p>${esc(r.text)} ${r.adapted?'· Revival rules':''}</p>${button('missionInfo','View mission',c.id)}</aside>`:'';
   };
   const bar=(n,max)=>`<progress value="${n}" max="${max}"></progress><small>${fmt(n)} / ${fmt(max)}</small>`;
-  function tile({id,r,value,goal,details,owned,done,shut,ready,playable}){
+  function tile({id,r,value,goal,details,owned,done,shut,ready,playable,locks=[]}){
     const c=BY[id];
     const action=shut?`<span class="shut">${esc(shut)}</span><button data-a="fest" data-k="${r.event}">See the event</button>`:ready?button('missionClaim',r.kind==='tokens'?'Redeem · '+goal+' tokens':'Claim player',id,'go'):
       playable?button('missionGame',r.kind==='wave'?'Play wave '+(value+1):'Play challenge',id,'go'):
+      !done&&locks.length?`<button data-a="lockin" data-id="${locks.join(',')}">Lock in ${locks.length} card${locks.length>1?'s':''}</button>`:
       r.kind==='vault'||r.kind==='asc'?`<button data-a="go" data-k="${r.kind==='vault'?'tt':'asc'}">Open mode</button>`:'';
     return `<article class="mission-tile${ready?' ready':''}" style="--gem:${GEMS[c.g][1]}">
       <div>${card(c,{sm:1})}</div><div><small>${esc(r.group)} · ${r.adapted?'Revival rules':'Classic goal'}</small>
