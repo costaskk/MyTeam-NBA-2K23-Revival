@@ -276,6 +276,10 @@ function Draw-Tracker {
           $top = @(Get-LiveLines $s)[0]; $x.star = $(if ($top -and $top.pts) { "$($top.name)   $($top.pts) PTS   $($top.line)" } else { '' })
           $x.next = 'Reading the box score. MyTEAM Revival opens next with your rewards and closes NBA 2K23 if you like.'
         }
+        if ($x.kind -eq 'four') {
+          $row = if ($x.who) { $s.players.($x.who) }; $x.line = @($(if ($row.pts) { "$($row.pts) PTS" }), $(if ([int]$row.fp -gt 1) { "$($row.fp) FOURS" }), 'COUNTS AS FOUR IN THE REVIEW' | Where-Object { $_ }) -join '   '
+          $deck = Read-Cached $script:CardSignal; if ($x.who -and $deck -and $deck.id -eq $s.id) { $x.pic = Get-CardImage @{ id=$x.who } $deck }
+        }
         Add-Scene $x
       }
     }

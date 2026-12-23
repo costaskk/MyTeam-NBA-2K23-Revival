@@ -40,6 +40,14 @@ function New-StageWindow {
     <Rectangle Margin="-600,0"><Rectangle.Fill><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Color="#00B3122A" Offset="0.12"/><GradientStop Color="#F2B3122A" Offset="0.36"/><GradientStop Color="#F2B3122A" Offset="0.64"/><GradientStop Color="#00B3122A" Offset="0.88"/></LinearGradientBrush></Rectangle.Fill></Rectangle>
     <StackPanel VerticalAlignment="Center"><TextBlock Text="SUDDEN DEATH" FontSize="40" FontWeight="SemiBold" TextAlignment="Center" Foreground="#FFFFD4DA"/><TextBlock Text="NEXT BUCKET WINS" FontSize="128" FontWeight="Bold" TextAlignment="Center" RenderTransformOrigin="0.5,0.5"><TextBlock.RenderTransform><ScaleTransform x:Name="SuddenS"/></TextBlock.RenderTransform></TextBlock></StackPanel>
    </Grid>
+   <Grid x:Name="Four" Opacity="0" VerticalAlignment="Top" Height="420" Margin="0,54,0,0">
+    <Rectangle Margin="-600,70,-600,60"><Rectangle.RenderTransform><TranslateTransform x:Name="FourBarX"/></Rectangle.RenderTransform><Rectangle.Fill><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Color="#0014B84B" Offset="0.16"/><GradientStop Color="#E00B5F2A" Offset="0.36"/><GradientStop Color="#E0083F1E" Offset="0.62"/><GradientStop Color="#0014B84B" Offset="0.86"/></LinearGradientBrush></Rectangle.Fill></Rectangle>
+    <Rectangle Height="3" VerticalAlignment="Top" Margin="380,70,380,0" Fill="#FF35F07C"/><Rectangle Height="3" VerticalAlignment="Bottom" Margin="380,0,380,60" Fill="#FF35F07C"/>
+    <Canvas x:Name="Rings"/>
+    <Grid x:Name="FourCard" Width="224" Height="300" HorizontalAlignment="Left" Margin="560,0,0,0" RenderTransformOrigin="0.5,0.5"><Grid.RenderTransform><TransformGroup><ScaleTransform x:Name="FourCardS"/><RotateTransform Angle="-5"/><TranslateTransform x:Name="FourCardX"/></TransformGroup></Grid.RenderTransform><Border CornerRadius="10" Background="#FF101A14" BorderBrush="#FF35F07C" BorderThickness="3"><Border.Effect><DropShadowEffect Color="#35F07C" BlurRadius="46" ShadowDepth="0" Opacity="0.9"/></Border.Effect></Border><Image x:Name="FourPic" Stretch="UniformToFill" Margin="4" RenderOptions.BitmapScalingMode="HighQuality"/></Grid>
+    <TextBlock x:Name="FourNo" Text="4" FontSize="380" FontWeight="Bold" Foreground="#FFEFFFF4" LineHeight="330" LineStackingStrategy="BlockLineHeight" VerticalAlignment="Center" HorizontalAlignment="Left" Margin="830,0,0,14" RenderTransformOrigin="0.5,0.5"><TextBlock.RenderTransform><ScaleTransform x:Name="FourNoS"/></TextBlock.RenderTransform><TextBlock.Effect><DropShadowEffect Color="#35F07C" BlurRadius="60" ShadowDepth="0" Opacity="0.95"/></TextBlock.Effect></TextBlock>
+    <StackPanel x:Name="FourText" VerticalAlignment="Center" HorizontalAlignment="Left" Margin="1050,0,0,8"><StackPanel.RenderTransform><TranslateTransform x:Name="FourTextX"/></StackPanel.RenderTransform><TextBlock Text="FROM THE FOUR-POINT LINE" FontSize="27" FontWeight="SemiBold" Foreground="#FF8DFFB8"/><TextBlock x:Name="FourName" FontSize="72" FontWeight="Bold" MaxWidth="640" TextTrimming="CharacterEllipsis"/><TextBlock x:Name="FourLine" FontSize="27" Foreground="#FFD6F5E1"/></StackPanel>
+   </Grid>
    <Border x:Name="Toast" Opacity="0" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,128,0,0" Background="#F20E0B1C" BorderThickness="0,0,0,4" CornerRadius="12" Padding="34,14,34,14"><Border.RenderTransform><TranslateTransform x:Name="ToastY"/></Border.RenderTransform><StackPanel><TextBlock x:Name="ToastHead" FontSize="36" FontWeight="Bold" TextAlignment="Center"/><TextBlock x:Name="ToastText" FontSize="24" Foreground="#FFE4DFF7" TextAlignment="Center"/></StackPanel></Border>
   </Grid></Viewbox>
  </Grid>
@@ -58,6 +66,18 @@ function Open-Stage($bounds) {
 function Show-Toast($x) {
   $tone = New-Brush $StageColor[$x.tone]; (Get-Part 'Toast').BorderBrush = $tone; $h = Get-Part 'ToastHead'; $h.Text = $x.head; $h.Foreground = $tone; (Get-Part 'ToastText').Text = $x.text
   Start-Move (Get-Part 'ToastY') $TY -46 0 420 0 'back'; Start-Move (Get-Part 'Toast') $Op 0 1 220; 3400
+}
+# x: n, name, line, pic. A band across the upper part of the picture, so the court stays free.
+function Show-Four($x) {
+  (Get-Part 'FourName').Text = $(if ($x.name) { "$($x.name)".ToUpper() } else { 'BANG' }); (Get-Part 'FourLine').Text = "$($x.line)"; $card = Get-Part 'FourCard'; $card.Visibility = $(if ($x.pic) { 'Visible' } else { 'Hidden' }); (Get-Part 'FourPic').Source = $x.pic
+  Start-Move (Get-Part 'Four') $Op 0 1 110; Start-Move (Get-Part 'FourBarX') $TX -1800 0 420; foreach ($p in $SX, $SY) { Start-Move (Get-Part 'FourNoS') $p 3.2 1 420 90 'back'; Start-Move (Get-Part 'FourCardS') $p .4 1 480 160 'back' }
+  Start-Move (Get-Part 'FourNo') $Op 0 1 160 90; Start-Move $card $Op 0 1 160 160; Start-Move (Get-Part 'FourCardX') $TX -300 0 480 160; Start-Move (Get-Part 'FourTextX') $TX 260 0 460 260; Start-Move (Get-Part 'FourText') $Op 0 1 260 260
+  $rings = Get-Part 'Rings'; $rings.Children.Clear(); $green = New-Brush '#FF35F07C'
+  foreach ($i in 0..3) {
+    $e = [Windows.Shapes.Ellipse]::new(); $e.Width = 260; $e.Height = 260; $e.Stroke = $green; $e.StrokeThickness = 7 - $i; $e.Opacity = 0; $e.RenderTransformOrigin = '0.5,0.5'; $s = [Windows.Media.ScaleTransform]::new(); $e.RenderTransform = $s; [Windows.Controls.Canvas]::SetLeft($e, 800); [Windows.Controls.Canvas]::SetTop($e, 75); [void]$rings.Children.Add($e)
+    foreach ($p in $SX, $SY) { Start-Move $s $p .2 (3.4 + $i) 1100 (120 + $i * 150) }; Start-Move $e $Op .9 0 1100 (120 + $i * 150)
+  }
+  3200
 }
 function Show-Sudden { $e = Get-Part 'Sudden'; Start-Move $e $Op 0 1 180; foreach ($p in $SX, $SY) { Start-Move (Get-Part 'SuddenS') $p 1.7 1 420 0 'back' }; 4200 }
 # x: win, home, away, sudden, mode, me, opp, star, next
@@ -82,7 +102,7 @@ function Show-Final($x) {
   }
   7000
 }
-function Close-Scene { foreach ($n in 'Toast', 'Sudden', 'Scrim', 'Bars', 'Final') { $e = Get-Part $n; if ($e.Opacity -gt 0) { Start-Move $e $Op $e.Opacity 0 380 0 'in' } } }
+function Close-Scene { foreach ($n in 'Toast', 'Sudden', 'Four', 'Scrim', 'Bars', 'Final') { $e = Get-Part $n; if ($e.Opacity -gt 0) { Start-Move $e $Op $e.Opacity 0 380 0 'in' } } }
 function Add-Scene($x) { $x.till = [DateTime]::UtcNow.AddSeconds(12); if ($x.kind -eq 'result') { $script:StageQueue = @($x); if ($script:StageBusy -ne 'result') { $script:StageUntil = [DateTime]::MinValue } } else { $script:StageQueue = @(@($script:StageQueue) + @($x) | Select-Object -Last 4) } }
 # Called many times a second. Runs one scene after the other and hides the window in between, so it costs nothing during play.
 function Step-Stage($bounds) {
@@ -91,6 +111,6 @@ function Step-Stage($bounds) {
   if ($script:StageBusy -and ($now -ge $script:StageUntil -or -not $bounds)) { Close-Scene; $script:StageBusy = 'out'; $script:StageUntil = $now.AddMilliseconds(420); return }
   if ($script:StageBusy -or -not $script:StageQueue.Count -or -not $bounds) { return }
   $x = $script:StageQueue[0]; $script:StageQueue = @($script:StageQueue | Select-Object -Skip 1)
-  Open-Stage $bounds; $ms = switch ($x.kind) { 'toast' { Show-Toast $x } 'sudden' { Show-Sudden } 'result' { Show-Final $x } }
+  Open-Stage $bounds; $ms = switch ($x.kind) { 'toast' { Show-Toast $x } 'sudden' { Show-Sudden } 'four' { Show-Four $x } 'result' { Show-Final $x } }
   $script:StageBusy = $x.kind; $script:StageUntil = $now.AddMilliseconds(($ms | Select-Object -Last 1))
 }

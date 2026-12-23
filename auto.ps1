@@ -1,7 +1,7 @@
 # Opens the chosen matchup in NBA 2K23 and reads the result from the screen.
 # It only looks at the game's window and presses keys a player would press. It never touches the game's files, memory or code.
 # Started by launcher.ps1 as its own hidden process. Job: save\auto_job.json. Progress: save\auto_status.json. Pictures of unknown screens: save\auto\.
-param([string]$Root, [string]$Game = '', [switch]$Lib)
+param([string]$Root, [string]$Game = '', [switch]$Lib, [string]$Role = '', [int]$Parent = 0)
 $ErrorActionPreference = 'Stop'
 $Save = Join-Path $Root 'save'; $Pics = Join-Path $Save 'auto'
 Add-Type -TypeDefinition @'
@@ -151,6 +151,7 @@ $Shapes = $Shapes -replace 'digits\.txt$', 'board.txt'
 if (Test-Path $Shapes) { foreach ($l in [IO.File]::ReadAllLines($Shapes)) { if ($l.Length -gt 5) { [Eye]::LearnTo($l[0], $l[1], $l.Substring(3)) } } }
 
 function Save-Beat {}
+function Start-StatsReader {}
 function Show-Launcher {}
 function Wait-Show {}
 function Write-Seen([string]$t) {}
@@ -317,6 +318,7 @@ function Add-ScoreSample($b) {
   $script:LastBoard = @{ home=[int]$b.home; away=[int]$b.away; ms=(Get-Ms) }
   if (-not $last -or $b.per -eq 'FINAL') { return }
   Add-Play $b $last
+  if ($script:Mode -ne 'tt' -and [int]$b.home - $last.home -in 3,4 -and $last.away -eq $b.away -and $script:LastBoard.ms - $last.ms -le 5500) { $script:Threes++ }
   if ($script:Mode -ne 'ct' -or $script:LastBoard.ms - $last.ms -gt 5500) { return }
   foreach ($side in 'home','away') {
     $other = if ($side -eq 'home') { 'away' } else { 'home' }
@@ -325,9 +327,10 @@ function Add-ScoreSample($b) {
     $key = "$side/$($b.home)/$($b.away)"
     if ($script:SeenShots[$key]) { continue }
     $script:SeenShots[$key] = $true
-    $script:St.shots += @{ side=$side; points=$delta; clock="$($b.per) $($b.clk)"; score="$($b.home)-$($b.away)" }
+    $script:St.shots += @{ n=$script:PlayNo; side=$side; points=$delta; four=''; clock="$($b.per) $($b.clk)"; score="$($b.home)-$($b.away)" }
   }
 }
+function Get-Utc { [int64](([DateTime]::UtcNow.Ticks - 621355968000000000) / 10000) }
 # Every change of the score, newest last, plus the current scoring run. The tracker over the game draws both.
 function Add-Play($b, $last) {
   $dh = [int]$b.home - $last.home; $da = [int]$b.away - $last.away
@@ -335,17 +338,17 @@ function Add-Play($b, $last) {
   foreach ($side in 'home','away') {
     $n = if ($side -eq 'home') { $dh } else { $da }; if ($n -lt 1) { continue }
     $script:PlayNo++
-    $script:St.feed = @(@($script:St.feed) + @(@{ n=$script:PlayNo; side=$side; pts=$n; clk="$($b.per) $($b.clk)".Trim(); score="$($b.home)-$($b.away)" }) | Select-Object -Last 8)
+    $script:St.feed = @(@($script:St.feed) + @(@{ n=$script:PlayNo; t=$(if ($script:NewAt) { $script:NewAt } else { Get-Utc }); side=$side; pts=$n; clk="$($b.per) $($b.clk)".Trim(); score="$($b.home)-$($b.away)" }) | Select-Object -Last 8)
   }
   if ($dh -and $da) { $script:St.run = $null; return }
   $side = if ($dh) { 'home' } else { 'away' }
   if ($script:St.run -and $script:St.run.side -eq $side) { $script:St.run = @{ side=$side; pts=$script:St.run.pts + $dh + $da } } else { $script:St.run = @{ side=$side; pts=$dh + $da } }
 }
 
-function Update-LivePlayer($name,$values) {
+function Update-LivePlayer($name,$values,$id='') {
   $plain = Get-Plain $name
   if ($plain.Length -lt 4) { return }
-  $id = $script:PlayerKeys[$plain]
+  if (-not $id) { $id = $script:PlayerKeys[$plain] }
   if (-not $id) { return }
   if (-not $script:Samples[$id]) { $script:Samples[$id] = @{} }
   foreach ($key in 'pts','reb','ast','stl','blk','tp') {
@@ -357,6 +360,8 @@ function Update-LivePlayer($name,$values) {
     $script:Samples[$id][$key] = [int]$v
     if ($null -eq $prior -or $prior -ne [int]$v) { continue }
     if (-not $script:St.players[$id]) { $script:St.players[$id] = @{ name=$script:PlayerNames[$id] } }
+    # The game's own count of threes holds the four-point shots as well.
+    if ($key -eq 'tp') { $script:St.players[$id].tpBox = [int]$v; continue }
     $script:St.players[$id][$key] = [int]$v
   }
 }
@@ -389,24 +394,33 @@ function Read-LiveBanner($bmp) {
 # After a basket the game shows a strip in the lower middle: "K. THOMPSON 8 3/4" over "WARRIORS 6 2/3".
 # The first number is points, the fraction is field goals. Only names from my own lineup count.
 function Read-ScoreStrip($W) {
-  $k = @($W | Where-Object { $_.x -gt .36 -and $_.x -lt .64 -and $_.y -gt .835 -and $_.y -lt .935 } | Sort-Object { $_.y }); if ($k.Count -lt 2) { return }
+  $k = @($W | Where-Object { $_.x -gt .34 -and $_.x -lt .66 -and $_.y -gt .82 -and $_.y -lt .94 } | Sort-Object { $_.y }); if ($k.Count -lt 2) { return }
   $rows = @(); foreach ($q in $k) { if ($rows.Count -and [math]::Abs($rows[-1].y - $q.y) -lt .014) { $rows[-1].w += $q } else { $rows += @{ y = $q.y; w = @($q) } } }
   foreach ($r in $rows) {
-    $l = (($r.w | Sort-Object { $_.x } | ForEach-Object { $_.t }) -join ' ').ToUpperInvariant().Trim()
-    if ($l -notmatch "^([A-Z][A-Z .'\-]{3,}?)\s+([0-9OQIL|SBZ]{1,2})\s+([0-9OQIL|SBZ]{1,2})\s*[/1I|]\s*([0-9OQIL|SBZ]{1,2})$") { continue }
+    # The team's logo in front of the name is read as a stray sign or two ("_3 K. THOMPSON 8 3/4").
+    $l = (($r.w | Sort-Object { $_.x } | ForEach-Object { $_.t }) -join ' ').ToUpperInvariant().Trim() -replace '^(?:[^A-Z ]\S{0,2} |\S{1,2} (?=[A-Z]\.? ?[A-Z]{2}))+', ''
+    if ($l -notmatch "([A-Z][A-Z .'\-]{3,}?)\s+([0-9OQIL|SBZ]{1,2})\s+([0-9OQIL|SBZ]{1,2})\s*[/1I|]\s*([0-9OQIL|SBZ]{1,2})$") { continue }
     $who = Get-Plain $Matches[1]; $pts = Get-Fix $Matches[2]; $m = Get-Fix $Matches[3]; $n = Get-Fix $Matches[4]
     if (-not $pts -or -not $m -or -not $n -or [int]$m -gt [int]$n -or [int]$pts -gt [int]$m * 4 + 40) { continue }
-    if (-not $script:PlayerKeys[$who]) { $near = @($script:PlayerKeys.Keys | Where-Object { $script:PlayerKeys[$_] -and $_.Length -ge 6 -and (Get-Edit $_ $who) -le 1 } | ForEach-Object { $script:PlayerKeys[$_] } | Select-Object -Unique); if ($near.Count -ne 1) { continue }; $who = @($script:PlayerKeys.Keys | Where-Object { $script:PlayerKeys[$_] -eq $near[0] })[0] }
-    $id = $script:PlayerKeys[$who]; Update-LivePlayer $who @{ pts=[string][int]$pts }
-    if ($script:St.players[$id] -and $script:St.players[$id].pts -eq [int]$pts) { $script:St.players[$id].fg = "$([int]$m)/$([int]$n)"; $script:St.hot = $id }
+    $id = Find-Scorer $who; if (-not $id) { continue }
+    Update-LivePlayer $who @{ pts=[string][int]$pts } $id
+    if ($script:St.players[$id] -and $script:St.players[$id].pts -eq [int]$pts) { $script:St.players[$id].fg = "$([int]$m)/$([int]$n)"; $script:St.hot = $id; return @{ id=$id; pts=[int]$pts } }
     return
   }
+}
+# A name both teams have (each side can own a Curry) belongs to my player when my side scored last.
+function Find-Scorer([string]$who) {
+  $id = $script:PlayerKeys[$who]; if ($id) { return $id }
+  if ($null -eq $id) { $near = @($script:PlayerKeys.Keys | Where-Object { $_.Length -ge 6 -and (Get-Edit $_ $who) -le 1 } | Select-Object -First 2); if ($near.Count -ne 1) { return '' }; $who = $near[0]; $id = $script:PlayerKeys[$who]; if ($id) { return $id } }
+  $home1 = @($script:HomeKeys[$who]); $last = @($script:Plays)[-1]; if ($home1.Count -eq 1 -and $home1[0] -and $last -and $last.side -eq 'home') { return $home1[0] }
+  ''
 }
 
 function Start-LiveRead($Job) {
   $script:St.players = @{}; $script:St.shots = @(); $script:St.feed = @(); $script:St.run = $null; $script:PlayNo = 0
-  $script:LastBoard = $null; $script:SeenShots = @{}; $script:Samples = @{}
-  $script:PlayerKeys = @{}; $script:PlayerNames = @{}; $script:NextBanner = 0; $script:StripUntil = 0
+  $script:LastBoard = $null; $script:Threes = 0; $script:SeenShots = @{}; $script:Samples = @{}
+  $script:PlayerKeys = @{}; $script:PlayerNames = @{}; $script:HomeKeys = @{}; $script:Plays = @(); $script:NewKey = ''; $script:NewAt = 0; $script:StatsStamp = ''
+  $script:St.fours = @(); $script:St.team = @{}
   foreach ($entry in @($Job.lineup) + @($Job.opp | ForEach-Object { @{ n=$_; id='' } })) {
     if (-not $entry.n) { continue }
     $id = [string]$entry.id
@@ -415,11 +429,28 @@ function Start-LiveRead($Job) {
       $short = $n -replace '^(\S)\S*\s+', '$1 '
       foreach ($aliasName in $n,$short) {
         $key = Get-Plain $aliasName
+        if ($id) { if (-not $script:HomeKeys.ContainsKey($key)) { $script:HomeKeys[$key] = @($id) } elseif ($id -notin $script:HomeKeys[$key]) { $script:HomeKeys[$key] += $id } }
         if ($script:PlayerKeys.ContainsKey($key) -and $script:PlayerKeys[$key] -ne $id) { $script:PlayerKeys[$key] = '' }
         else { $script:PlayerKeys[$key] = $id }
       }
     }
   }
+}
+
+# The second process (app\live-stats.ps1) reads players and shots. This adds its findings to the status, always the higher number.
+function Join-Stats($o) {
+  if (-not $o -or $o.id -ne $script:St.id -or $null -eq $script:St.players) { return }
+  $four = @{}; foreach ($p in @($o.plays)) { if (-not $p) { continue }; if ($p.what -eq 'four') { $four[[int]$p.n] = [string]$p.who }; foreach ($s in $script:St.shots) { if ($s.n -eq [int]$p.n) { $s.four = [string]$p.what; if ($p.who) { $s.who = [string]$p.who } } } }
+  if ($o.players) { foreach ($q in $o.players.PSObject.Properties) { $id = $q.Name; if (-not $script:St.players[$id]) { $script:St.players[$id] = @{ name = $q.Value.name } }; $have = $script:St.players[$id]
+    foreach ($k in 'pts','reb','ast','stl','blk','tp','fp') { $v = $q.Value.$k; if ($null -ne $v -and ($null -eq $have[$k] -or [int]$v -gt [int]$have[$k])) { $have[$k] = [int]$v } }; if ($q.Value.fg) { $have.fg = $q.Value.fg } } }
+  if ($o.hot) { $script:St.hot = $o.hot }
+  $script:St.fours = @($four.Keys | Sort-Object | ForEach-Object { @{ n = $_; who = $four[$_]; name = [string]$script:PlayerNames[$four[$_]] } }); $script:StatsSrc = $o.src
+}
+# Team totals: threes and fours from the scoreboard, the rest from the players read so far. A four is never counted as a three.
+function Update-Team {
+  if ($null -eq $script:St.players) { return }; $t = [ordered]@{ tp = 0; fp = 0; reb = 0; ast = 0; stl = 0; blk = 0 }; $pt = 0; $pf = 0
+  foreach ($id in @($script:St.players.Keys)) { $p = $script:St.players[$id]; if ($null -ne $p.box3) { $x = [math]::Max(0, [int]$p.box3 - [int]$p.fp); if ($x -ge [int]$p.tp) { $p.tp = $x } }; foreach ($k in 'reb','ast','stl','blk') { $t[$k] += [int]$p[$k] }; $pt += [int]$p.tp; $pf += [int]$p.fp }
+  $f = @($script:St.fours).Count; $t.fp = [math]::Max($f, $pf); $t.tp = [math]::Max([math]::Max(0, [int]$script:Threes - $f), $pt); $script:St.team = $t
 }
 
 # Reuse the full-screen OCR already taken when the score bug disappears.
@@ -459,12 +490,13 @@ function Update-CardCue($cue) {
 
 # Follows the score until the final buzzer, then reads the box score. Pausing or leaving the window does not disturb it.
 function Watch-Match($Job) {
-  Start-LiveRead $Job; if ($Job.mode -eq 'ct') { Reset-Clutch $Job }
+  Start-LiveRead $Job; Start-StatsReader; if ($Job.mode -eq 'ct') { Reset-Clutch $Job }
   $miss = 0; $prev = ''; $gone = 0; $endSeen = 0
   while ($true) {
     if (Test-Stop) { return 'stopped' }; if (-not (Test-Game)) { return 'closed' }
     $b = Look-Bug $Job.mode
-    if (-not $b -or "$($b.away)-$($b.home)" -ne $prev) { Save-Beat; if ($b) { $script:StripUntil = (Get-Ms) + 7000 } }
+    if ($b -and "$($b.away)-$($b.home)" -ne $script:NewKey) { $script:NewKey = "$($b.away)-$($b.home)"; $script:NewAt = Get-Utc }
+    if (-not $b -or "$($b.away)-$($b.home)" -ne $prev) { Save-Beat }
     if ($b) { Update-CardCue $null; $miss = 0; $gone = 0; $k = "$($b.away)-$($b.home)"; if ($k -eq $prev) { if ($b.per -ne $script:SeenPer) { $script:SeenPer = $b.per; Write-Log2 "board $k $($b.per) $($b.clk)" }; Add-ScoreSample $b; if ($b.per -eq 'FINAL' -and $b.away -ne $b.home) { $script:Over = $true; Set-Score $b 'board' } else { Set-Score $b }; $say = ''
       if ($Job.mode -eq 'ct' -and -not $script:Over) { $c = Step-Clutch $b; if ($c -eq 'sudden') { $say = 'Sudden death. The next bucket wins.' } elseif ($c -eq 'buzzer') { $say = 'Time is up.' } elseif ($c -eq 'over') { if (Close-Clutch) { return 'clutch' }; $prev = ''; continue } }
       if ($Job.mode -eq 'tt' -and [math]::Max($b.away, $b.home) -ge 21 -and $b.away -ne $b.home) { $script:Over = $true; Set-Score $b 'board' }
@@ -479,7 +511,7 @@ function Watch-Match($Job) {
     if ($Job.cardNames) { Update-CardCue (Get-CardCue $v.W $s $Job.cardNames) }
     if ($s -eq 'box') {
       if ($script:Over -or $Job.read) { $script:Over = $true; return 'final' }
-      foreach ($row in @(Read-Box $v.W $v.E)) { Update-LivePlayer $row.n $row }
+      foreach ($row in @(Read-Box $v.W $v.E)) { Update-LivePlayer $row.n $row }; foreach ($p in $script:St.players.Values) { if ($null -ne $p.tpBox) { $p.box3 = $p.tpBox } }
       Say 'playing' 'Reading visible player totals. Resume play whenever ready.'
       Wait-Ms 500; continue
     }
@@ -722,15 +754,22 @@ public static class Win {
     Rectangle s = new Rectangle((int)(x0 * b.Width), (int)(y0 * b.Height), (int)((x1 - x0) * b.Width), (int)((y1 - y0) * b.Height)); Bitmap o = new Bitmap(s.Width * zoom, s.Height * zoom, PixelFormat.Format32bppArgb);
     using (Graphics g = Graphics.FromImage(o)) { g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic; g.DrawImage(b, new Rectangle(0, 0, o.Width, o.Height), s, GraphicsUnit.Pixel); } return o;
   }
+  public static Bitmap Area(IntPtr h, double x0, double y0, double x1, double y1) {
+    RC r; PT p = new PT(); if (IsIconic(h) || !GetClientRect(h, out r) || !ClientToScreen(h, ref p)) return null; int w = r.R - r.L, t = r.B - r.T; if (w < 640 || t < 360) return null; int aw = (int)((x1 - x0) * w), ah = (int)((y1 - y0) * t);
+    Bitmap b = new Bitmap(aw, ah, PixelFormat.Format32bppArgb); using (Graphics g = Graphics.FromImage(b)) g.CopyFromScreen(p.X + (int)(x0 * w), p.Y + (int)(y0 * t), 0, 0, new Size(aw, ah)); return b;
+  }
   public static byte[] Raw(Bitmap b) { BitmapData d = b.LockBits(new Rectangle(0, 0, b.Width, b.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb); byte[] o = new byte[b.Width * b.Height * 4]; for (int y = 0; y < b.Height; y++) Marshal.Copy(new IntPtr(d.Scan0.ToInt64() + (long)y * d.Stride), o, y * b.Width * 4, b.Width * 4); b.UnlockBits(d); return o; }
   public static void Key(byte vk, byte scan, bool ext, int ms) { uint f = ext ? 1u : 0u; keybd_event(vk, scan, f, UIntPtr.Zero); System.Threading.Thread.Sleep(ms); keybd_event(vk, scan, f | 2u, UIntPtr.Zero); }
 }
 "@
 [void][Win]::SetProcessDPIAware()
 $Keys = @{ go = @(0x20, 0x39, $false); back = @(0x1B, 0x01, $false); settingsback = @(0x1B, 0x01, $false); up = @(0x26, 0x48, $true); down = @(0x28, 0x50, $true); left = @(0x25, 0x4B, $true); right = @(0x27, 0x4D, $true); prev = @(0xDB, 0x1A, $false); next = @(0xDD, 0x1B, $false); prevcat = @(0xBC, 0x33, $false); start = @(0x0D, 0x1C, $false) }
-$StFile = Join-Path $Save 'auto_status.json'; $StopFile = Join-Path $Save 'auto_stop'; $LogFile = Join-Path $Save 'auto_log.txt'; $Watch = [Diagnostics.Stopwatch]::StartNew()
+$StFile = Join-Path $Save 'auto_status.json'; $StopFile = Join-Path $Save 'auto_stop'; $LogFile = Join-Path $Save $(if ($Role) { 'auto_stats_log.txt' } else { 'auto_log.txt' }); $Watch = [Diagnostics.Stopwatch]::StartNew()
 function Write-Log([string]$t) { try { Add-Content -Path $LogFile -Value "$(Get-Date -Format s) $t" } catch {} }
-function Save-Status { $k = "$($script:St.state) $($script:St.msg)"; if ($k -ne $script:LastSay) { $script:LastSay = $k; Write-Log "$k $($script:St.away)-$($script:St.home)" }; $script:St.at = [int64]([DateTime]::UtcNow - [DateTime]'1970-01-01').TotalSeconds; try { $t = "$StFile.tmp"; [IO.File]::WriteAllText($t, ($script:St | ConvertTo-Json -Depth 6 -Compress)); if ([IO.File]::Exists($StFile)) { try { [IO.File]::Replace($t,$StFile,"$StFile.previous") } catch { if ([IO.File]::Exists($t)) { [IO.File]::Copy($t,$StFile,$true) } } } else { [IO.File]::Move($t,$StFile) } } catch {} }
+function Read-Stats { try { $f = Join-Path $Save 'auto_stats.json'; $i = Get-Item -LiteralPath $f -ErrorAction Stop; $s = "$($i.LastWriteTimeUtc.Ticks)/$($i.Length)"; if ($s -ne $script:StatsStamp) { $o = [IO.File]::ReadAllText($f) | ConvertFrom-Json; $script:StatsStamp = $s; Join-Stats $o } } catch {} }
+# The players are read by a second hidden process, so the score never waits for them. It ends by itself with this one.
+function Start-StatsReader { if ($script:Mode -eq 'tt') { return }; try { $f = Join-Path $Save 'auto_stats.json'; if (Test-Path $f) { Remove-Item $f -Force }; $script:StatsProc = Start-Process powershell.exe -WindowStyle Hidden -PassThru -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"' + (Join-Path $Root 'auto.ps1') + '"'), '-Root', ('"' + $Root + '"'), '-Role', 'stats', '-Parent', $PID } catch { Write-Log "stats reader: $($_.Exception.Message)" } }
+function Save-Status { if ($script:St.state -in 'playing', 'reading') { Read-Stats; Update-Team }; $k = "$($script:St.state) $($script:St.msg)"; if ($k -ne $script:LastSay) { $script:LastSay = $k; Write-Log "$k $($script:St.away)-$($script:St.home)" }; $script:St.at = [int64]([DateTime]::UtcNow - [DateTime]'1970-01-01').TotalSeconds; try { $t = "$StFile.tmp"; [IO.File]::WriteAllText($t, ($script:St | ConvertTo-Json -Depth 6 -Compress)); if ([IO.File]::Exists($StFile)) { try { [IO.File]::Replace($t,$StFile,"$StFile.previous") } catch { if ([IO.File]::Exists($t)) { [IO.File]::Copy($t,$StFile,$true) } } } else { [IO.File]::Move($t,$StFile) } } catch {} }
 # A sign of life for the launcher: it starts a fresh reader when this stops.
 $script:Beat = 0; function Save-Beat { $script:Beat++; Save-Status; if ($script:Beat % 20 -eq 0) { [GC]::Collect(); [GC]::WaitForPendingFinalizers() }; if ($script:Beat % 150 -eq 0) { Write-Log "alive, $([int]((Get-Process -Id $PID).PrivateMemorySize64 / 1MB)) MB" } }
 # When the result is in, the launcher comes to the front with it and asks whether to close the game.
@@ -769,17 +808,14 @@ function Read-Words($bmp, $x0, $y0, $fx, $fy) {
 $script:Bmp = $null; $script:Nudge = 0
 function Get-Shot { $g = Get-Game; if (-not $g) { return $null }; if (-not (Test-Front $g)) { if ($script:St.state -in 'boot', 'start' -and $script:Nudge++ -in 6, 14, 24) { [void][Win]::SetForegroundWindow($g.MainWindowHandle) }; return $null }; try { [Win]::Shot([Win]::Front($g.Id)) } catch { $null } }
 function Look { $b = Get-Shot; if (-not $b) { return $null }; if ($script:Bmp) { $script:Bmp.Dispose() }; $script:Bmp = $b; $e = [Eye]::new([Win]::Raw($b), $b.Width, $b.Height); if ($e.Mean() -lt 2) { $script:Dark++; if ($script:Dark -eq 40) { Write-Log 'only black pictures' }; return $null }; $script:Dark = 0; try { $w = @(Read-Words $b 0 0 1 1) } catch { Write-Log "reading failed: $($_.Exception.GetBaseException().Message)"; return $null }; @{ W = $w; E = $e } }
-function Look-Bug($mode) { $b = Get-Shot; if (-not $b) { return $null }; if ($mode -eq 'tt') { $p = [Win]::Part($b, .70, .78, .98, .96, 3); try { return Read-BtBug @(Read-Words $p .70 .78 .28 .18) } catch { return $null } finally { $p.Dispose(); $b.Dispose() } }; if ($script:St.state -eq 'playing' -and $script:PlayerKeys.Count -and (Get-Ms) -ge $script:NextBanner) {
-    $script:NextBanner = (Get-Ms) + 1150
-    try { Read-LiveBanner $b } catch { Write-Log2 'Player panel unavailable' }
-  }
-  # The strip under the players comes right after a basket, so it is only looked for then.
-  if ($script:St.state -eq 'playing' -and $script:PlayerKeys.Count -and (Get-Ms) -lt $script:StripUntil) {
-    $p = [Win]::Part($b, .36, .835, .64, .935, 2); try { Read-ScoreStrip @(Read-Words $p .36 .835 .28 .10) } catch { Write-Log2 'Scoring strip unavailable' } finally { $p.Dispose() }
-  }
+function Look-Bug($mode) { $b = Get-Shot; if (-not $b) { return $null }; if ($mode -eq 'tt') { $p = [Win]::Part($b, .70, .78, .98, .96, 3); try { return Read-BtBug @(Read-Words $p .70 .78 .28 .18) } catch { return $null } finally { $p.Dispose(); $b.Dispose() } };
   $p = [Win]::Part($b, .80, .72, .97, .96, 2); $o = $null
   try { $o = [Win]::Part($b, .80, .72, .97, .96, 1); $e = [Eye]::new([Win]::Raw($o), $o.Width, $o.Height); $e.Full = $b.Height; Read-Bug @(Read-Words $p .80 .72 .17 .24) $e } catch { $null } finally { $p.Dispose(); if ($o) { $o.Dispose() }; $b.Dispose() } }
 
+if ($Role -eq 'stats') {
+  try { . (Join-Path $Root 'app\live-stats.ps1'); if ((Test-Path $LogFile) -and (Get-Item $LogFile).Length -gt 300KB) { Remove-Item $LogFile -Force }; function Save-Status {}; if ($Ocr) { Start-StatsLoop (Get-Content (Join-Path $Save 'auto_job.json') -Raw -Encoding UTF8 | ConvertFrom-Json) $Parent } } catch { Write-Log "stopped: $($_.Exception.GetBaseException().Message) at line $($_.InvocationInfo.ScriptLineNumber)" }
+  return
+}
 try {
   if (Test-Path $StopFile) { Remove-Item $StopFile -Force }; if ((Test-Path $LogFile) -and (Get-Item $LogFile).Length -gt 400KB) { Remove-Item $LogFile -Force }
   $Job = Get-Content (Join-Path $Save 'auto_job.json') -Raw -Encoding UTF8 | ConvertFrom-Json; $script:St.id = $Job.id

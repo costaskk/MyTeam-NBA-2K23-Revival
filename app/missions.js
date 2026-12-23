@@ -35,7 +35,7 @@ const Missions = (() => {
   function box(rows,G) {
     if(!rows.length)return;
     const sum=k=>rows.reduce((s,x)=>s+Number(x[k]||0),0);
-    const two=Math.max(0,sum('fgm')-sum('tp'));
+    const two=Math.max(0,sum('fgm')-sum('tp')-sum('fpm'));
     inc('twoFG',two);inc('blocks',sum('blk'));
     for(const [key,hit] of Object.entries({
       tenReb:sum('reb')>=10,fiveBlk:sum('blk')>=5,fiveFG:two>=5,fourFG:two>=4,
@@ -43,7 +43,7 @@ const Missions = (() => {
     }))if(hit)inc(key);
     const bird=rows.find(x=>x.id==='K2361156');
     if(bird && G?.m){
-      if(G.m.k==='ct')inc('bird4',bird.fpm||G.birdFours||0);
+      if(G.m.k==='ct')inc('bird4',bird.fpm||0);
       if(G.m.k==='tt')inc('birdTT',bird.pts||0);
       if(G.m.k==='unl')inc('birdUNL',bird.pts||0);
     }
@@ -188,7 +188,7 @@ const Missions = (() => {
     }
     if(group==='Trophy Case'){
       return `<section class="mission-note"><h3>Invincible Larry Bird</h3>
-        <p>Use Trophy Case Larry Bird across games. In NBA 2K23, confirm his four-pointers during shot review.</p>
+        <p>Use Trophy Case Larry Bird across games. His four-pointers in Clutch Time are recognised while you play, and you can correct them in the shot review.</p>
         <div class="mission-grid">${birdProgress().map(([k,n,t])=>'<div>'+t+bar(Math.min(n,progress()[k]||0),n)+'</div>').join('')}</div>
         ${RewardReserve(S,'K2362904')?'<b class="ok">Claimed</b>':birdReady()?button('missionBonus','Claim Larry Bird','K2362904','go'):''}</section>`;
     }

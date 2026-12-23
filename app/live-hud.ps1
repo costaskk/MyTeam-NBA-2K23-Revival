@@ -1,17 +1,20 @@
 ﻿# What the tracker over the game shows, worked out from the reader's status and the save. No windows here, so it can be tested anywhere.
-$HudWord = @{ pts='PTS'; reb='REB'; ast='AST'; stl='STL'; blk='BLK'; tp='3PM' }
+$HudWord = @{ pts='PTS'; reb='REB'; ast='AST'; stl='STL'; blk='BLK'; tp='3PM'; fp='4PM' }
 # What this game adds to the counters of the agendas. now: already happened on screen. hold: counts too if the game ended like this.
 function Get-LiveCounters($s, $c) {
-  $now = @{ pts=0; reb=0; ast=0; tp=0; p25=0; dd=0 }; $hold = @{}
+  $now = @{ pts=0; reb=0; ast=0; tp=0; fp=0; fpg=0; p25=0; dd=0 }; $hold = @{}
   if ($null -eq $s.home) { return @{ now=$now; hold=$hold } }
   $now.pts = [int]$s.home
   if ($s.players) { foreach ($entry in $s.players.PSObject.Properties) {
     $r = $entry.Value; if (-not $entry.Name) { continue }
-    foreach ($k in 'reb','ast','tp') { $now[$k] += [int]$r.$k }
+    foreach ($k in 'reb','ast','tp','fp') { $now[$k] += [int]$r.$k }
     if ([int]$r.pts -ge 25) { $now.p25 = 1 }
     if (([int]$r.pts -ge 10 -and ([int]$r.reb -ge 10 -or [int]$r.ast -ge 10 -or [int]$r.stl -ge 10 -or [int]$r.blk -ge 10)) -or
         ([int]$r.reb -ge 10 -and [int]$r.ast -ge 10)) { $now.dd = 1 }
   } }
+  # The scoreboard knows threes and fours nobody could be named for yet.
+  if ($s.team) { foreach ($k in 'reb','ast','tp','fp') { $now[$k] = [Math]::Max([int]$now[$k],[int]$s.team.$k) } }
+  if ($now.fp -ge 3) { $now.fpg = 1 }
   $kind = [string]$c.pend.m.k; $event = $kind -in 'spot','flash','wk','boss'
   $hold.play = 1; $hold.realplay = 1; if ($event) { $hold.ev = 1 }
   $d = [int]$s.home - [int]$s.away
@@ -22,6 +25,7 @@ function Get-LiveCounters($s, $c) {
     if ($kind -in 'dom','leg') { $hold.dom = 1 }
     if ($kind -in 'tt','ct') { $hold[$kind] = 1 }
     if ($event) { $hold.evw = 1 }
+    if ($kind -eq 'ct' -and $now.fp -gt 0) { $hold.fpw = 1 }
   }
   if ($s.result) { foreach ($k in @($hold.Keys)) { $now[$k] = $hold[$k] }; $hold = @{} }
   @{ now=$now; hold=$hold }
@@ -65,7 +69,7 @@ function Get-LiveObjectives($s, $c, [bool]$game, [int]$most = 5) {
 function Get-LiveLines($s, [int]$most = 4) {
   if (-not $s.players) { return ,@() }
   $rows = @($s.players.PSObject.Properties | Where-Object { $_.Name -and $_.Value.name } | ForEach-Object {
-    $r = $_.Value; $bits = @(); foreach ($k in 'reb','ast','stl','blk','tp') { if ([int]$r.$k -gt 0) { $bits += "$($r.$k) $($HudWord[$k])" } }
+    $r = $_.Value; $bits = @(); foreach ($k in 'reb','ast','stl','blk','tp','fp') { if ([int]$r.$k -gt 0) { $bits += "$($r.$k) $($HudWord[$k])" } }
     if ($r.fg) { $bits = @("$($r.fg) FG") + $bits }
     @{ id=$_.Name; name=[string]$r.name; pts=[int]$r.pts; line=($bits -join '  '); hot=($s.hot -eq $_.Name); score=[int]$r.pts + .6*[int]$r.reb + .8*[int]$r.ast + ([int]$r.stl + [int]$r.blk) }
   } | Sort-Object @{ e={ -$_.score } })
@@ -100,6 +104,9 @@ function Get-HudMoments($s, $c, $goals, $m) {
   $say = { param($k, $v) if (-not $m[$k]) { $m[$k] = $true; if (-not $m.fresh) { $v } } }
   if ($s.ct.phase -eq 'crunch' -and [int]$s.ct.left -le 60) { $out += & $say 'crunch' @{ kind='toast'; tone='crunch'; head='CRUNCH TIME'; text='Last minute. A level score means sudden death.' } }
   if ($s.ct.phase -eq 'sudden') { $x = & $say 'sudden' @{ kind='sudden' }; if ($m.fresh) { $x = @{ kind='sudden' } }; $out += $x }
+  # A shot from behind the four-point line. The stage plays it with the shooter's card, so the name gets a moment to show up.
+  $ms = ([DateTime]::UtcNow.Ticks - 621355968000000000) / 10000
+  foreach ($f in @($s.fours)) { if (-not $f) { continue }; $at = [double](@($s.feed) | Where-Object { $_.n -eq $f.n } | Select-Object -Last 1).t; if ($f.who -or $m.fresh -or $ms - $at -gt 3500) { $out += & $say "four/$($f.n)" @{ kind='four'; n=[int]$f.n; who=[string]$f.who; name=[string]$f.name } } }
   if ($s.run -and [int]$s.run.pts -ge 8) {
     $mine = $s.run.side -eq 'home'
     $out += & $say "run/$($s.run.side)/$([math]::Floor([int]$s.run.pts/8))" @{ kind='toast'; tone=$(if ($mine) { 'good' } else { 'bad' }); head="$($s.run.pts)-0 RUN"; text=$(if ($mine) { 'You are rolling.' } else { 'Time for a stop.' }) }

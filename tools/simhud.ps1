@@ -24,5 +24,10 @@ $s.away = 20; $s.ct = J '{"phase":"sudden","left":0,"sd":true}'; Is 'sudden deat
 $s.home = 22; $s | Add-Member result (J "{`"win`":true,`"home`":22,`"away`":20,`"sudden`":true,`"at`":$([DateTimeOffset]::UtcNow.ToUnixTimeSeconds())}")
 Is 'result' "$((Get-HudMoments $s $c $o $m)[0].kind) $((Get-HudView $s $c).pill) $((Get-HudView $s $c).clock)" 'result FINAL Sudden death'
 $o = Get-LiveObjectives $s $c $true; Is 'the win counts now' ($o | Where-Object { $_.title -like 'Win a Clutch*' }).note '1 / 1'
+# Four-pointers: own counters, never among the threes, announced once and with a name.
+$s = J '{"id":"g2","state":"playing","mode":"ct","home":14,"away":9,"done":false,"players":{"K1":{"name":"Klay Thompson","pts":8,"tp":1,"fp":2}},"team":{"tp":2,"fp":3,"reb":5,"ast":2,"stl":0,"blk":0},"feed":[],"fours":[]}'; $c.pend.id = 'g2'; $m = @{}; $n = (Get-LiveCounters $s $c)
+Is 'threes and fours apart' "$($n.now.tp) $($n.now.fp) $($n.now.fpg) $($n.hold.fpw) $($n.now.reb)" '2 3 1 1 5'; $null = Get-HudMoments $s $c @() $m
+$t = [int64](([DateTime]::UtcNow.Ticks - 621355968000000000) / 10000); $s.feed = @(@{ n=4; t=$t }); $s.fours = @(@{ n=4; who=''; name='' }); Is 'a four waits for its name' (Get-HudMoments $s $c @() $m).Count 0
+$s.fours[0].who = 'K1'; $s.fours[0].name = 'Klay Thompson'; $x = Get-HudMoments $s $c @() $m; Is 'four announced' "$($x[0].kind) $($x[0].name)" 'four Klay Thompson'; Is 'four only once' (Get-HudMoments $s $c @() $m).Count 0
 $c.pend = $null; Is 'after collecting: idle' (Get-HudView $s $c).pill 'READY'; Is 'after collecting: pins only' (Get-LiveObjectives $s $c $false).Count 2
 if ($bad) { "$bad failed"; exit 1 }; 'all good'
