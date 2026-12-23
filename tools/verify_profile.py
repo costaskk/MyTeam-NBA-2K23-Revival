@@ -35,6 +35,11 @@ grant usage on schema auth to public;''')
     ok('migrations run', True, f'{len(FILES)} files')
     A, B = '00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b'
     for u, h in ((A, 'player_a'), (B, 'player_b')): sql(f"""insert into auth.users values('{u}','{{"handle":"{h}"}}')""")
+    if '--serve' in sys.argv:   # for tools/verify_cloud.js: one JSON line {"u": user, "q": query} in, one JSON line out
+        print('ready', flush=True)
+        for line in sys.stdin:
+            m = json.loads(line); print(json.dumps(sql(f"set test.uid='{m['u']}'; set role authenticated; {m['q']}\n--" + ' ' * 90000, True)), flush=True)
+        raise SystemExit(0)
     def rpc(u, call, quiet=False):
         o = sql(f"set test.uid='{u}'; set role authenticated; select {call};", quiet); return o if o.startswith('ERROR') else json.loads(o.splitlines()[-1])
     q = lambda o: "'" + json.dumps(o).replace("'", "''") + "'::jsonb"

@@ -201,6 +201,31 @@ begin
 end;
 $$;
 
+-- The player's own card library (pictures and scanned sheets). The earlier version called jsonb_object_length,
+-- which Postgres does not have, so every upload failed.
+create or replace function mtr_private.save_my_card_data(p_data jsonb)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+begin
+  if auth.uid() is null then raise exception 'sign_in_required' using errcode = '28000'; end if;
+  if jsonb_typeof(p_data) is distinct from 'object'
+    or jsonb_typeof(p_data->'art') is distinct from 'object'
+    or jsonb_typeof(p_data->'st') is distinct from 'object'
+    or octet_length(p_data::text) > 3000000 then
+    raise exception 'card_cache_invalid' using errcode = '22023';
+  end if;
+  if (select count(*) from jsonb_object_keys(p_data->'art')) > 5000
+    or (select count(*) from jsonb_object_keys(p_data->'st')) > 5000 then
+    raise exception 'card_cache_invalid' using errcode = '22023';
+  end if;
+  insert into public.player_card_data(user_id,data,updated_at)
+    values(auth.uid(),p_data,now())
+    on conflict(user_id) do update set data=excluded.data,updated_at=now();
+  return jsonb_build_object('ok',true);
+end;
+$$;
+revoke all on function mtr_private.save_my_card_data(jsonb) from public,anon;
+grant execute on function mtr_private.save_my_card_data(jsonb) to authenticated;
+
 do $check$
 declare
   a jsonb := '{"mt":100,"own":{},"started":true}';
