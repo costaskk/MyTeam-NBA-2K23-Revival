@@ -1,6 +1,6 @@
 # MyTEAM Revival 2K23: handoff
 
-Last updated 18 December 2026. Everything needed to continue this project with another AI or by hand.
+Last updated 23 December 2026. Everything needed to continue this project with another AI or by hand.
 
 ## Goal
 NBA 2K23's servers closed on 31 December 2024, which removed MyTEAM. The owner (PC, Steam, Windows 11) wants it back offline: their collection, sets, pack opening, playable modes, real cards playable in the game, and an earnable currency to buy packs. No real money anywhere.
@@ -24,6 +24,17 @@ NBA 2K23's servers closed on 31 December 2024, which removed MyTEAM. The owner (
 | Jersey, home court, ball, logo | Built (`look.js`, `look_ui.js`, `ball.js`). Checked in the files, **not yet seen in the game** |
 | Head coaches | 103 coaches, eight systems, bonuses by gem. Applied in the launcher and written into the ratings |
 | Batch add | Rebuild page: filter, then "Add all matching cards" |
+
+## Added 23 December 2026: loading and result screens, original Domination, binder, studio (v1.4.0)
+Tested in a browser, against the real SQL in a local Postgres and against pretend screens. **Not yet seen in a running NBA 2K23 game**: the loading and result screens, the own team name and the own logo.
+- **`app/match.js`** describes a matchup once (mode, rules, prize, lineups). `app/loader.ps1` shows it over the game from the first menu to tip-off; `app/stage.ps1` shows the result, for Domination with a star that fills to one, two or three. Leaving the result closes NBA 2K23 and brings Revival's result page to the front.
+- **`app/domination.js`** (`Dom`): divisions, conferences, tiers and their reward players.
+- **`app/team.js`, `app/logo.js`, `app/logo-worker.js`**: own name, abbreviation and logo, written into the roster and the logo file, originals kept in `backup`.
+- **`app/binder.js`** seasons, sets, missing cards and ways to get them. **`app/keep.js`** one of each, the comparison, locking in (`S.locked`). **`app/looks.js`** jerseys, courts, balls and logos as cards; NBA 2K23 keeps no level for them, so the levels are Revival's.
+- **`app/shoes.js`** the game's model numbers, names and colourways. A saved shoe is `shoe:level:index`; new shoes only go at the end of the list. `app/game-pics.js` asks the launcher for a picture out of the installed game; it stays in the window's memory and is never written or uploaded.
+- **`app/studio.js`, `studio.css`**: the opening. Room with the MT sign and the set's ribbon, hexagon supply cards (`Studio.supply`), the tray box of 10 or 20 (`Studio.box`), the arena screen with the hints (`Studio.jumbo`). Drawn after public stills of real openings; no video could be played while building it.
+- **Online profile**: `cloud.js` sends `econ` (what changed since the last sync). `supabase/migrations/20261223_v14_profile.sql` accepts it, knows the Domination goals and repairs `save_my_card_data`, which called a function that does not exist. **Must be run on the live project once**, see CLOUD_SETUP.md.
+- **Tests**: `node tools/verify_binder.js`, `python tools/verify_profile.py`, `node tools/verify_cloud.js`.
 
 ## Added 23 December 2026: live stats, four-pointers, events, rewards (v1.3.0)
 Tested with recorded and pretend screens and in a browser. **Not yet seen in a running NBA 2K23 game**: the arena wall and shooter reading at full speed.

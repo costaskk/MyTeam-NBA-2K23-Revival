@@ -55,15 +55,17 @@ const Gear=(()=>{
   };
   const LEVEL=['','bronze','silver','gold','hof'];
   const metalSvg=(type,lv)=>'<svg class="sv sv-'+type+'" aria-hidden="true" viewBox="'+(type==='boost'?'30 0 100 100':'8 4 150 92')+'"><defs><linearGradient id="mt-'+lv+'" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--m1)"/><stop offset=".45" stop-color="var(--m2)"/><stop offset=".56" stop-color="var(--m1)"/><stop offset="1" stop-color="var(--m3)"/></linearGradient></defs>'+drawn[type].replaceAll('#ID','#mt-'+lv)+'</svg>';
+  const ABBR={7:'3PT',5:'CLOSE',6:'MID'};
   function face(c){
     if(c.look)return Looks.face(c);
     const lv=c.type==='badge'?LEVEL[c.r]:c.r===4?'diamond':LEVEL[c.r],kind=c.type==='badge'?['Finishing','Shooting','Playmaking','Defense'][c.i>>4]+' badge':c.desc;
-    const back='<img class="g2k" data-2k="gooeymyteam/image_myteam_card_background_'+({boost:'shoe_boost'}[c.type]||c.type)+'" alt=""><img class="g2k ln" data-2k="gooeymyteam/image_myteam_card_lines_'+({boost:'shoe_boost'}[c.type]||c.type)+'" alt="">';
     if(c.type==='shoe'){
-      // As on the game's shoe cards: the maker on top, the shoe itself, then its exact name, colourway and what it holds.
-      return '<div class="card supply shoe real2k lv-'+lv+'" data-pics><i class="rim"></i>'+back+'<i class="ray"></i><small>'+tier('shoe',c.r)+'</small><b class="maker">'+esc(Shoes.brands[Shoes.brand(c.i)])+'</b><span class="art-box">'+metalSvg('shoe',lv)+'<img class="kick" data-shoe="'+Shoes.pic(c.i)+'" alt=""></span><i class="floor"></i><strong>'+esc(Shoes.name(c.i))+'</strong><span class="way">'+esc(Shoes.way(c.i)||'Standard')+'</span><span class="pips">'+'<i></i>'.repeat(slots[c.r])+'</span><span class="kind">'+(life[c.r]?life[c.r]+' games':'Permanent')+'</span></div>';
+      // As on the game's shoe cards: how many boosts it takes, the maker, the shoe itself, then its exact name and colourway.
+      return Studio.supply({cls:'shoe real2k lv-'+lv,bg:'shoe',kind:Shoes.way(c.i)&&Shoes.way(c.i)!=='Standard'?Shoes.way(c.i):'Shoe colorway',name:Shoes.name(c.i),foot:tier('shoe',c.r)+' · '+(life[c.r]?life[c.r]+' games':'permanent'),
+        left:'<b class="cnt" title="Boosts it can hold">'+Studio.hexGreen(slots[c.r])+'<i>boosts</i></b>',right:'<b class="maker">'+esc(Shoes.brands[Shoes.brand(c.i)])+'</b>',art:metalSvg('shoe',lv)+'<img class="kick" data-shoe="'+Shoes.pic(c.i)+'" alt="">'});
     }
-    return '<div class="card supply '+c.type+' lv-'+lv+'" data-pics><i class="rim"></i>'+back+'<i class="ray"></i><small>'+tier(c.type,c.r)+'</small><span class="art-box">'+(c.type==='badge'?CardView.emblem(c.i,c.r):metalSvg(c.type,lv))+(c.type==='boost'?'<em>+'+c.r+'</em>':'')+'</span><i class="floor"></i><strong>'+esc(c.n)+'</strong><span class="kind">'+esc(kind)+'</span></div>';
+    if(c.type==='boost')return Studio.supply({cls:'boost lv-'+lv,bg:'shoe_boost',kind:'Shoe boost',name:c.n,foot:tier('boost',c.r),art:Studio.hexGreen('+'+c.r,ABBR[c.i]||c.n.split(' ').pop().toUpperCase().slice(0,7))});
+    return Studio.supply({cls:'badge lv-'+lv,bg:'badge',kind,name:c.n,foot:tier('badge',c.r),art:CardView.emblem(c.i,c.r)});
   }
   const bundles={
     kit:['Locker starter',0,'Gold shoes, two boosts and two badges',()=>[draw('shoe',3),draw('boost',3),draw('boost',2),draw('badge',1),draw('badge',2)]],

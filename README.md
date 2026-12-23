@@ -57,7 +57,7 @@ Profiles keep collection and MT balances in sync across devices. The desktop app
 
 The companion shows acquisition hints. Play and claim on Windows. The roster and any existing collections stay intact. The board distinguishes documented goals from offline adaptations. **Revival rules** include custom team challenges, alternate stat goals and substitutes for retired online requirements. Opponents and secondary prizes can differ even when a classic target matches. A manually entered final score cannot supply player stats.
 
-The catalog reserves 972 edition IDs, including Series 1, for reward or token paths. A mixed-source reward reserves just one copy. Before hosting your own auction service, apply the [auction restriction](supabase/migrations/20261222_reward_cards.sql) and [cloud claim migration](supabase/migrations/20261222_reward_claims.sql) after the other market migrations. Run `python tools/build_rewards.py` and `python web/build_assets.py` together when the catalog changes.
+The catalog reserves 972 edition IDs, including Series 1, for reward or token paths. A mixed-source reward reserves just one copy. Before hosting your own auction service, apply the [auction restriction](supabase/migrations/20261222_reward_cards.sql), [cloud claim migration](supabase/migrations/20261222_reward_claims.sql) and [profile migration](supabase/migrations/20261223_v14_profile.sql) after the other market migrations. Run `python tools/build_rewards.py` and `python web/build_assets.py` together when the catalog changes.
 
 Historical references include the [Crossover](https://www.gamepur.com/guides/nba-2k23-how-to-unlock-j-cole-jack-harlow-in-myteam), [Galactic waves](https://www.gamepur.com/guides/nba-2k23-how-to-complete-galactic-conquerors-spotlight-challenges-and-get-98-ovr-kevin-garnett-in-myteam), [college challenges](https://www.gamepur.com/guides/nba-2k23-how-to-complete-bracket-busters-skill-challenges-and-get-98-ovr-pete-maravich), [holiday collection](https://www.gamepur.com/guides/nba-2k23-how-to-complete-happy-holidays-agenda-challenges-and-get-all-rewards-in-myteam), [Embiid objectives](https://www.gamepur.com/guides/nba-2k23-how-to-get-96-ovr-moments-joel-embiid-in-myteam), [Trophy Case](https://www.planetsport.com/basketball/news/nba-2k23-myteam-guide-every-trophy-case-agenda-30-teams), [Bird upgrade](https://www.reddit.com/r/MyTeam/comments/144jjz6) and [collector milestones](https://www.gamepur.com/guides/nba-2k23-all-collector-rewards-in-myteam).
 
@@ -70,6 +70,18 @@ Eleven events come back every year on their own dates: Tip-Off (9 to 23 Septembe
 Each one has agendas that uncover a picture, a currency from every game, an exchange, its own packs and a last prize. Cards that NBA 2K23 only gave away in an event can only be earned while it runs. Missed one? A ticket for 25 tokens opens it for seven days.
 
 The Halloween, Thanksgiving, holiday, Lunar New Year, Out of Orbit, All-Star and Bracket Busters cards follow what was published in 2022 and 2023: [Thanksgiving](https://www.aoeah.com/news/1454--nba-2k23-thanksgiving-event-guide-challenges-rewards-murals--pink-diamonds), [Halloween](https://realsport101.com/article/nba-2k23-myteam-halloween-limited-event), [the festival](https://realsport101.com/article/nba-2k23-myteam-festival-events-rewards), [Out of Orbit](https://www.aoeah.com/news/1696--nba-2k23-out-of-orbit-event-guide-challenges-rewards--tips-to-get-fast), [Bracket Busters](https://www.aoeah.com/news/1901--nba-2k23-bracket-busters-event-guide--challenges-rewards--tips-of-2k23-free-cards-event) and the references above. Tip-Off, New Year, the Playoffs and Heatwave are Revival's own, built around packs of that time. So are all currencies, exchanges and pictures.
+
+## Domination, collection and packs
+
+**Domination** is split into divisions and conferences as in NBA 2K23. Each team you beat gives its reward player. Clearing a division, a conference and all 30 teams gives a better one each time.
+
+**Collection** opens by season, then by set. Missing cards are grey; select one to see every way to get it. Once you own a whole set you can lock it in for its collection reward. Locked cards can no longer be sold.
+
+You can own **one of each** player, jersey, court, ball and logo. A second one opens a comparison of both, with ratings, badges, shoes and boosts, and you choose which goes to quick sale or auction. Badges, shoes and boosts may repeat.
+
+**Packs** come single, deluxe and as boxes of 10 and 20. Each pack page shows its cards, its chances and its lock-in reward. 2K never published a complete table of chances, so the ones shown are Revival's own and are the ones it really uses. Jerseys, courts, balls and logos are cards with levels and come out of packs.
+
+**Profile → Team** sets your team name, abbreviation and logo. They replace the Lakers in regular NBA 2K23 games started from Revival.
 
 ## Token market and collection rewards
 

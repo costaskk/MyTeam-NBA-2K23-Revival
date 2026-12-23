@@ -20,6 +20,8 @@ The Android/browser companion is in the `web/` folder. Supabase Edge Functions r
 
 The Vercel Hobby plan is free for personal, non-commercial use; if you monetize the community or use the site commercially, choose a plan and host whose terms cover that use. [Vercel Hobby terms](https://vercel.com/legal/terms).
 
+**Version 1.4.0** needs `supabase/migrations/20261223_v14_profile.sql` once: open the project's SQL Editor, paste the file and run it. Until then the online profile refuses cards and MT earned in packs and games.
+
 To recreate this backend in a different Supabase project, run the migrations in `supabase/migrations/` in filename order. Never put a secret or service-role key in the launcher.
 
 The app stores the public project URL/key and the user's session in that browser's local storage. Do not share a browser profile with someone you do not trust. Use **Sync now** after signing in on another computer. The first sync asks whether to load cloud progress or import the current device save. After initialization, MT and card ownership are server-authoritative; other progress fields sync with revision conflict prompts. Keep the existing JSON export as an extra backup.

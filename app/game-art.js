@@ -181,5 +181,5 @@ const GameArt=(()=>{
   const watch=n=>{if(n.nodeType!==1)return;if(n.matches(sel))seen.observe(n);n.querySelectorAll(sel).forEach(e=>seen.observe(e));};
   new MutationObserver(R=>{for(const r of R)r.addedNodes.forEach(watch);}).observe(document.documentElement,{childList:true,subtree:true});
   function setStyle(k){localStorage.setItem(STYLE,k);faces.clear();load().then(I=>{CardView.painted=k!=='web'&&!!I;go(view);});}
-  return {load,of,own,paint,edition,decode,style,setStyle,fresh:()=>faces.clear()};
+  return {TEAMC,load,of,own,paint,edition,decode,style,setStyle,fresh:()=>faces.clear()};
 })();
