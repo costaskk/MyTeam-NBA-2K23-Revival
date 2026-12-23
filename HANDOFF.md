@@ -25,6 +25,17 @@ NBA 2K23's servers closed on 31 December 2024, which removed MyTEAM. The owner (
 | Head coaches | 103 coaches, eight systems, bonuses by gem. Applied in the launcher and written into the ratings |
 | Batch add | Rebuild page: filter, then "Add all matching cards" |
 
+## Added 23 December 2026: Head to Head (v1.7.0)
+- **Why this way**: two copies of NBA 2K23 only ever met through 2K's servers, closed since 31 December 2024, and the game has no LAN mode. Steam lists it with Remote Play Together and same-screen versus. So the app pairs two players and prepares both games; the game runs on one PC and the other player joins over Steam.
+- **Server** (`supabase/migrations/20261223_versus.sql`): `versus_poll`, `versus_join(team, code, tz)`, `versus_act(action, match, data)`, `versus_board`. States: found, setup, playing, review, done, void. Tables are closed; every step runs under one advisory lock. Lineups are checked against the online collection. Only Steam Remote Play links pass.
+- **App** (`app/versus.js`, mode key `on`): `match()` turns the server's view into one description that is the same on both PCs, `jobs()` into the two teams. Only what both PCs know goes in: printed ratings, duos, stock versions (`Versions.apply(c, true)`), a fixed fill-up to 13. The guest writes the same file, so either can host. `Patch.sheet` reads both teams back and both apps compare its hash.
+- `Patch.build` takes lists for `look` and `team` now. The spare logo file holds one logo, so an own logo shows only for the host.
+- **Auto-player**: `Wait-Guest` in `auto.ps1`. After both teams are set it presses nothing, says who to invite, hands a copied Steam link to the app (`St.invite`) and goes on when the score board appears. The owner starts the game.
+- **Result**: the host's app sends it after its own result page, again until the server has it. The guest confirms, or it stands after ten minutes. The guest is paid once per match (`mtr.vs.paid`).
+- The website leaves the mode out.
+- **Tests**: `python tools/verify_profile.py` (rules), `node tools/verify_versus.js` (two apps), `tools/simgame.ps1 -Mode guest`, `node tools/verify_twoteams.js <roster>` (a real roster file, in memory).
+- **Not yet tried**: two real PCs, the exact form of Steam's invitation link, and how the team menu shows two controllers.
+
 ## Added 23 December 2026: cursor, sounds, shortcuts (v1.6.1)
 - **Cursor** (`app/gamepad.js`): the board preview on the page is `inert`. A turned card used to leave the list of targets, and the cursor fell back to the first card. Now `.ac.lift` keeps it, and `current()` moves to the nearest card. `data-start` marks where a screen begins.
 - **Shortcuts**: a button says `data-pad="t|s|o|r3|l1|r2"`. `shortcuts(root)` adds the rest: other buttons of an opening, the green button of a window, the main action of a page (`MAIN`, in that order). Buttons that spend MT or tokens without a question, and those in `HEAVY`, never get one. `mark()` puts the picture on the button. A window ignores shortcuts for its first half second.

@@ -59,6 +59,11 @@ async function run(b,port,w,h,part,parts){
    await shut();if(same)await see(v+' '+t,'#main');else await p.evaluate(v=>go(v),v);
   }
  }
+ if(part){   // every state of a Head to Head match, with a stand-in for the server
+  await p.evaluate(()=>{MTCloud.online=()=>true;const team={cards:S.line.slice(),name:'Midnight Thunderbolts',city:'',abbr:'MTB',seat:13},w=(h,x)=>({handle:h,w:12,l:9,rating:1184,streak:3,quits:1,team,...x});
+   window.vs=(state,host,x={})=>{const M={id:'m'+state+host,state,host,friendly:false,me:w('a_rather_long_player_name_here'),foe:w('another_long_player_name_too'),ok:[false,true],print:['aa','bb'],invite:null,pts:null,box:null,why:'timeout',delta:16,away:1,since:9,...x};MTCloud.call=async n=>n==='versus_board'?Array.from({length:12},(_,i)=>({handle:'player_number_'+i,w:20-i,l:i,rating:1300-i*20,me:i===3})):state==='queue'?{record:w('me'),queue:x,waiting:2}:state==='idle'?{record:w('me'),waiting:0}:{record:w('me'),match:M};localStorage.setItem('mtr.vs.paid',JSON.stringify([M.id]));go('vs');return Versus.poll();};});
+  for(const [n,...a] of [['idle','idle'],['search','queue',0,{code:null,since:75}],['room','queue',0,{code:'WWMMQQ',since:5}],['found','found',true],['host','setup',true],['guest','setup',false,{invite:'https://s.team/remoteplay/connect/1'}],['playing','playing',false,{invite:'https://s.team/remoteplay/connect/1'}],['review','review',false,{pts:[101,120]}],['done','done',false,{pts:[120,101]}],['void','void',true]]){await shut();await p.evaluate(a=>vs(...a),a);await p.waitForTimeout(200);await see('versus '+n,'#main');}
+ }
  if(!part){
   for(const [n,f] of [['card',()=>A.view({dataset:{id:lineC()[0].id}})],['find',()=>A.find()],['pick',()=>{go('lineup');document.querySelector('#main [data-a=pick]').click();}]]){
    await shut();await p.evaluate(()=>go('home'));await p.evaluate(f);await see('dialog '+n,'#modal');}

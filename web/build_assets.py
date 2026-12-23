@@ -5,13 +5,13 @@ from pathlib import Path
 
 WEB = Path(__file__).resolve().parent
 APP = WEB.parent / "app"
-LEAVE = {"patch.js", "ball.js", "desktop.js"}   # they write to the game or belong to the app's window
+LEAVE = {"patch.js", "ball.js", "desktop.js", "versus.js", "versus.css"}   # they write to the game or belong to the app's window
 PICTURES = ["art", "look/fx", "look/a", "look/b", "look/l", "look/u"]
 OLD = ["app.js", "style.css", "cards.json", "card-meta.json", "sw.js", "index.html"]
 
 page = (APP / "index.html").read_text(encoding="utf-8")
 scripts = [s for s in re.findall(r'<script src="([^"]+)"', page) if s not in LEAVE]
-styles = re.findall(r'<link rel="stylesheet" href="([^"]+)"', page)
+styles = [s for s in re.findall(r'<link rel="stylesheet" href="([^"]+)"', page) if s not in LEAVE]
 data = ["synced_card_data.json", "animation-codes.json"]
 
 

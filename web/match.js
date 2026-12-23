@@ -2,8 +2,8 @@
 // What a matchup is about: its mode, rules, prize and what a result is worth.
 // The loading screen and the result screen over NBA 2K23 (app/loader.ps1, app/stage.ps1) and the result page here all use it.
 const Match = (() => {
-  const NAME = { dom: 'Domination', leg: 'Legends', ct: 'Clutch Time', tt: 'Triple Threat', lim: 'Limited', unl: 'Unlimited', boss: 'Boss Battle', spot: 'Spotlight Series', flash: 'Flash Challenge', wk: 'Weekend League', archive: 'Challenge' };
-  const COLOR = { dom: '#8b5cf6', leg: '#d9a441', ct: '#ff4d6d', tt: '#22b8a6', lim: '#f59e0b', unl: '#4f8cff', boss: '#e0454b', spot: '#a78bfa', flash: '#facc15', wk: '#38bdf8', archive: '#5fd04f' };
+  const NAME = { dom: 'Domination', leg: 'Legends', ct: 'Clutch Time', tt: 'Triple Threat', lim: 'Limited', unl: 'Unlimited', boss: 'Boss Battle', spot: 'Spotlight Series', flash: 'Flash Challenge', wk: 'Weekend League', on: 'Head to Head', archive: 'Challenge' };
+  const COLOR = { dom: '#8b5cf6', leg: '#d9a441', ct: '#ff4d6d', tt: '#22b8a6', lim: '#f59e0b', unl: '#4f8cff', boss: '#e0454b', spot: '#a78bfa', flash: '#facc15', wk: '#38bdf8', on: '#ff7a3c', archive: '#5fd04f' };
   // The six groups of ratings, as on the back of a card.
   const ATG = [['Shooting', [5, 6, 7, 8, 31, 32]], ['Inside', [0, 22, 23, 4, 3, 2, 1, 35]], ['Playmaking', [25, 9, 11, 36, 10]], ['Athleticism', [24, 26, 27, 28, 29, 30]], ['Defense', [14, 15, 21, 16, 17, 19, 18, 20]], ['Rebounding', [12, 13]]];
   const avg = (c, L) => Math.round(L.reduce((s, i) => s + (c.a[i] || 0), 0) / L.length), cats = c => ATG.map(([, L]) => avg(c, L));
@@ -23,14 +23,14 @@ const Match = (() => {
     return { kind: 'pips', label: 'Win the game', size: 1, from: 0, marks: [1], note: `${fmt(G.base)} MT and ${G.tok} tokens`, bad: 'Play it again any time.' };
   }
   const gain = (x, d) => (x.base || 0) + Math.max(0, Math.min(x.cap || 0, (x.plus || 0) + (x.per || 0) * Math.abs(d)));
-  const sub = G => { const m = G.m, k = m.k; if (k === 'dom') return text(Dom.next(m.t)); if (k === 'lim') return limRule().n; if (k === 'unl') return UT[unlT()][0] + ' tier'; if (k === 'tt') return TTD[G.lv || 0][0] + ' crew'; if (k === 'flash') return eventBy('flash').rule[0]; if (k === 'ct') return `Run: ${S.ct.run || 0} of 10 wins`; return ''; };
+  const sub = G => { const m = G.m, k = m.k; if (k === 'dom') return text(Dom.next(m.t)); if (k === 'lim') return limRule().n; if (k === 'unl') return UT[unlT()][0] + ' tier'; if (k === 'tt') return TTD[G.lv || 0][0] + ' crew'; if (k === 'flash') return eventBy('flash').rule[0]; if (k === 'on') return `Against ${G.m.away.handle}`; if (k === 'ct') return `Run: ${S.ct.run || 0} of 10 wins`; return ''; };
   function pic(src, n = 200) { return new Promise(ok => { const i = new Image(); i.onload = () => { const v = document.createElement('canvas'), k = Math.min(n / i.width, n / i.height); v.width = Math.round(i.width * k); v.height = Math.round(i.height * k); const x = v.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(i, 0, 0, v.width, v.height); try { ok(v.toDataURL('image/png').split(',')[1]); } catch { ok(''); } }; i.onerror = () => ok(''); i.src = src; }); }
   // For the windows over the game. Text only, no markup.
   async function info(G) {
     const div = document.createElement('div'), n = G.size === 3 ? 3 : 5; div.innerHTML = ruleStrip(G); const rules = [...div.querySelectorAll('.rst span')].map(e => ({ t: e.textContent, pz: e.classList.contains('pz') }));
     const side = T => T.cards.slice(0, n).map(c => ({ id: c.id, cats: cats(c), h: c.h || '', b: [...(c.b || '')].filter(x => +x > 2).length }));
     return { mode: G.m.k, title: G.m.challenge ? 'Challenge' : NAME[G.m.k] || 'MyTEAM', sub: sub(G), color: COLOR[G.m.k] || '#8b5cf6', ovr: [lineOvr(G.me.cards.map(x => x.duo || x)), lineOvr(G.opp.cards.map(x => x.duo || x))], five: [side(G.me), side(G.opp)], cats: ATG.map(x => x[0]), rules, goals: liveGoals(G).slice(0, 3).map(g => g.label).filter(Boolean),
-      logos: [await pic(crest()), await pic(G.opp.logo !== undefined ? `art/logo${G.opp.logo}.png` : 'art/myteam.png')], fin: fin(G), host: G.size === 3 ? '' : TEAMS[hostFor(G.m)], exit: S.exit || 'ask' };
+      logos: [await pic(crest()), await pic(G.opp.img ? G.opp.img : G.opp.logo !== undefined ? `art/logo${G.opp.logo}.png` : 'art/myteam.png')], fin: fin(G), host: G.size === 3 ? '' : TEAMS[hostFor(G.m)], exit: S.exit || 'ask' };
   }
 
   // ---------- the same panel on this app's result page ----------

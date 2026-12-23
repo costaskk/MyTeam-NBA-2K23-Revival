@@ -22,6 +22,8 @@ The Vercel Hobby plan is free for personal, non-commercial use; if you monetize 
 
 **Version 1.4.0 and later** need `supabase/migrations/20261223_v14_profile.sql` once: open the project's SQL Editor, paste the file and run it. Until then the online profile refuses cards and MT earned in packs and games.
 
+**Version 1.7.0 and later** need `supabase/migrations/20261223_versus.sql` once, in the same way, for Head to Head. It adds three closed tables and four functions and changes nothing that exists. Until then the Head to Head page says that the update is missing; everything else works as before.
+
 To recreate this backend in a different Supabase project, run the migrations in `supabase/migrations/` in filename order. Never put a secret or service-role key in the launcher.
 
 The app stores the public project URL/key and the user's session in that browser's local storage. Do not share a browser profile with someone you do not trust. Use **Sync now** after signing in on another computer. The first sync asks whether to load cloud progress or import the current device save. After initialization, MT and card ownership are server-authoritative; other progress fields sync with revision conflict prompts. Keep the existing JSON export as an extra backup.

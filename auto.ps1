@@ -161,11 +161,11 @@ function Test-Stats { $false }
 function Write-Log([string]$t) {}
 # ---------- steps: they only use Look, Press, Wait-Ms and Say, so they can be tested without the game ----------
 $script:Over = $false
-$script:St = [ordered]@{ id = ''; state = 'start'; msg = ''; away = $null; home = $null; per = ''; clk = ''; box = $null; done = $false; warn = ''; mode = ''; ct = $null; feed = @(); run = $null; result = $null }
+$script:St = [ordered]@{ id = ''; state = 'start'; msg = ''; away = $null; home = $null; per = ''; clk = ''; box = $null; done = $false; warn = ''; mode = ''; guest = $false; invite = ''; ct = $null; feed = @(); run = $null; result = $null }
 function Say([string]$state, [string]$msg) { $script:St.state = $state; $script:St.msg = $msg; Save-Status }
 function Get-Side($E) { if ($E.Bright(.56, .824, .73, .857, 215) -gt .03) { 'right' } elseif ($E.Bright(.27, .824, .43, .857, 215) -gt .03) { 'left' } else { 'middle' } }
 # The host team carries the owner's team name in the game.
-function Set-Names($Job) { if ($Job.teamName -and $null -ne $Job.right -and $Job.mode -ne 'tt') { $Teams[[int]$Job.right] = [string]$Job.teamName } }
+function Set-Names($Job) { if ($Job.teamName -and $null -ne $Job.right -and $Job.mode -ne 'tt') { $Teams[[int]$Job.right] = [string]$Job.teamName }; if ($Job.foeName -and $null -ne $Job.left -and $Job.mode -ne 'tt') { $Teams[[int]$Job.left] = [string]$Job.foeName } }
 function Set-Matchup($Job) {
   $blind = 0; $bad = 0; $step = @{ left = 0; right = 0 }   # step: how far the last move on that side went
   $jump = @{ left = 0; right = 0 }   # jumps made on that side. A renamed team can sit elsewhere in the list: after three misses go one by one.
@@ -230,6 +230,27 @@ function Step-Settings($Job, $s, $v) {
 }
 
 function Test-Lineup($W, $Names, $x0=.60, $x1=.78) { $hit = 0; $seen = @($W | Where-Object { $_.x -gt $x0 -and $_.x -lt $x1 -and $_.y -gt .41 -and $_.y -lt .80 } | ForEach-Object { Get-Plain $_.t }); foreach ($n in @($Names)[0..4]) { $l = Get-Plain ($n -split ' ', 2)[-1]; $f = Get-Plain ($n -split ' ', 2)[0]; foreach ($q in $seen) { if ($q.Length -gt 2 -and ((Get-Edit $q $l) -le [math]::Floor($l.Length * .34) -or $q -eq $f)) { $hit++; break } } }; $hit }
+# Head to Head: both teams are set, now a second person joins over Steam. No key is pressed from here on, because only the
+# owner can see whether the other controller has arrived and sits on the away side. The game starts when the owner presses start.
+$InviteForm = 'https://(?:s\.team|store\.steampowered\.com|steamcommunity\.com)/(?:[a-z]+/){0,2}remoteplay[/?][A-Za-z0-9/?=&%._~:+-]+'
+function Wait-Guest($Job) {
+  $t0 = Get-Ms; $old = Get-Clip; $here = 0; $script:St.guest = $true
+  try {
+    while ((Get-Ms) - $t0 -lt 2400000) {
+      if (Test-Stop) { return 'stopped' }; if (-not (Test-Game)) { return 'closed' }
+      # The invitation link the owner copies in the Steam overlay goes to the app, and from there to the other player. Nothing else in the clipboard is looked at further.
+      $c = Get-Clip; if ($c -and $c -ne $old -and $c -match $InviteForm -and $Matches[0].Length -le 400) { $script:St.invite = $Matches[0] }; $old = $c
+      $v = Look; $s = ''; if ($v) { $s = Find-Screen $v.W }
+      if ($s -eq 'teams') { if ($v.E.Bright(.27, .824, .43, .857, 215) -gt .03) { $here++ } else { $here = 0 } }
+      elseif ($s -in 'pause', 'box') { return 'ingame' }
+      elseif (Look-Bug $Job.mode) { return 'ingame' }
+      $m = "Invite $($Job.guest) in the Steam overlay (Shift + Tab). The other controller goes to the left side, yours stays on the right. Then press start."
+      if ($here -ge 2) { $m = "$($Job.guest) is on the left side. Press start in NBA 2K23 when you are both ready." } elseif ($script:St.invite) { $m = "The invitation is on its way to $($Job.guest). When the other controller is on the left side, press start." }
+      Say 'you' $m; Save-Beat; Wait-Ms 1500
+    }
+    'lost'
+  } finally { $script:St.guest = $false }
+}
 function Open-Match($Job) {
   $other = 0; $down = 0; $tell = 0; $t0 = Get-Ms; $same = 0; $last = ''
   while ((Get-Ms) - $t0 -lt 420000) {
@@ -255,6 +276,7 @@ function Open-Match($Job) {
         $script:St.opponentNamesSeen = $opponentHit
         Write-Log "Starting lineup name matches: home $hit/5, away $opponentHit/5"
         if ($hit -lt 2) { return 'roster' }
+        if ($Job.guest) { return Wait-Guest $Job }
         Say 'loading' 'Both teams are set. Starting the game.'; Press 'go'; return 'ok'
       }
       'legal' { Say 'you' 'NBA 2K23 is showing a notice only you can answer. I carry on afterwards.'; Wait-Ms 2500 }
@@ -840,6 +862,7 @@ function Clear-Item2($o) { if ($null -eq $o) { return }; try { ([IDisposable]$o)
 function Wait-Ms([int]$ms) { Start-Sleep -Milliseconds $ms }
 function Get-Ms { $Watch.ElapsedMilliseconds }
 function Test-Stop { Test-Path $StopFile }
+function Get-Clip { try { [string](Get-Clipboard -Raw -ErrorAction Stop) } catch { '' } }
 function Get-Game { Get-Process -Name 'NBA2K23' -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne [IntPtr]::Zero } | Select-Object -First 1 }
 function Test-Game { $null -ne (Get-Process -Name 'NBA2K23' -ErrorAction SilentlyContinue | Select-Object -First 1) }
 function Test-Front($g) { [Win]::Front($g.Id) -ne [IntPtr]::Zero }

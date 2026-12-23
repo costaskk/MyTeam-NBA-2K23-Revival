@@ -85,7 +85,7 @@ function Get-HudView($s, $c) {
   $mine = $s.id -and $c.pend.id -eq $s.id
   $game = $mine -and $null -ne $s.home -and $s.state -in 'playing','reading','final' -and -not ($s.done -and $s.state -ne 'final')
   $v = @{ game=[bool]$game; mood='idle'; pill='READY'; me=$(if ($c.name) { [string]$c.name } else { 'MyTEAM' }); opp=$(if ($mine -and $c.pend.name) { [string]$c.pend.name } else { 'Opponent' }); home=$null; away=$null; clock='Start a matchup in MyTEAM Revival'; bar=-1; say=''; plate='' }
-  if ($mine -and -not $game -and -not $s.done) { $v.mood = 'wait'; $v.pill = 'LOADING'; $v.clock = if ($s.state -eq 'you') { 'NBA 2K23 needs an answer from you' } else { 'Waiting for tip-off' } }
+  if ($mine -and -not $game -and -not $s.done) { $v.mood = 'wait'; $v.pill = 'LOADING'; $v.clock = if ($s.guest) { 'Waiting for your opponent to join' } elseif ($s.state -eq 'you') { 'NBA 2K23 needs an answer from you' } else { 'Waiting for tip-off' } }
   if ($game) {
     # Four-pointers count here. The game puts three points on its own board for them, so from the first one on the two differ.
     if ($s.board -and ([int]$s.board.home -ne [int]$s.home -or [int]$s.board.away -ne [int]$s.away)) { $v.plate = "REAL SCORE  ·  NBA 2K23 shows $($s.board.home)-$($s.board.away)" }

@@ -219,8 +219,8 @@
     });
     // Jersey and arena of a team are row numbers in the team table. Every jersey the team owns is pointed at the chosen one
     // (the two practice ones stay), so whatever the game preselects is the right one.
-    if (opt && opt.look) {
-      const L = opt.look, o = sect(0xe34fad55) + L.team * 33325; if (get(src, o + 23472, 16) > 31 || L.team > 29) throw new Error('Unexpected team table.');
+    for (const L of [].concat(opt && opt.look || [])) {
+      const o = sect(0xe34fad55) + L.team * 33325; if (get(src, o + 23472, 16) > 31 || L.team > 29) throw new Error('Unexpected team table.');
       if (L.uni !== undefined) for (let i = 0; i < 30; i++) if (i < 2 || get(src, o + 22224 + i * 32, 32) !== 0xffffffff) put(d, o + 22224 + i * 32, 32, L.uni);
       if (L.arena !== undefined) put(d, o + 23248, 32, L.arena);
       // The stock Clutch Time row names s790 but references a nonexistent f941.
@@ -233,10 +233,10 @@
         if (field(204, 1) === 'f941') d.set([102, 55, 57, 48], row + 204); // f790
       }
     }
-    if (opt && opt.team) putTeam(d, src, sect(0xe34fad55), opt.team);
+    const named = [].concat(opt && opt.team || []); named.forEach(T => putTeam(d, src, sect(0xe34fad55), T));
     stale(d).forEach(p => w32(d, p + 36, sum(d, p))); build.log = log;
     const out = close(iff, h, d, pako); const verified=open(out,pako).raw;
-    if (opt && opt.team) { const t = readTeam(verified, sect(0xe34fad55), opt.team.team); if (t.name !== opt.team.name || t.city !== opt.team.city || t.abbr !== opt.team.abbr) throw new Error('The team name could not be written.'); }
+    named.forEach(T => { const t = readTeam(verified, sect(0xe34fad55), T.team); if (t.name !== T.name || t.city !== T.city || t.abbr !== T.abbr) throw new Error('The team name could not be written.'); });
     // Refuse to install if any assigned player field changed in the finished file.
     jobs.forEach((job,j)=>job.cards.forEach((c,i)=>{
       if(spots[j][i]==null)throw Error('Missing roster slot for '+c.id);
@@ -270,6 +270,12 @@
     }));
     return out;
   }
+  // What two PCs compare before a Head to Head game: both teams as they stand in the finished file, without the parts that are
+  // only numbers of the file itself (unique IDs, portraits).
+  function sheet(iff, teams, M, pako) {
+    const d = open(iff, pako).raw, start = sect(0xe34fad55);
+    return JSON.stringify(teams.map(t => { const T = readTeam(d, start, t); return [T.name, T.city, T.abbr, T.logo.main, slots(d, t).map(i => { const r = read(d, i), e = extras(d, i, M); return [r.n, r.f, r.p, r.q, r.j, r.a.map(Math.round), r.b, e.td, e.hz, e.sg, e.dk]; })]; }));
+  }
   function read(d, i) { const b = at(i); return { n: (str(d, b + F.first) + ' ' + str(d, b + F.last)).trim(), t: get(d, b + F.team, 8), f: get(d, b + F.face, 16), q: get(d, b + F.pos2, 3), b: Array.from({ length: 64 }, (_, q) => get(d, b + F.badge + q * 3, 3)).join(''), w: (() => { const v = new DataView(new ArrayBuffer(4)); v.setUint32(0, get(d, b + F.weight, 32)); return v.getFloat32(0); })(), uid: get(d, b + 968, 16), tend: Array.from({ length: 102 }, (_, q) => get(d, b + 8339 + q * 8, 8)), j: get(d, b + F.jersey, 8), p: get(d, b + F.pos, 3), a: Array.from({ length: 37 }, (_, q) => get(d,b+(q<35 ? F.attr+q*8 : q===35 ? F.hands : F.vision),8)/3+25) }; }
   const extras = (d, i, M) => { const b = at(i); return { td: Array.from({ length: 99 }, (_, q) => get(d, b + 8339 + q * 8, 8)), hz: M.HZ.map(o => get(d, b + o, 2)).join(''), sg: Object.values(M.F).map(([o, n]) => get(d, b + o, n)), dk: M.DK.map(o => get(d, b + o, 8)) }; };
   // the one-per-player entries: signature, head, appearance, unique ID, source ID
@@ -292,5 +298,5 @@
     if(matches.size!==1)throw Error(matches.size?'Multiple editions have different moves in this roster.':'No matching player and face in this roster.');
     return [...matches.values()][0];
   }
-  g.Patch = { readTeam: (raw, t) => readTeam(raw, (sections(raw).find(p => u32(raw, p + 8) === 0xe34fad55) + 60) * 8, t), referenceMoves, extras, portraits, people, build, open, read, slots, close, ids };
+  g.Patch = { sheet, readTeam: (raw, t) => readTeam(raw, (sections(raw).find(p => u32(raw, p + 8) === 0xe34fad55) + 60) * 8, t), referenceMoves, extras, portraits, people, build, open, read, slots, close, ids };
 })(typeof window === 'undefined' ? module.exports : window);

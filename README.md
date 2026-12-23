@@ -176,7 +176,20 @@ Clutch Time uses its own arena and floor. When the five minutes are up, Revival 
 
 The Windows launcher prepares the selected ball for the standard, Spalding, default and playoff slots in regular five-on-five games. The first preparation can take a while. Originals are stored separately under `backup/ball`. Select the official NBA ball and prepare the next matchup to restore them. Keep that folder when updating.
 
-The online auction house and profiles are community services. They do not connect to NBA 2K's online servers, and the project does not provide live online matches. No real-money sales are supported.
+The online auction house and profiles are community services. They do not connect to NBA 2K's online servers. No real-money sales are supported.
+
+## Head to Head
+
+Play your lineup against another owner of the app. Both players need the Windows app, a cloud profile and Steam.
+
+1. Open **Head to Head** and press **Find a match**, or open a room and give a friend its code.
+2. Once both are ready, each app writes the same two teams into its own copy of NBA 2K23 and compares them.
+3. One PC hosts. The app starts the game there, sets difficulty and quarters and picks both teams.
+4. The host opens the Steam overlay (Shift + Tab) and invites the other player with Remote Play Together. A copied invitation link is passed on by the app.
+5. The guest joins, moves their controller to the left side, and the host starts the game.
+6. The host's app reads the final score. The guest confirms it, and both collect their rewards.
+
+2K closed the servers for NBA 2K23 on 31 December 2024, so two copies of the game cannot connect to each other. The game runs on the host's PC and Steam streams it to the guest. How smooth it feels depends on the host's upload speed. Cards play as printed, without upgrades, training or shoes. Friendly games by code do not change the rating.
 
 ## Updating
 

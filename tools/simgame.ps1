@@ -44,9 +44,14 @@ function Press($k){ if($k -eq "settingsback"){$k="back"}; $g.n++; $g.keys[$k]++;
   'box'{ if($k -eq 'up'){$g.row=[math]::Max(0,$g.row-1)}; if($k -eq 'down'){$g.row=[math]::Min($g.row+1,$stat[$g.box].Count-1)}; if($k -eq 'next'){$g.box=$(if($g.box -eq 'right'){'left'}else{'right'})}; if($k -eq 'back'){$g.scr='after'} } } }
 if($Case -eq 'cat'){$g.cat='CLASSIC NBA TEAMS'}
 if($Case -eq 'read'){$g.scr='after';$g.pm=4;$g.l=$WL;$g.r=$WR}
+if($Case -like 'guest*'){ $script:gt=-1; $script:Bot=0
+ $eye|Add-Member -Force ScriptMethod Bright { param($a,$b,$c,$d,$m) if($g.scr -ne 'teams'){ if($g.scr -eq 'features'){if($a -eq .105){return .9}else{return 0}}; if($g.scr -eq 'settings'){ if(($b -lt .2 -and $g.srow -eq 0) -or ($b -gt .2 -and $g.srow -eq 1)){return .95}else{return 0} }; return 0 }; if($a -gt .5){ if($g.side -eq 'right'){.2}else{0} }else{ if($g.side -eq 'left' -or ($script:gt -ge 0 -and $g.ms-$script:gt -gt 40000)){.2}else{0} } }
+ function Get-Clip { if($script:gt -lt 0){$script:gt=$g.ms; $script:kn=$g.n}; if($g.ms-$script:gt -gt 60000 -and $g.scr -eq 'teams'){ if($g.n -ne $script:kn){throw 'PRESSED A KEY WHILE WAITING'}; $g.scr='load'; $g.t=0 }; if($Case -eq 'guestbad'){'https://evil.example/remoteplay/1'}elseif($g.ms-$script:gt -gt 20000){'my link: https://s.team/remoteplay/connect/42 '}else{'old text'} } }
 $J=@{id='t';read=($Case -eq 'read');away=22;home=80;left=$WL;right=$Want;teamName=$MyName;me=$me;opp=$op}
 $J|%{ if($Diff -ne ''){$_.diff=[int]$Diff}; if($Qmin -ne ''){$_.qlen=[int]$Qmin} }
+if($Case -like 'guest*'){ $J.guest='player_b'; $J.foeName='Rival City Kings'; $Ring[$WL]='Rival City Kings' }
 Invoke-Job ([pscustomobject]$J)
 "SETTINGS now $($Levels[$g.d]) $($g.q) min, visits $($script:SetTry), warn '$($St.warn)', mem $(if(Test-Path $GsFile){[IO.File]::ReadAllText($GsFile)})"
 "RESULT $($St.state) done=$($St.done) $($St.away)-$($St.home) sum=$($St.sum) rows=$(@($St.box|%{@($_).Count}) -join '/') keys=$($g.n) time=$([int]($g.ms/1000))s"
 if($St.box){ ($St.box[0]|%{"$($_.n) $($_.pts)"}) -join ', '; ($St.box[1]|%{"$($_.n) $($_.pts)"}) -join ', ' }
+if($Case -like 'guest*'){ "INVITE '$($St.invite)' guest=$($St.guest)" }

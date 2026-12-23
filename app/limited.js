@@ -3,7 +3,7 @@
 // Pictures: look/fx/ring, ring0, limbg, limfloor (tools/art/fx2.py). Weekly rules marked with "from" were used by NBA 2K23 itself.
 
 // ---------- difficulty and quarter length per mode ----------
-const QLEN = { archive: 5, dom: 5, leg: 5, ct: 5, unl: 5, boss: 5, spot: 5, wk: 5, lim: 4, flash: 3 }, qlOf = m => QLEN[m.k], hasPerf = m => isDom(m) || m.k === 'unl' || m.k === 'boss';
+const QLEN = { archive: 5, dom: 5, leg: 5, ct: 5, unl: 5, boss: 5, spot: 5, wk: 5, on: 5, lim: 4, flash: 3 }, qlOf = m => QLEN[m.k], hasPerf = m => isDom(m) || m.k === 'unl' || m.k === 'boss';
 const stepLv = (w, ...at) => 2 + at.filter(n => w >= n).length;
 function modeLv(m) {
   if (m.k === 'lim') return stepLv(limS().w, 2, 4, 6); if (m.k === 'unl') return UT[unlT()][3]; if (m.k === 'boss') return m.t < 2 ? 3 : m.t < 4 ? 4 : 5;
@@ -178,6 +178,7 @@ function ruleStrip(G) {
   if (k === 'boss') { put(`Entry: <b>${BOSS[m.t][1]} tokens</b>, taken after the game`); put(`Win: <b>${fmt(G.base)} MT</b> and performance points${(S.boss || {})[m.t] ? '' : ', <b>trophy and End Game Pack</b>'}`, 'pz'); }
   if (k === 'spot') put(`Win ${e.w + 1} of 3: <b>${esc(e.steps[Math.min(2, e.w)])}</b>`, 'pz'); if (k === 'flash') { put(`Rule: <b>${esc(e.rule[0])}</b>`); put(`Win: <b>${esc(e.steps[0])}</b>`, 'pz'); }
   if (k === 'wk') { const i = e.at.findIndex(n => e.w < n); if (i >= 0) put(`<b>${esc(e.steps[i])}</b>`, 'pz'); put(`Game <b>${e.w + e.l + 1} of 10</b>`); }
+  if (k === 'on') { put('Cards play <b>as printed</b>'); put(`Win: <b>${fmt(G.base)} MT</b> and more for the margin`, 'pz'); }
   if (k === 'tt') { const n = TTL.find(([x]) => x > ttW()); if (n) put(`${n[0]} wins: <b>${esc(prizeText(n[1]))}</b>`, 'pz'); put(`<b>${Math.round(vltOdds() * 100)}%</b> Vault chance`); }
   return `<div class="rst">${o.join('')}</div>`;
 }

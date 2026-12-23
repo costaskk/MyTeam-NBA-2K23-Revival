@@ -4,6 +4,7 @@ const Shell = (() => {
   const main = $('#main'), KEY = 'mt.rail', trail = [];
   const P = {   // 24 x 24 outlines
     home: 'M3 11 12 4l9 7M6 9.5V20h12V9.5M10 20v-6h4v6', play: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M3 12h18M12 3v18M5.6 5.6c3.6 3.6 3.6 9.2 0 12.8M18.4 5.6c-3.6 3.6-3.6 9.2 0 12.8',
+    vs: 'M7.5 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6M2 19c0-3.400 2.300-5.600 5.500-5.600M16.5 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6M22 19c0-3.400-2.300-5.600-5.500-5.600M13.500 12l-3 4.500h3l-3 4.500',
     events: 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5M12 12.6l.9 1.8 2 .3-1.5 1.4.4 2-1.8-1-1.8 1 .4-2-1.5-1.4 2-.3z', asc: 'M12 3v18M6 9l6-6 6 6M6 16l6-6 6 6', lineup: 'M12 5a3.2 3.2 0 1 0 0 6.4A3.2 3.2 0 0 0 12 5M6 20c0-3.6 2.6-6 6-6s6 2.4 6 6M5.5 6.2a2.3 2.3 0 0 0 0 4.5M2 17.5c0-2.3 1.2-3.8 3-4.4M18.5 6.2a2.3 2.3 0 0 1 0 4.5M22 17.5c0-2.3-1.2-3.8-3-4.4',
     sets: 'M4 6.5 13 4l3.6 13L7.6 19.5zM16 5.5h4V20h-9', packs: 'M6 3h12v18H6zM6 7h12M6 17h12M12 9.5l1.6 2.5L12 14.500l-1.6-2.500z',
     market: 'M4 9l1.5-5h13L20 9M5 9v11h14V9M4 9a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0A2.7 2.7 0 0 0 20 9M10 20v-6h4v6', auction: 'M13 4l6 6M10.5 6.500l6 6M12 5.500l-5 5 6 6 5-5zM9.5 13.5 4 19M13 21h8', tokens: 'M12 3l7.5 4.500v9L12 21l-7.5-4.500v-9zM12 8l3.5 2v4L12 16l-3.5-2v-4z',
@@ -83,7 +84,7 @@ function liveObjectives(G, s) {
 }
 
 // ---------- the live game page ----------
-const liveBadge = x => `<img alt="" src="${x.logo !== undefined ? `art/logo${x.logo}.png` : 'art/myteam.png'}">`;
+const liveBadge = x => `<img alt="" src="${x.img ? x.img : x.logo !== undefined ? `art/logo${x.logo}.png` : 'art/myteam.png'}">`;
 function liveMood(s) { const p = s.ct && s.ct.phase; return s.result ? s.result.win ? 'won' : 'lost' : s.state === 'reading' ? 'read' : p === 'sudden' ? 'sudden' : p === 'crunch' || p === 'buzzer' ? 'crunch' : 'live'; }
 function livePage(G, s) {
   const m = liveMood(s), d = s.home - s.away, me = esc(G.me.name), op = esc(G.opp.name), linesOf = (o, n) => Object.values(o || {}).sort((a, b) => (b.pts || 0) - (a.pts || 0)).slice(0, n), theirs = linesOf(s.rivals, 3), rows = linesOf(s.players, theirs.length ? 4 : 8), O = s.foe,

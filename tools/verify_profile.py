@@ -7,7 +7,7 @@ BIN = Path(os.environ.get('PGBIN', '/usr/lib/postgresql/16/bin'))
 ORDER = '''profiles_auction private_rpc auction_bidding auction_settlement_permissions auction_tie_break auction_public_columns
 auction_unlimited_bids auction_limits_and_private_policy auction_buyout_escrow auction_claim_queue auction_starting_bid_cap
 auction_live_bid_refunds auction_legacy_rpc_compat'''.split()
-FILES = ['20261219_%s.sql' % n for n in ORDER] + ['20261222_reward_cards.sql', '20261222_reward_claims.sql', '20261223_v14_profile.sql']
+FILES = ['20261219_%s.sql' % n for n in ORDER] + ['20261222_reward_cards.sql', '20261222_reward_claims.sql', '20261223_v14_profile.sql', '20261223_versus.sql']
 missing = {p.name for p in (root / 'supabase/migrations').glob('*.sql')} ^ set(FILES)
 assert not missing, missing
 tmp = Path(tempfile.mkdtemp(prefix='mtpg')); port = '54399'
@@ -66,6 +66,41 @@ grant usage on schema auth to public;''')
     ok('no direct writes', 'permission denied' in sql(f"set test.uid='{A}'; set role authenticated; update public.player_profiles set save='{{}}'", True) and 'permission denied' in sql(f"set role authenticated; select mtr_private.apply_econ('{A}','{{}}','{{}}')", True) and 'permission denied' in sql("set role authenticated; select * from mtr_private.progress_meter", True))
     push(B, {'mt': 100000, 'own': {}, 'started': True}, 0, imp='true')
     l = rpc(A, f"public.create_market_auction('{c1}',500,1000,4,10)"); r = rpc(B, f"public.buy_market_auction('{l['listing']['id']}')"); a = rpc(B, f"public.accept_market_result('{l['listing']['id']}')"); ok('an auction from one player to another', a['save']['own'] == {c1: 1} and r['save']['mt'] == 99000)
+    # ---------- Head to Head ----------
+    ids = [v[0] for v in val[5:18]]; C, D = B[:-1] + 'c', B[:-1] + 'd'
+    for u, h in ((C, 'player_c'), (D, 'player_d')): sql(f"""insert into auth.users values('{u}','{{"handle":"{h}"}}')""")
+    for u in (A, B, C, D): sql(f"""update public.player_profiles set save=coalesce(save,'{{}}'::jsonb)||{q({'own': {i: 1 for i in ids}})} where user_id='{u}'""")
+    team = lambda **k: {'cards': ids, 'name': 'Night <b>Owls', 'city': 'Athens', 'abbr': 'owl!', 'seat': 13, **k}
+    join = lambda u, code='null', tz=0, t=None, quiet=False: rpc(u, f"public.versus_join({q(t or team())},{code},{tz})", quiet)
+    poll = lambda u: rpc(u, 'public.versus_poll()')
+    act = lambda u, a, m=None, d=None, quiet=False: rpc(u, f"public.versus_act('{a}',{'null' if not m else chr(39) + m + chr(39)},{q(d) if d else 'null'})", quiet)
+    ok('vs: a card the player does not own', 'versus_card_not_owned' in join(A, t=team(cards=ids[:4] + ['K999999999']), quiet=True))
+    ok('vs: the same card twice', 'versus_team_invalid' in join(A, t=team(cards=ids[:4] + ids[:1]), quiet=True))
+    r = join(A); ok('vs: waits', 'queue' in r and 'match' not in r and r['record']['rating'] == 1000)
+    r = join(B, tz=600); ok('vs: far away waits first', 'queue' in r and r['waiting'] == 1)
+    r = join(C, tz=60); m = r['match']['id']; ok('vs: a neighbour is paired, names are cleaned', r['match']['foe']['handle'] == 'player_a' and not r['match']['host'] and r['match']['foe']['team']['name'] == 'Night bOwls' and r['match']['foe']['team']['abbr'] == 'OWL')
+    ok('vs: nobody else sees the match', 'match' not in poll(B) and 'versus_no_match' in act(B, 'ready', m, quiet=True))
+    act(A, 'ready', m); ok('vs: one is ready', poll(C)['match']['ok'] == [False, True]); r = act(C, 'ready', m); ok('vs: both are ready', r['match']['state'] == 'setup')
+    act(A, 'written', m, {'print': 'ab12ab12'}); r = act(C, 'written', m, {'print': 'ab12ab12'}); ok('vs: the same rosters', r['match']['print'] == ['ab12ab12'] * 2)
+    good = 'https://s.team/remoteplay/connect/1234567890'
+    for bad in ('https://evil.example/remoteplay/x', 'https://s.team/q/1/99?x=remoteplay', 'https://s.team.evil.com/remoteplay/1', 'javascript:alert(1)', 'https://s.team@evil.com/remoteplay/1', good + '" onclick="x', good + '\n'):
+        ok('vs: link refused ' + bad[:34].strip(), 'versus_link_invalid' in act(A, 'invite', m, {'url': bad}, True))
+    ok('vs: only the host invites', 'versus_not_now' in act(C, 'invite', m, {'url': good}, True)); act(A, 'invite', m, {'url': good}); ok('vs: the guest gets the link', poll(C)['match']['invite'] == good)
+    act(A, 'playing', m); ok('vs: only the host reports', 'versus_not_now' in act(C, 'score', m, {'me': 99, 'foe': 1}, True)); ok('vs: no tie', 'versus_invalid' in act(A, 'score', m, {'me': 80, 'foe': 80}, True))
+    r = act(A, 'score', m, {'me': 88, 'foe': 80, 'box': [[], []]}); ok('vs: score waits for the other player', r['match']['state'] == 'review' and r['record']['w'] == 0 and 'versus_not_now' in act(A, 'confirm', m, quiet=True))
+    r = act(C, 'confirm', m); ok('vs: confirmed', r['match']['state'] == 'done' and r['match']['pts'] == [80, 88] and r['record']['l'] == 1 and r['record']['rating'] == 984 and poll(A)['record']['rating'] == 1016)
+    ok('vs: counted once', 'versus_not_now' in act(C, 'confirm', m, quiet=True)); act(A, 'close', m); ok('vs: closed', 'match' not in poll(A) and 'match' in poll(C))
+    ok('vs: the table', [(x['handle'], x['me']) for x in rpc(A, 'public.versus_board()')] == [('player_a', True), ('player_c', False)])
+    act(B, 'unqueue'); code = join(A, "'new'")['queue']['code']; r = join(D); ok('vs: a room with a code is private', 'match' not in r and r['waiting'] == 0); act(D, 'unqueue')
+    ok('vs: a wrong code', 'versus_code_unknown' in join(B, "'QQQQQQ'", quiet=True)); r = join(B, f"'{code.lower()}'", 700); m = r['match']['id']; ok('vs: friends meet by code', r['match']['friendly'] and r['match']['foe']['handle'] == 'player_a')
+    act(A, 'ready', m); act(B, 'ready', m); act(A, 'written', m, {'print': 'ab12ab12'}); r = act(A, 'swap', m); ok('vs: the other PC hosts', not r['match']['host'] and r['match']['print'] == [None, None] and poll(B)['match']['host'])
+    act(B, 'playing', m); act(B, 'score', m, {'me': 70, 'foe': 71}); r = act(A, 'confirm', m); ok('vs: friends do not change the rating', r['match']['state'] == 'done' and r['match']['delta'] == 0 and r['record']['w'] == 1)
+    join(A); r = join(B); m = r['match']['id']; r = act(B, 'leave', m); ok('vs: leaving', 'match' not in r and poll(A)['match']['why'] == 'guest_left'); join(A); ok('vs: not paired again at once', 'match' not in join(B))
+    join(C); r = poll(C); m = (r.get('match') or poll(A)['match'])['id']; sql("update mtr_private.versus_matches set changed_at=now()-interval '3 minutes' where state='found'"); ok('vs: no answer ends it', poll(C)['match']['why'] == 'no_answer')
+    sql("delete from mtr_private.versus_queue; update mtr_private.versus_matches set changed_at=now()-interval '9 minutes'"); join(A); r = join(C); m = r['match']['id']; [act(u, 'ready', m) for u in (A, C)]; act(A, 'playing', m); r = act(C, 'leave', m); ok('vs: leaving a running game is noted', r['record']['quits'] == 1)
+    join(A); join(D); m = poll(A)['match']['id']; [act(u, 'ready', m) for u in (A, D)]; act(A, 'score', m, {'me': 9, 'foe': 8}); r = act(D, 'dispute', m); ok('vs: a wrong score counts for nobody', r['match']['why'] == 'dispute' and r['record']['l'] == 0)
+    sql("update mtr_private.versus_matches set changed_at=now()-interval '9 minutes'"); join(A); join(D); m = poll(A)['match']['id']; [act(u, 'ready', m) for u in (A, D)]; act(A, 'score', m, {'me': 9, 'foe': 8}); sql(f"update mtr_private.versus_matches set changed_at=now()-interval '11 minutes' where id='{m}'"); ok('vs: silence accepts the score', poll(A)['match']['state'] == 'done')
+    ok('vs: tables are closed', all('permission denied' in sql(f"set test.uid='{A}'; set role authenticated; select * from mtr_private.versus_{t}", True) for t in ('queue', 'matches', 'records')) and all('permission denied' in sql(f"set test.uid='{A}'; set role authenticated; select mtr_private.{f}", True) for f in (f"versus_view('{B}')", f"versus_settle('{m}')", f"versus_pair('{B}')")) and 'permission denied' in sql('set role anon; select public.versus_poll()', True))
 finally:
     subprocess.run([*user, str(BIN / 'pg_ctl'), '-D', str(tmp / 'd'), '-m', 'immediate', 'stop'], capture_output=True, cwd='/'); shutil.rmtree(tmp, ignore_errors=True)
 print('all good' if not fails else f'{fails} failed'); sys.exit(bool(fails))

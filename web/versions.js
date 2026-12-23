@@ -35,10 +35,11 @@ const Versions=(()=>{
   // Of several records the one the card already uses, then the same face, then the same number.
   const nearest=(L,c)=>L.find(x=>x.i===c.r)||L.find(x=>x.f===c.f&&x.j===c.j)||L.find(x=>x.f===c.f)||L.find(x=>x.j===c.j)||L[0];
   // The version and why it was taken, or null when the closest ratings decide as before.
-  function find(c){
+  // stock: without the owner's own choices, so two PCs come to the same version.
+  function find(c,stock){
     if(!c||c.id?.[0]!=='K')return null;
     const L=list(c);if(!L.length)return null;
-    const s=chosen[c.id],mine=s&&(L.find(x=>x.i===s[0]&&x.f===s[1])||L.find(x=>x.f===s[1]&&x.t===s[2]));
+    const s=!stock&&chosen[c.id],mine=s&&(L.find(x=>x.i===s[0]&&x.f===s[1])||L.find(x=>x.f===s[1]&&x.t===s[2]));
     if(mine)return {...mine,why:'you'};
     const a=ART[c.id],known=a&&(L.find(x=>x.f===a[0]&&x.t===a[1])||L.find(x=>x.f===a[0]));
     if(known)return {...known,why:'art'};
@@ -49,11 +50,11 @@ const Versions=(()=>{
       else if(set.startsWith("'23 NBA")){P=of(c.t);if(!P.length)P=L.filter(x=>x.t<30);}
       else if(set.startsWith('Playoffs')){P=of(c.t);if(!P.length)P=L.filter(x=>x.t!==255&&club(x.t).name===TEAMS[c.t]);}
     }
-    if(!P.length&&teams[c.id])P=L.filter(x=>x.t!==255&&plain(club(x.t).city+' '+club(x.t).name)===plain(teams[c.id]));
+    if(!stock&&!P.length&&teams[c.id])P=L.filter(x=>x.t!==255&&plain(club(x.t).city+' '+club(x.t).name)===plain(teams[c.id]));
     return P.length?{...nearest(P,c),why:'team'}:null;
   }
   // The card as the game gets it: face, hair, body, gear and number of its version. Ratings and moves stay the card's own.
-  function apply(c){const x=find(c);return x?Object.assign({},c,{r:x.i,look:x.i,f:x.f||c.f,j:x.j}):c;}
+  function apply(c,stock){const x=find(c,stock);return x?Object.assign({},c,{r:x.i,look:x.i,f:x.f||c.f,j:x.j}):c;}
   const record=c=>{const x=find(c);return x?x.i:c.r;};
   // One entry for each look: records with the same face, number and picture are the same to the eye.
   function looks(c){
