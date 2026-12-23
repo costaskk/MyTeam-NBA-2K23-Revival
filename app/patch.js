@@ -68,6 +68,26 @@
     }
     throw new Error('The edited roster does not fit back into the game file.');
   }
+  // ---- Team name, city, abbreviation and logo files, all in the team's own row of the team table (33,325 bits per team) ----
+  const TROW = 33325, TF = { name: [4296, 25], city: [4696, 18], abbr: [4984, 16] }, TNICK = [21640, 30];
+  // logo, 3D logo, its mirror image, watermark, light watermark, mural, two neon signs, second logo
+  const TL = { main: 5248, d3: 7296, mir: 9344, wm: 11392, wma: 13440, mural: 15488, na: 17536, nb: 19584, sec: 2240 }, TLW = 256;
+  const wide = (d, o, n) => { let s = ''; for (let i = 0; i < n; i++) { const c = get(d, o + i * 16, 8) | get(d, o + i * 16 + 8, 8) << 8; if (!c) break; s += String.fromCharCode(c); } return s; };
+  const putWide = (d, o, n, s) => { for (let i = 0; i < n; i++) { const c = i < n - 1 && i < s.length ? s.charCodeAt(i) : 0; put(d, o + i * 16, 8, c & 255); put(d, o + i * 16 + 8, 8, c >> 8); } };
+  const narrow = (d, o) => { let s = ''; for (let i = 0; i < TLW; i++) { const c = get(d, o + i * 8, 8); if (!c) break; s += String.fromCharCode(c); } return s; };
+  const putNarrow = (d, o, s) => { const old = narrow(d, o).length; for (let i = 0; i < Math.max(old, s.length) + 1; i++) put(d, o + i * 8, 8, i < s.length ? s.charCodeAt(i) : 0); };
+  function readTeam(d, start, t) { const o = start + t * TROW; return { name: wide(d, o + TF.name[0], TF.name[1]), city: wide(d, o + TF.city[0], TF.city[1]), abbr: wide(d, o + TF.abbr[0], TF.abbr[1]), logo: Object.fromEntries(Object.entries(TL).map(([k, p]) => [k, narrow(d, o + p)])) }; }
+  function putTeam(d, src, start, T) {
+    const o = start + T.team * TROW, was = readTeam(src, start, T.team);
+    if (!(T.team >= 0 && T.team < 30) || !/^logo\w+\.iff$/.test(was.logo.main) || !was.name) throw new Error('Unexpected team table.');
+    for (const k of ['name', 'city', 'abbr']) { if (typeof T[k] !== 'string' || /[^ -~]/.test(T[k]) || T[k].length >= TF[k][1]) throw new Error('That team name cannot be used.'); putWide(d, o + TF[k][0], TF[k][1], T[k]); }
+    putWide(d, o + TNICK[0], TNICK[1], '');
+    if (!T.logo) return; const file = T.logo + '.iff'; if (!/^logo\w{3,40}\.iff$/.test(file)) throw new Error('Unknown logo.');
+    // A team that has this logo brings its whole family of files along. Otherwise one file does for all, as on the game's own classic teams.
+    let fam; for (let t = 0; t < 236 && !fam; t++) { const r = readTeam(src, start, t).logo; if (r.main === file && r.d3 !== file) fam = r; }
+    fam = fam || { main: file, d3: file, mir: file, wm: file, wma: file, sec: file, mural: '', na: '', nb: '' };
+    for (const k in TL) putNarrow(d, o + TL[k], fam[k]);
+  }
   // jobs: [{team: 0-29, cards: [...]}] - card order becomes the rotation order.
   // Every player has a complete record: voice name, portraits, head, body, gear, stat history, plus his own head, appearance and ID entries.
   // So a card's player is traded in: his record and the one in the roster spot change places, and then the card's ratings go on top.
@@ -205,8 +225,10 @@
         if (field(204, 1) === 'f941') d.set([102, 55, 57, 48], row + 204); // f790
       }
     }
+    if (opt && opt.team) putTeam(d, src, sect(0xe34fad55), opt.team);
     stale(d).forEach(p => w32(d, p + 36, sum(d, p))); build.log = log;
     const out = close(iff, h, d, pako); const verified=open(out,pako).raw;
+    if (opt && opt.team) { const t = readTeam(verified, sect(0xe34fad55), opt.team.team); if (t.name !== opt.team.name || t.city !== opt.team.city || t.abbr !== opt.team.abbr) throw new Error('The team name could not be written.'); }
     // Refuse to install if any assigned player field changed in the finished file.
     jobs.forEach((job,j)=>job.cards.forEach((c,i)=>{
       if(spots[j][i]==null)throw Error('Missing roster slot for '+c.id);
@@ -262,5 +284,5 @@
     if(matches.size!==1)throw Error(matches.size?'Multiple editions have different moves in this roster.':'No matching player and face in this roster.');
     return [...matches.values()][0];
   }
-  g.Patch = { referenceMoves, extras, portraits, build, open, read, slots, close, ids };
+  g.Patch = { readTeam: (raw, t) => readTeam(raw, (sections(raw).find(p => u32(raw, p + 8) === 0xe34fad55) + 60) * 8, t), referenceMoves, extras, portraits, build, open, read, slots, close, ids };
 })(typeof window === 'undefined' ? module.exports : window);

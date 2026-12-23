@@ -91,7 +91,8 @@ $Teams = @('Philadelphia 76ers','Milwaukee Bucks','Chicago Bulls','Cleveland Cav
 function Get-Plain([string]$s) { ($s.ToUpperInvariant() -replace '[^A-Z0-9]', '') }
 function Get-Text($W, $x0, $y0, $x1, $y1) { $k = @($W | Where-Object { $_.x -ge $x0 -and $_.x -le $x1 -and $_.y -ge $y0 -and $_.y -le $y1 } | Sort-Object { [math]::Round($_.y / 0.02) }, { $_.x }); (($k | ForEach-Object { $_.t }) -join ' ').ToUpperInvariant() }
 function Get-Edit([string]$a, [string]$b) { [Eye]::Edit($a, $b) }
-function Find-Team([string]$s) { $q = Get-Plain $s; if ($q.Length -lt 6) { return -1 }; $best = -1; $bd = 99; for ($i = 0; $i -lt 30; $i++) { $n = Get-Plain $Teams[$i]; $d = (Get-Edit $q $n) / $n.Length; if ($d -lt $bd) { $bd = $d; $best = $i } }; if ($bd -le .34) { $best } else { -1 } }
+# $want: the team this side should show. It counts first, so an owner's own team name is found even when it is short.
+function Find-Team([string]$s, [int]$want = -1) { $q = Get-Plain $s; if ($want -ge 0 -and $q) { $n = Get-Plain $Teams[$want]; if ((Get-Edit $q $n) / [math]::Max(1, $n.Length) -le .2) { return $want } }; if ($q.Length -lt 6) { return -1 }; $best = -1; $bd = 99; for ($i = 0; $i -lt 30; $i++) { $n = Get-Plain $Teams[$i]; $d = (Get-Edit $q $n) / $n.Length; if ($d -lt $bd) { $bd = $d; $best = $i } }; if ($bd -le .34) { $best } else { -1 } }
 function Find-Screen($W) {
   $all = Get-Text $W 0 0 1 1; $left = Get-Text $W 0 .2 .32 1
   if ($all -match 'RANDOM ?TEAM|START ?GAME' -and (Get-Text $W 0 .9 .5 1) -match 'RANDOM|START') { return 'teams' }
@@ -163,15 +164,18 @@ $script:Over = $false
 $script:St = [ordered]@{ id = ''; state = 'start'; msg = ''; away = $null; home = $null; per = ''; clk = ''; box = $null; done = $false; warn = ''; mode = ''; ct = $null; feed = @(); run = $null; result = $null }
 function Say([string]$state, [string]$msg) { $script:St.state = $state; $script:St.msg = $msg; Save-Status }
 function Get-Side($E) { if ($E.Bright(.56, .824, .73, .857, 215) -gt .03) { 'right' } elseif ($E.Bright(.27, .824, .43, .857, 215) -gt .03) { 'left' } else { 'middle' } }
+# The host team carries the owner's team name in the game.
+function Set-Names($Job) { if ($Job.teamName -and $null -ne $Job.right -and $Job.mode -ne 'tt') { $Teams[[int]$Job.right] = [string]$Job.teamName } }
 function Set-Matchup($Job) {
   $blind = 0; $bad = 0; $step = @{ left = 0; right = 0 }   # step: how far the last move on that side went
-  for ($n = 0; $n -lt 60; $n++) {
+  $jump = @{ left = 0; right = 0 }   # jumps made on that side. A renamed team can sit elsewhere in the list: after three misses go one by one.
+  for ($n = 0; $n -lt 110; $n++) {
     $v = Look; if (-not $v) { Wait-Ms 500; continue }
     if ((Find-Screen $v.W) -ne 'teams') { if ($n -gt 3 -and $bad -gt 4) { return 'lost' }; $bad++; Wait-Ms 500; continue }; $bad = 0
     $side = Get-Side $v.E; $todo = $null
     foreach ($s in 'left', 'right') {
       if ($s -eq 'left') { $x0 = .10; $x1 = .37; $want = $Job.left } else { $x0 = .63; $x1 = .90; $want = $Job.right }
-      $cat = Get-Text $v.W $x0 .25 $x1 .2785; $name = Get-Text $v.W $x0 .2785 $x1 .312; $t = Find-Team $name
+      $cat = Get-Text $v.W $x0 .25 $x1 .2785; $name = Get-Text $v.W $x0 .2785 $x1 .312; $t = Find-Team $name $want
       # A name that cannot be read counts as the right one when its neighbour was read and the last move was that single step.
       if ($t -lt 0 -and $step[$s] -eq 1 -and $blind -gt 1) { $t = $want }
       if ($t -ne $want -or ($cat -and $cat -notmatch 'CURRENT|NBA TEAMS')) { $todo = @{ s = $s; t = $t; want = $want; cat = $cat; name = $name }; break }
@@ -181,9 +185,10 @@ function Set-Matchup($Job) {
     if ($todo.cat -and $todo.cat -notmatch 'CURRENT') { Press 'prevcat'; Wait-Ms 900; continue }
     # After the Wizards come the 2016 and 2012 USA teams, then the 76ers again. So the way never leads across the end of the list,
     # and from a team this script does not know it goes towards the nearer end.
+    if ($jump[$todo.s] -ge 3) { Press 'next'; $jump[$todo.s]++; $step[$todo.s] = 0; $blind = 0; Wait-Ms 700; continue }
     if ($todo.t -lt 0) { $blind++; $usa = $todo.name -match 'USA|TEAM ?US|\b(20)?1[26]\b'; if ($usa -or $blind -gt 3) { Press $(if ($usa -and $todo.want -gt 15) { 'prev' } else { 'next' }); $step[$todo.s] = 0 }; Wait-Ms 900; continue }; $blind = 0
     $d = $todo.want - $todo.t; $k = 'next'; if ($d -lt 0) { $d = -$d; $k = 'prev' }
-    for ($i = 0; $i -lt $d; $i++) { Press $k; Wait-Ms 260 }; $step[$todo.s] = $d; Wait-Ms 900
+    for ($i = 0; $i -lt $d; $i++) { Press $k; Wait-Ms 260 }; $step[$todo.s] = $d; $jump[$todo.s]++; Wait-Ms 900
   }
   Write-Log2 "team not found: want $($todo.want), read '$($todo.name)' in '$($todo.cat)'"; Save-Picture 'teams'; 'lost'
 }
@@ -751,7 +756,7 @@ function Set-Result { if ($null -eq $script:St.home -or $null -eq $script:St.awa
 function Enter-Pause { for ($i = 0; $i -lt 10; $i++) { $v = Look; if ($v) { $s = Find-Screen $v.W; if ($s -in 'pause', 'box') { return $true } }; Press 'back'; Wait-Ms 2200 }; $false }
 
 function Invoke-Job($Job) {
-  $script:St.id = $Job.id; $script:Mode = $Job.mode; $script:St.mode = [string]$Job.mode; $r = 'ingame'; if (-not $Job.read) { if ($Job.mode -eq 'tt') { $r = Open-Blacktop $Job } else { $r = Open-Match $Job } } elseif ($null -ne $Job.away) { $script:St.away = $Job.away; $script:St.home = $Job.home }
+  Set-Names $Job; $script:St.id = $Job.id; $script:Mode = $Job.mode; $script:St.mode = [string]$Job.mode; $r = 'ingame'; if (-not $Job.read) { if ($Job.mode -eq 'tt') { $r = Open-Blacktop $Job } else { $r = Open-Match $Job } } elseif ($null -ne $Job.away) { $script:St.away = $Job.away; $script:St.home = $Job.home }
   if ($r -eq 'lost' -or ($r -eq 'roster' -and $Job.mode -eq 'tt' -and $script:Placed)) {
     $who = ''; if ($Job.mode -eq 'tt' -and $script:Stuck -and $script:Placed -lt 6) { $who = "Pick $($script:Stuck) yourself, then start the game." } elseif ($Job.mode -eq 'tt') { $who = 'Start the three on three yourself: Play Now, Blacktop.' } else { $who = 'Start the game yourself: Play Now, Quick Play.' }
     $r = Wait-Owner $Job "I got stuck in the menus. $who I keep watching and read the result."

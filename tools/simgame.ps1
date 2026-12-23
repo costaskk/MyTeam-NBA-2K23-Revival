@@ -1,4 +1,4 @@
-param([int]$SL = 3, [int]$SR = 13, [int]$WL = 22, [int]$WR = 13, [string]$Boot = 'film,film,film,title,notice,main', [string]$Mode = 'normal',[string]$Diff='',[string]$Qmin='',[int]$CurD=3,[int]$CurQ=4,[string]$Mem='',[string]$Mis='')
+param([int]$SL = 3, [int]$SR = 13, [int]$WL = 22, [int]$WR = 13, [string]$Boot = 'film,film,film,title,notice,main', [string]$Mode = 'normal',[string]$Diff='',[string]$Qmin='',[int]$CurD=3,[int]$CurQ=4,[string]$Mem='',[string]$Mis='',[string]$MyName='',[switch]$Moved)
 $Case = $Mode   # the reader keeps its own $Mode
 $Root = Split-Path -Parent $PSScriptRoot; New-Item -ItemType Directory -Force -Path (Join-Path $Root "save") | Out-Null
 . (Join-Path $Root "auto.ps1") -Root $Root -Lib
@@ -9,6 +9,8 @@ $g=@{ boot=[Collections.ArrayList]@($Boot -split ','); i=0; scr=''; sel=0; pn=0;
 $g.scr=$g.boot[0]
 # The game's own list: the 30 teams, then two USA teams, then the 76ers again. Mode blindteam: the wanted away team has a name nobody can read.
 $Ring=@($Teams)+'2016 USA Basketball'+'2012 USA Basketball'
+# An owner's team name, in the same place or sorted elsewhere in the list.
+$Want=$WR; if($MyName){ $Ring=@($Ring); if($Moved){ $L=[Collections.ArrayList]@($Ring); $L.RemoveAt($WR); $L.Insert(17,$MyName); $Ring=@($L); $WR=17; if($WL -gt $Want -or $WL -lt 17){}else{$WL++} } else { $Ring[$WR]=$MyName } }
 function Ring-Name($i){ if($Case -eq 'blindteam' -and $i -eq $WL){'....'}else{$Ring[$i].ToUpper()} }
 function W($t,$x,$y){ foreach($w in ($t -split ' ')){ @{t=$w;x=$x;y=$y;w=.02;h=.02}; $x+=.03 } }
 function Wait-Ms([int]$ms){ $g.ms+=$ms; if($g.scr -eq 'film' -or $g.scr -eq 'load'){ $g.t+=$ms; if($g.scr -eq 'load' -and $g.t -gt 32000){$g.scr='play';$g.t=0} }; if($g.scr -eq 'play'){ $g.t+=$ms; if($g.t -gt 60000){$g.scr=$(if($Case -eq 'crashend'){'board'}else{'after'});$g.t=0;$g.pm=$(if($Case -eq 'far'){1}else{4})} }; if($g.scr -eq 'board'){$g.t+=$ms;if($g.t -gt 14000){$g.scr='dead'} } }
@@ -29,7 +31,7 @@ function Look { $w=@(switch($g.scr){
   'teams'{W $g.cat .2 .264; W (Ring-Name $g.l) .15 .294; W $g.cat .66 .264; W (Ring-Name $g.r) .66 .294; W 'Start Game Uniforms Random Team' .07 .956; if($Case -ne 'roster'){ W 'WILKINS' .64 .46; W 'PIPPEN' .64 .537; W 'WILLIAMSON' .66 .61}else{W 'WESTBROOK' .64 .46;W 'DAVIS' .64 .537} }
   'load'{W 'x' .5 .5} 'play'{W 'crowd' .5 .5}
   {$_ -in 'after','pause'}{W 'QTR' .31 .04; W 'TIME' .36 .04; W 'QUIT' .3 .27; if($g.pm -eq 4){W 'GAME STATS' .37 .2625}else{W 'GAME STATS' (.37+.1117*(4-$g.pm)) .277}}
-  'box'{W $(if($g.box -eq 'right'){$Teams[$g.r]}else{$Teams[$g.l]}).Split(' ')[-1].ToUpper() .165 .583; W 'TOTAL GAME' .45 .583; W 'REB AST INJURY' .28 .65} }); @{W=$w;E=$eye} }
+  'box'{W $(if($g.box -eq 'right'){$Ring[$g.r]}else{$Ring[$g.l]}).Split(' ')[-1].ToUpper() .165 .583; W 'TOTAL GAME' .45 .583; W 'REB AST INJURY' .28 .65} }); @{W=$w;E=$eye} }
 function Look-Bug { if($g.scr -eq 'board'){return Read-Bug @((W 'CLE' .838 .75),(W 'LAL' .907 .75),(W '74' .838 .79),(W '87' .907 .79),(W 'FINAL' .872 .932))}; if($g.scr -ne 'play'){return $null}; if([int]($g.t/9000)%3 -eq 1){return $null}; $s=[int]($g.t/1500); @{away=$s;home=$s+3;per='3RD';clk='1:00'} }
 function Press($k){ if($k -eq "settingsback"){$k="back"}; $g.n++; $g.keys[$k]++; switch($g.scr){
   {$_ -in 'film','title','notice'}{ if($k -eq 'go'){ $g.i++; $g.scr=$g.boot[$g.i]; $g.t=0 } }
@@ -42,7 +44,7 @@ function Press($k){ if($k -eq "settingsback"){$k="back"}; $g.n++; $g.keys[$k]++;
   'box'{ if($k -eq 'up'){$g.row=[math]::Max(0,$g.row-1)}; if($k -eq 'down'){$g.row=[math]::Min($g.row+1,$stat[$g.box].Count-1)}; if($k -eq 'next'){$g.box=$(if($g.box -eq 'right'){'left'}else{'right'})}; if($k -eq 'back'){$g.scr='after'} } } }
 if($Case -eq 'cat'){$g.cat='CLASSIC NBA TEAMS'}
 if($Case -eq 'read'){$g.scr='after';$g.pm=4;$g.l=$WL;$g.r=$WR}
-$J=@{id='t';read=($Case -eq 'read');away=22;home=80;left=$WL;right=$WR;me=$me;opp=$op}
+$J=@{id='t';read=($Case -eq 'read');away=22;home=80;left=$WL;right=$Want;teamName=$MyName;me=$me;opp=$op}
 $J|%{ if($Diff -ne ''){$_.diff=[int]$Diff}; if($Qmin -ne ''){$_.qlen=[int]$Qmin} }
 Invoke-Job ([pscustomobject]$J)
 "SETTINGS now $($Levels[$g.d]) $($g.q) min, visits $($script:SetTry), warn '$($St.warn)', mem $(if(Test-Path $GsFile){[IO.File]::ReadAllText($GsFile)})"

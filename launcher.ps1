@@ -209,7 +209,12 @@ function Get-BallTarget([string]$key) {
   if ($key -notin $BallTargets) { throw 'Unknown ball target.' }
   $file = "ball_gameplay_official_$key.iff"
   $dir = if ($key -eq 'nba_official') { $BallBak } else { Join-Path $BallBak $key }
-  @{ key=$key; slot=(Get-FaceSlot $file); dir=$dir; orig=(Join-Path $dir $file); last=(Join-Path $dir 'last_written.iff'); name=(Join-Path $dir 'current.txt') }
+  @{ key=$key; what='game ball'; slot=(Get-FaceSlot $file); dir=$dir; orig=(Join-Path $dir $file); last=(Join-Path $dir 'last_written.iff'); name=(Join-Path $dir 'current.txt') }
+}
+# The owner's own team logo goes into a logo file the game ships but no team uses. The original is kept in backup\logo.
+function Get-LogoTarget {
+  $file = 'logo004cle1971.iff'; $dir = Join-Path $Bak 'logo'
+  @{ key='original'; what='spare logo'; slot=(Get-FaceSlot $file); dir=$dir; orig=(Join-Path $dir $file); last=(Join-Path $dir 'last_written.iff'); name=(Join-Path $dir 'current.txt') }
 }
 function Get-Ball($target) {
   $now = $target.slot.Read()
@@ -225,20 +230,20 @@ function Get-Ball($target) {
       }
     }
   }
-  if ($len -le 0 -or $len -gt $target.slot.Length) { throw 'Invalid original game ball.' }
+  if ($len -le 0 -or $len -gt $target.slot.Length) { throw "Invalid original $($target.what)." }
   @{ key=$target.key; cur=$cur; size=$target.slot.Length; len=$len; ok=((Get-ZipEnd $now) -eq $len) }
 }
 function Set-Ball($target, $name, [byte[]]$b) {
   if (Test-Running) { throw 'Close NBA 2K23 first.' }
   $info = Get-Ball $target
-  if (-not $info.cur) { throw 'Another mod changed a game ball. That file was left alone.' }
+  if (-not $info.cur) { throw "Another mod changed the $($target.what). That file was left alone." }
   $slot = $target.slot
-  if ($b.Length -ne $slot.Length -or (Get-ZipEnd $b) -ne $info.len) { throw 'Unexpected game ball length.' }
+  if ($b.Length -ne $slot.Length -or (Get-ZipEnd $b) -ne $info.len) { throw "Unexpected $($target.what) length." }
   $before = $slot.Read()
   if (-not (Test-Path $target.orig)) {
     New-Item -ItemType Directory -Force -Path $target.dir | Out-Null
     [IO.File]::WriteAllBytes($target.orig,$before)
-    if (-not [RosterSlot]::Same($before,[IO.File]::ReadAllBytes($target.orig))) { throw 'Ball backup failed.' }
+    if (-not [RosterSlot]::Same($before,[IO.File]::ReadAllBytes($target.orig))) { throw "Backup of the $($target.what) failed." }
   }
   try {
     $slot.Put($b)
@@ -652,6 +657,22 @@ while ($true) {
         $target = Get-BallTarget $q.QueryString['target']
         Set-Ball $target $n $b
         Send-Json $ctx (Get-Ball $target)
+      }
+      'GET /api/logo' { Send-Json $ctx (Get-Ball (Get-LogoTarget)) }
+      'GET /api/logosrc' { $target = Get-LogoTarget; $null = Get-Ball $target; if (Test-Path -LiteralPath $target.orig) { $bytes = [IO.File]::ReadAllBytes($target.orig) } else { $bytes = $target.slot.Read() }; Send-Bytes $ctx $bytes 'application/octet-stream' }
+      'POST /api/logo' {
+        $b = Read-Body $ctx; $n = [string]$q.QueryString['name']
+        if ($n -notmatch '^c[0-9a-f]{6,16}$') { throw 'Unknown logo.' }
+        $target = Get-LogoTarget; Set-Ball $target $n $b; Send-Json $ctx (Get-Ball $target)
+      }
+      'POST /api/nologo' {
+        $null = Read-Body $ctx; $target = Get-LogoTarget
+        if (Test-Path -LiteralPath $target.orig) {
+          if (Test-Running) { throw 'Close NBA 2K23 first.' }
+          if (-not (Get-Ball $target).cur) { throw 'Another mod changed the spare logo. That file was left alone.' }
+          $target.slot.Put([IO.File]::ReadAllBytes($target.orig))
+        }
+        Send-Json $ctx @{ ok=$true }
       }
       'POST /api/noball' { $null = Read-Body $ctx; Reset-Ball; Send-Json $ctx @{ ok=$true } }
       'POST /api/launch' { if (-not $NoBrowser) { Start-Process 'steam://rungameid/1919590' }; Send-Json $ctx @{ ok = $true } }
