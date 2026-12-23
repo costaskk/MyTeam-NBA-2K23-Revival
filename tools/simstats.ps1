@@ -38,9 +38,10 @@ $c.Release(0); $a = [Spot]::Look($c.P, 1280, 720, 0).Panel; $c.Release(20); $b =
 
 # ---- the verdict: only the moment of the release counts ----
 function Trail1($plan) { $l = [Trail]::new(); foreach ($q in $plan) { $z = [Spot]::new(); $z.T = $q[0]; $z.Side = $q[1]; $z.Seen = $true; $z.Panel = $q[2]; $l.Add($z) }; $l }
-$why = ''; $l = Trail1 @(@(0, 1, 0), @(200, 1, 0), @(400, 1, 0), @(600, 1, 0), @(800, 1, 7), @(1000, 0, 7), @(1200, 0, 7), @(1400, 0, 7), @(1600, 0, 7), @(1800, 0, 7)); Is 'four, then running back' $l.Judge(2600, [ref]$why) 'four'
-$l = Trail1 @(@(0, 1, 0), @(200, 1, 0), @(400, 0, 0), @(1000, 0, 0), @(1200, 0, 0), @(1400, 0, 0), @(1600, 0, 7), @(1800, 1, 7)); Is 'stepped in: a three' $l.Judge(3000, [ref]$why) 'three'
-Is 'nothing seen' ([Trail]::new().Judge(3000, [ref]$why)) ''
+$why = ''; $l = Trail1 @(@(0, 1, 0), @(200, 1, 0), @(400, 1, 0), @(600, 1, 0), @(800, 1, 7), @(1000, 0, 7), @(1200, 0, 7), @(1400, 0, 7), @(1600, 0, 7), @(1800, 0, 7)); Is 'four, then running back' $l.Judge(2600, 0, [ref]$why) 'four'
+$l = Trail1 @(@(0, 1, 0), @(200, 1, 0), @(400, 0, 0), @(1000, 0, 0), @(1200, 0, 0), @(1400, 0, 0), @(1600, 0, 7), @(1800, 1, 7)); Is 'stepped in: a three' $l.Judge(3000, 0, [ref]$why) 'three'
+Is 'nothing seen' ([Trail]::new().Judge(3000, 0, [ref]$why)) ''
+$l = Trail1 @(@(0, 1, 0), @(200, 1, 0), @(400, 1, 0), @(600, 1, 0), @(800, 1, 0)); Is 'board away for long, no release seen: no guess' $l.Judge(2600, 6000, [ref]$why) ''
 
 # ---- the scoring strip, with the junk the logo leaves in front ----
 $job = '{"mode":"ct","lineup":[{"n":"Klay Thompson","id":"K1"},{"n":"Stephen Curry","id":"S1"}],"opp":["Stephen Curry","LeBron James"]}' | ConvertFrom-Json
@@ -52,9 +53,20 @@ $script:Plays = @(@{ n = 1; side = 'home' }); $null = Read-ScoreStrip $both; Is 
 
 # ---- names for baskets, and fours apart from threes ----
 $script:PlayBook = @{}; $script:Src = @{}; Update-Plays @(@{ n = 1; side = 'home'; pts = 3; t = 1000 }, @{ n = 2; side = 'away'; pts = 2; t = 2000 }, @{ n = 3; side = 'home'; pts = 3; t = 9000 })
-$null = Set-Scorer 'K1' 3 3000; $script:Judged[1] = 'three'; $null = Set-Scorer 'K1' 6 10000; $script:Judged[3] = 'four'; $q = Get-Threes 'K1'; Is 'one three, one four' "$($q.tp) $($q.fp)" '1 1'
-Start-LiveRead $job; $script:Threes = 2; $script:St.shots = @(@{ n = 1; side = 'home'; points = 3; four = '' }, @{ n = 3; side = 'home'; points = 3; four = '' })
-Join-Stats ('{"id":"g","players":{"K1":{"name":"Klay Thompson","pts":6,"tp":1,"fp":1,"reb":2,"ast":1}},"plays":[{"n":1,"what":"three","who":"K1"},{"n":3,"what":"four","who":"K1"}],"hot":"K1"}' | ConvertFrom-Json); Update-Team
-Is 'team totals' "$($script:St.team.tp) $($script:St.team.fp) $($script:St.team.reb) $($script:St.team.ast)" '1 1 2 1'; Is 'the shot is marked' "$($script:St.shots[1].four) $($script:St.fours[0].name)" 'four Klay Thompson'
-$script:St.players.K1.box3 = 4; Update-Team; Is 'the box score counts fours as threes' "$($script:St.players.K1.tp) $($script:St.team.tp)" '3 3'
+$null = Set-Scorer 'K1' 3 3000; $script:Judged[1] = 'three'; $null = Set-Scorer 'K1' 6 10000; $script:Judged[3] = 'four'; Is 'both baskets have their name' "$($script:ByPlay[1]) $($script:ByPlay[3])" 'K1 K1'
+# My board: 3, 6 (a four), 8 (a two), 11 (first taken for a three). Theirs: 3.
+function Get-Ms { 0 }
+function Play($h, $a) { $script:NewAt = 1000; Add-ScoreSample @{ home = $h; away = $a; per = '1ST'; clk = '3:00' }; $script:St.home = $h; $script:St.away = $a }
+function Verdict($plays, $pts = 8, $tp = 0) { Join-Stats ("{`"id`":`"g`",`"players`":{`"K1`":{`"name`":`"Klay Thompson`",`"pts`":$pts,`"tp`":$tp,`"reb`":2,`"ast`":1}},`"plays`":[$plays],`"hot`":`"K1`"}" | ConvertFrom-Json); Update-Team; $script:Out = Get-Out }
+Start-LiveRead $job; $script:Mode = 'ct'; $script:St.id = 'g'; Play 0 0; Play 3 0; Play 6 0; Play 6 3; Play 8 3; Play 11 3
+$one = '{"n":1,"what":"three","who":"K1"},{"n":2,"what":"four","who":"K1"}'; Verdict $one
+Is 'real score and board' "$($Out.home)-$($Out.away) / $($Out.board.home)-$($Out.board.away)" '12-3 / 11-3'
+Is 'team totals' "$($Out.team.tp) $($Out.team.fp) $($Out.team.reb) $($Out.team.ast)" '2 1 2 1'; Is 'his points, threes and fours' "$($Out.players.K1.pts) $($Out.players.K1.tp) $($Out.players.K1.fp)" '9 1 1'
+Is 'the shots of my side' (($Out.shots | Where-Object { $_.side -eq 'home' } | ForEach-Object { "$($_.n):$($_.four):$($_.score)" }) -join ' ') '1:three:3-0 2:four:7-0 5::12-3'
+Is 'play by play' (($Out.feed | ForEach-Object { "+$($_.pts) $($_.score)" }) -join ' ') '+3 3-0 +4 7-0 +3 7-3 +2 9-3 +3 12-3'; Is 'the run counts it too' $Out.run.pts 5
+Verdict "$one,{`"n`":5,`"what`":`"four`",`"who`":`"K1`"}" 11 3; Is 'a late verdict takes the three back' "$($Out.home) $($Out.team.tp) $($Out.team.fp) $($Out.players.K1.tp) $($Out.players.K1.pts)" '13 1 2 1 13'
+$script:St.players.K1.box3 = 3; Update-Team; Is 'the box score counts fours as threes' "$($script:St.players.K1.tp) $($script:St.team.tp) $($script:St.team.fp)" '1 1 2'
+Switch-Four 5; Update-Team; $Out = Get-Out; Is 'taken back by the owner' "$($Out.home) $($Out.team.tp) $($Out.team.fp)" '12 2 1'; Switch-Four 3; Is 'a four of theirs, marked by the owner' "$((Get-True).away) $((Get-Plus).away)" '4 1'
+$n = $Out.shots; Start-LiveRead ([pscustomobject]@{ lineup = $job.lineup; opp = $job.opp; plays = 5; shots = ($n | ConvertTo-Json -Depth 4 | ConvertFrom-Json) }); $script:St.id = 'g'; $script:Mode = 'ct'; $script:St.home = 11; $script:St.away = 3; Update-Team; Is 'kept by a restarted reader' "$((Get-True).home) $($script:St.team.fp) $($script:St.team.tp) $($script:PlayNo)" '12 1 2 5'
+$script:Mode = ''; Is 'no fours outside Clutch Time' "$((Get-True).home)" '11'; $script:Mode = 'ct'
 if ($bad) { "$bad failed"; exit 1 }; 'all good'

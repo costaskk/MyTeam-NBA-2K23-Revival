@@ -55,6 +55,37 @@ await p.waitForTimeout(6000);await p.evaluate(()=>Show.ui?.querySelector('[data-
 // loss
 await p.evaluate(()=>{ended(__G,11,15,null,[],false)});await p.waitForTimeout(900);ok('defeat',await p.textContent('#fw')==='Defeat');
 await p.click('[data-a=endstay]');await p.waitForTimeout(700);
+// Four-pointers: the reader's score is the real one, NBA 2K23 shows less. Threes and fours stay apart, live and in the records.
+for(let i=0;i<20;i++){await p.waitForTimeout(300);if(await p.evaluate(()=>{const e=document.querySelector('#show');if(!e||e.hidden||!e.offsetWidth)return true;Show.ui?.querySelector('[data-k=ok]')?.click();return false;})&&i>2)break;}
+const f4=await p.evaluate(()=>{const G=setup({k:'ct'});window.__G=G;const id='g'+(Date.now()+1);S.pend={id,m:G.m,eid:G.eid,name:G.opp.name,up:0,cards:G.opp.cards.map(c=>c.id),me:S.line.slice(),goals:liveGoals(G)};save();follow(G,id,'x');return{id,me:G.me.cards.slice(0,3).map(c=>({id:c.id,n:c.n})),n:Object.assign({},S.n),cs:Object.assign({tp:0,pts:0},(S.cs||{})[G.me.cards[0].id])};});
+p.setDefaultTimeout(8000);
+// The reward sequence lies over the page until it is dismissed.
+const clear=async()=>{for(let i=0;i<20;i++){await p.waitForTimeout(300);if(await p.evaluate(()=>{const e=document.querySelector('#show');if(!e||e.hidden||!e.offsetWidth)return true;Show.ui?.querySelector('[data-k=ok]')?.click();return false;})&&i>2)break;}};
+const M=f4.me,S4=[{n:1,side:'home',points:3,four:'three',who:M[0].id,clock:'1ST 4:10',score:'3-0'},{n:3,side:'home',points:3,four:'four',who:M[0].id,clock:'1ST 3:10',score:'10-7'},{n:5,side:'away',points:3,four:'',who:'',clock:'1ST 2:40',score:'10-10'},{n:7,side:'home',points:3,four:'four',who:'',clock:'1ST 1:10',score:'20-19'},{n:8,side:'home',points:3,four:'four',who:M[0].id,clock:'1ST 0:03',score:'24-23'}];
+const st4={id:f4.id,done:false,at:at(),msg:'',mode:'ct',per:'1ST',clk:'0:03',state:'playing',home:24,away:23,board:{home:21,away:23},ct:{phase:'crunch',left:3,sd:false},players:{[M[0].id]:{name:M[0].n,pts:11,tp:1,fp:2}},team:{tp:1,fp:3,reb:0,ast:0,stl:0,blk:0},fours:[{n:3,side:'home',who:M[0].id,name:M[0].n},{n:7,side:'home',who:'',name:''},{n:8,side:'home',who:M[0].id,name:M[0].n}],feed:[{n:7,side:'home',pts:4,four:true,clk:'1:10',score:'20-19'},{n:8,side:'home',pts:4,four:true,clk:'0:03',score:'24-23'}],shots:S4};
+await post('auto',st4);await p.waitForSelector('#live-plate',{timeout:6000});
+ok('four: real score live',await p.textContent('#live-home')==='24'&&/shows 21-23/.test(await p.textContent('#live-plate')));
+if(process.env.SHOT)await p.screenshot({path:process.env.SHOT+'-live.png'});
+const lc=await p.evaluate(s=>{const c=liveCount(__G,s);return[c.now.tp,c.now.fp,c.now.fpg,c.hold.fpw,c.hold.win].join()},st4);ok('four: live counters',lc==='1,3,1,1,1',lc);
+await p.click('[data-a=flip4][data-n="8"]');await p.waitForTimeout(300);ok('four: correction sent',(await(await fetch('http://localhost:2323/test/log')).json()).includes('POST four'));
+const bx4=[M.map((m,i)=>({n:m.n,min:5,pts:[9,4,8][i],reb:1,ast:0,stl:0,blk:0,fg:'3-5',tp:['3-4','0-0','1-2'][i]})),[{n:'L. James',min:5,pts:23,reb:3,ast:2,stl:0,blk:1,fg:'9-9',tp:'1-3'}]];
+await post('auto',Object.assign({},st4,{state:'final',done:true,at:at(),box:bx4,ct:{phase:'over',left:0,sd:false},result:{win:true,home:24,away:23,sudden:false,mode:'ct',at:at()}}));
+await p.waitForSelector('#fx',{timeout:6000});await p.waitForTimeout(900);const T=s=>p.textContent(s);
+ok('four: end page has the real score',await T('#fa')==='24'&&await T('#fb')==='23'&&await T('#fw')==='Victory'&&/21-23/.test(await T('#fx-plate')));
+if(process.env.SHOT)await p.screenshot({path:process.env.SHOT+'-end.png',fullPage:false});
+await p.click('#modal [data-a=adjustShot][data-i="4"]');ok('four: undone means a level game',await T('#fw')==='Tie · Review shots');await p.click('[data-a=endstay]');await p.waitForTimeout(200);ok('four: a level game is not paid',!!await p.$('#fx'));
+await p.click('#modal [data-a=adjustShot][data-i="4"]');await p.selectOption('#modal [data-shooter="3"]',M[2].id);
+ok('four: box score split',/11.*1-2.*2/.test((await p.textContent('#fx-box tr:nth-child(2)')).replace(/\s+/g,' ')),await p.textContent('#fx-box tr:nth-child(2)'));
+await p.click('[data-a=endstay]');await p.waitForTimeout(900);
+const af4=await p.evaluate(id=>({n:S.n,cs:S.cs[id]}),M[0].id),dn=k=>(af4.n[k]||0)-(f4.n[k]||0),D=['fp','fpg','fpw','tp','pts','ct','win','close'].map(k=>k+dn(k)).join(' ');
+ok('four: agendas',D==='fp3 fpg1 fpw1 tp1 pts24 ct1 win1 close1',D);ok('four: player',af4.cs.tp-f4.cs.tp===1&&af4.cs.pts-f4.cs.pts===11,`${af4.cs.tp-f4.cs.tp} threes, ${af4.cs.pts-f4.cs.pts} points`);
+await clear();
+// without a readable box score, and by hand
+const nob=await p.evaluate(([s,b])=>{const n=Object.assign({},S.n);ended(__G,24,23,null,s,false,b);return n},[S4,st4.board]);await p.waitForTimeout(300);await p.click('[data-a=endstay]');await p.waitForTimeout(500);
+ok('four: counts without a box score',await p.evaluate(n=>S.n.fp-n.fp===3&&S.n.fpg-n.fpg===1&&(S.n.tp||0)===(n.tp||0),nob));
+await clear();
+const man=await p.evaluate(s=>{const n=Object.assign({},S.n);manual(__G,'',24,23,s);return n},S4);await p.click('#sf .go');await p.waitForTimeout(500);ok('four: counts when entered by hand',await p.evaluate(n=>S.n.fp-n.fp===3,man));
+await clear();
 // small window
 await p.setViewportSize({width:900,height:640});await p.evaluate(()=>{A.close?.();go('home')});await p.waitForTimeout(500);
 ok('no sideways scroll',await p.evaluate(()=>document.querySelector('#main').scrollWidth<=document.querySelector('#main').clientWidth));

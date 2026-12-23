@@ -189,9 +189,11 @@ public class Spot {
 public class Trail {
   readonly List<Spot> L = new List<Spot>(); public int Frames, Seen;
   public void Add(Spot s) { lock (L) { L.Add(s); Frames++; if (s.Seen) Seen++; while (L.Count > 90) L.RemoveAt(0); } }
-  public string Judge(long t, out string why) {
+  // gap: how long the scoreboard was out of sight before it changed. Then only a release that was seen tells when the shot went up.
+  public string Judge(long t, long gap, out string why) {
     lock (L) {
-      long shot = 0; for (int i = 1; i < L.Count; i++) if (L[i].T > t - 5200 && L[i].T < t - 150 && L[i].Panel != 0 && L[i].Panel != L[i - 1].Panel && (L[i - 1].Panel == 0 || shot == 0 || L[i].T - shot > 900)) shot = L[i].T;
+      if (gap < 2600) gap = 0; long shot = 0; for (int i = 1; i < L.Count; i++) if (L[i].T > t - 5200 - gap && L[i].T < t - 150 && L[i].Panel != 0 && L[i].Panel != L[i - 1].Panel && (L[i - 1].Panel == 0 || shot == 0 || L[i].T - shot > 900)) shot = L[i].T;
+      if (shot == 0 && gap > 0) { why = "the scoreboard was away for " + gap + " ms and no release was seen"; return ""; }
       long a = shot > 0 ? shot - 1100 : t - 3400, b = shot > 0 ? shot + 60 : t - 1500; int far = 0, near = 0, blind = 0; foreach (Spot s in L) { if (s.T < a || s.T > b) continue; if (s.Side == 1) far++; else if (s.Side == 0) near++; else blind++; }
       why = (shot > 0 ? "release seen" : "no release panel") + ", behind the line " + far + ", in front " + near + ", unclear " + blind; int n = far + near;
       if (n < 2) return ""; if (far >= n * .66) return "four"; if (near >= n * .66) return "three"; return "";
@@ -269,7 +271,6 @@ function Set-Scorer([string]$Id, [int]$Pts, [long]$Now) {
   $script:StripPts[$Id] = $Pts; $q = @($script:Plays | Where-Object { $_.side -eq 'home' -and -not $script:ByPlay.ContainsKey([int]$_.n) -and $_.t -le $Now -and $Now - $_.t -lt 9000 }); if (-not $q.Count) { return $false }
   $p = $q[-1]; if ($p.pts -gt $Pts - $was -and $was) { return $false }; $script:ByPlay[[int]$p.n] = $Id; $true
 }
-function Get-Threes([string]$Id) { $t = 0; $f = 0; foreach ($n in $script:ByPlay.Keys) { if ($script:ByPlay[$n] -ne $Id) { continue }; $p = $script:PlayBook[$n]; if ($p.pts -lt 3) { continue }; if ($script:Judged[$n] -eq 'four' -or $p.pts -eq 4) { $f++ } elseif ($p.pts -eq 3) { $t++ } }; @{ tp = $t; fp = $f } }
 function Save-LivePicture([byte[]]$Raw, [int]$W, [int]$H, [string]$Name) {
   try {
     if ($script:LivePics -ge 24) { return }; $script:LivePics++; $dir = Join-Path $Pics 'live'; New-Item -ItemType Directory -Force -Path $dir | Out-Null
@@ -281,7 +282,7 @@ function Save-LivePicture([byte[]]$Raw, [int]$W, [int]$H, [string]$Name) {
 function Save-Stats($Watcher) {
   $o = [ordered]@{ id = $script:St.id; seq = (++$script:Seq); at = [Lookout]::Now(); players = @{}; plays = @(); hot = $script:St.hot; src = $script:Src }
   $ids = @($script:St.players.Keys) + @($script:ByPlay.Values) | Select-Object -Unique
-  foreach ($id in $ids) { $p = @{}; if ($script:St.players[$id]) { foreach ($k in @($script:St.players[$id].Keys)) { $p[$k] = $script:St.players[$id][$k] } }; $t = Get-Threes $id; if ($t.tp -or $p.tp) { $p.tp = $t.tp }; if ($t.fp) { $p.fp = $t.fp }; $p.name = $script:PlayerNames[$id]; $o.players[$id] = $p }
+  foreach ($id in $ids) { $p = @{}; if ($script:St.players[$id]) { foreach ($k in @($script:St.players[$id].Keys)) { $p[$k] = $script:St.players[$id][$k] } }; $p.name = $script:PlayerNames[$id]; $o.players[$id] = $p }
   foreach ($n in $script:PlayBook.Keys) { if ($script:Judged[$n] -or $script:ByPlay[$n]) { $o.plays += @{ n = $n; what = [string]$script:Judged[$n]; who = [string]$script:ByPlay[$n] } } }
   try { $f = Join-Path $Save 'auto_stats.json'; $t = "$f.tmp"; [IO.File]::WriteAllText($t, ($o | ConvertTo-Json -Depth 6 -Compress)); if ([IO.File]::Exists($f)) { [IO.File]::Copy($t, $f, $true); [IO.File]::Delete($t) } else { [IO.File]::Move($t, $f) } } catch {}
 }
@@ -313,9 +314,9 @@ function Start-StatsLoop($Job, [int]$Parent) {
     } catch { if (-not $told.wall) { $told.wall = 1; Write-Log "wall: $($_.Exception.Message)" } }
     # 3. the player panel at the top right
     if ($now -gt $bannerAt) { $bannerAt = $now + 1100; $b = $null; try { $b = [Win]::Shot($h); if ($b) { $k = $script:St.players | ConvertTo-Json -Depth 4 -Compress; Read-LiveBanner $b; if (($script:St.players | ConvertTo-Json -Depth 4 -Compress) -ne $k) { $new = $true } } } catch { if (-not $told.panel) { $told.panel = 1; Write-Log "panel: $($_.Exception.Message)" } } finally { if ($b) { $b.Dispose() } } }
-    # 4. threes from my side: where did the shooter stand?
+    # 4. threes from my side: where did the shooter stand? The game never puts four on the board at once, so a jump of four is two baskets.
     if ($eye) { foreach ($p in $script:Plays) { $n = [int]$p.n; if ($p.side -ne 'home' -or $p.pts -notin 3, 4 -or $script:Judged.ContainsKey($n)) { continue }
-        if ($p.pts -eq 4) { $script:Judged[$n] = 'four'; $new = $true; continue }; $why = ''; $v = $eye.Trail.Judge([long]$p.t, [ref]$why); if (-not $v) { $v = 'unsure' }; $script:Judged[$n] = $v; $new = $true; Write-Log "shot $n $($p.clk): $v ($why, $($eye.Trail.Seen) of $($eye.Trail.Frames) pictures with a player)$($eye.Error)"
+        $why = ''; $v = $eye.Trail.Judge([long]$p.t, [long]$p.gap, [ref]$why); if (-not $v) { $v = 'unsure' }; $script:Judged[$n] = $v; $new = $true; Write-Log "shot $n $($p.clk): $v ($why, $($eye.Trail.Seen) of $($eye.Trail.Frames) pictures with a player)$($eye.Error)"
         if ($eye.Snap -and [math]::Abs($eye.SnapAt - $p.t) -lt 7000) { Save-LivePicture $eye.Snap 1280 720 "shot_$v" } } }
     if ($new) { Save-Stats $eye }
     Wait-Ms $(if ($script:Plays.Count -and $now - $script:Plays[-1].t -lt 7000) { 140 } else { 320 })

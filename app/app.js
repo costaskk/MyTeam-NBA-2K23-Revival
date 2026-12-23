@@ -253,7 +253,7 @@ let polling = 0;
 function follow(G, id, how, late) {
   const my = ++polling, T = [TEAMS[hostFor(G.m)], TEAMS[awayFor(G.m)]], STEP = [['boot', 'NBA 2K23 starts'], ['menu', `${G.lv === undefined ? '' : `${TTD[G.lv][0]} difficulty${G.ql ? `, ${G.ql}-minute quarters` : ''}, then `}${G.size === 3 ? 'Blacktop, three on three' : 'Quick Play'}`], ['teams', G.size === 3 ? 'Both trios are picked' : `${T[0]} against ${T[1]}${G.ct ? ', on the Clutch Time court' : ''}`], ['playing', G.size === 3 ? 'You play, first to 21' : G.ct ? 'You play five minutes' : 'You play'], ['reading', 'Score and stats are read']], at = { start: 0, boot: 0, you: 2, menu: 1, teams: 2, loading: 2, playing: 3, reading: 4, final: 5 };
   // A fresh reader for a game that is already running: after a reload, when the first one has gone quiet, or on request.
-  let born = Date.now(); const again = s => { born = Date.now(); return startGameReader(G,id,{ read:true,away:s?.away??null,home:s?.home??null,sd:!!s?.ct?.sd }); };
+  let born = Date.now(); const again = s => { born = Date.now(); const own = s?.board || s; return startGameReader(G,id,{ read:true,away:own?.away??null,home:own?.home??null,sd:!!s?.ct?.sd,shots:s?.shots||[],plays:Math.max(0,...[...(s?.feed||[]),...(s?.shots||[])].map(x=>x?.n||0)) }); };
   let lastAt = late ? 3 : 0; const stop = () => { polling++; S.pend = null; save(); api('autostop', {}).catch(() => { }); };
   let shown = '', plays = '', pts = '';
   const buttons = k => `<div class="row lg-act">${k >= 3 ? '<button class="go" data-a="readnow">Read the result now</button>' : ''}<button data-a="byhand">Enter the score myself</button><button data-a="dropgame">Cancel this game</button></div>`;
@@ -267,26 +267,28 @@ function follow(G, id, how, late) {
     // Only a new basket moves on the page.
     const now = (s.feed || []).map(x => x.score + x.pts).join(), sc = [s.home, s.away].join(); if (now === plays || fresh) document.querySelectorAll('#live-game .new').forEach(e => e.classList.remove('new')); if (pts && sc !== pts && on) { const [h, a] = pts.split(','); if (+h !== s.home) $('#live-home')?.classList.add('hit'); if (+a !== s.away) $('#live-away')?.classList.add('hit'); } plays = now; pts = on ? sc : '';
     A.readnow = () => { again(s).then(() => toast('Switch to NBA 2K23 within a few seconds and leave its end screen open.')).catch(e => toast(e.message, 1)); };
-    A.byhand = () => { stop(); manual(G, how); }; A.dropgame = () => { stop(); go('play'); };
+    A.flip4 = e => api('four', { id, n:+e.dataset.n }).then(() => toast('Changed. The score follows in a moment.')).catch(x => toast(x.message, 1));
+    A.byhand = () => { stop(); manual(G, how, null, null, s.shots); }; A.dropgame = () => { stop(); go('play'); };
   };
   const tick = async () => {
     clearTimeout(follow.t); if (my !== polling) return; let s; try { s = await api('auto'); } catch { s = null; } if (my !== polling) return;
     if (s && s.id === id) {
       if (s.done) {
         polling++; const P = S.pend, a = s.home, b = s.away; S.pend = null; save(); const sd = !!(s.result ? s.result.sudden : s.ct && s.ct.sd);
-        if (s.state === 'final' && a !== null && b !== null && a !== b) { const ok = s.box && s.box.some(x => x && x.length); if (!ok) toast('Score read. The player stats could not be read this time.', 1); const R = ok ? s.box.map(x => x || []) : null; if (P) { P.r = { a, b, R, shots:s.shots, sd }; S.pend = P; save(); } return ended(G, a, b, R, s.shots, sd); }
-        return manual(G, `${s.msg} ${s.state === 'lost' || s.state === 'roster' ? how : 'If you finished the game, enter the score.'}`, a, b);
+        if (s.state === 'final' && a !== null && b !== null && (a !== b || s.board && s.board.home !== s.board.away)) { const ok = s.box && s.box.some(x => x && x.length); if (!ok) toast('Score read. The player stats could not be read this time.', 1); const R = ok ? s.box.map(x => x || []) : null; if (P) { P.r = { a, b, R, shots:s.shots, sd, board:s.board }; S.pend = P; save(); } return ended(G, a, b, R, s.shots, sd, s.board); }
+        return manual(G, `${s.msg} ${s.state === 'lost' || s.state === 'roster' ? how : 'If you finished the game, enter the score.'}`, a, b, s.shots);
       }
       draw(s); if (['playing', 'reading'].includes(s.state) && s.at && Date.now() / 1000 - s.at > 75 && Date.now() - born > 75000) again(s).catch(() => { });
     } clearTimeout(follow.t); follow.t = setTimeout(tick, s?.state === 'playing' ? 850 : 2000);
   }; draw({ state: 'boot' }); setTimeout(tick, 2500); follow.now = tick;
 }
-function resume() { const p = S.pend; if (!p) return false; const G = setup(p.m), L = p.cards.map(i => BY[i] || OPP.find(c => c.id === i)).filter(Boolean); G.eid = p.eid; if (L.length >= (G.size === 3 ? 3 : 5)) G.opp = { name:p.name, up:p.up||0, cards:onFloor(L.map(asBase).map(c=>lifted(c,p.up||0))) }; if (p.r) { ended(G, p.r.a, p.r.b, p.r.R, p.r.shots, p.r.sd); return true; } follow(G, p.id, 'In NBA 2K23 choose Play Now, Quick Play.', 1); return true; }
+function resume() { const p = S.pend; if (!p) return false; const G = setup(p.m), L = p.cards.map(i => BY[i] || OPP.find(c => c.id === i)).filter(Boolean); G.eid = p.eid; if (L.length >= (G.size === 3 ? 3 : 5)) G.opp = { name:p.name, up:p.up||0, cards:onFloor(L.map(asBase).map(c=>lifted(c,p.up||0))) }; if (p.r) { ended(G, p.r.a, p.r.b, p.r.R, p.r.shots, p.r.sd, p.r.board); return true; } follow(G, p.id, 'In NBA 2K23 choose Play Now, Quick Play.', 1); return true; }
 const faceKey = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 -]/g, '').replace(/[- ]+/g, ' ').trim();
-function manual(G, msg, a0, b0) {
-  modal(`<h2>Final score</h2><p>${esc(msg || 'Enter the result of the game you played in NBA 2K23.')}</p><form class="row mt" id="sf"><label>${esc(G.me.name)} <input name="a" type="number" value="${a0 || ''}" min="0" max="250" required style="width:90px"></label><label>${esc(G.opp.name)} <input name="b" type="number" value="${b0 || ''}" min="0" max="250" required style="width:90px"></label><button class="go">Claim rewards</button><button type="button" data-a="reread">Read it from NBA 2K23</button><button type="button" data-a="close">Cancel</button></form>`);
+function manual(G, msg, a0, b0, shots) {
+  const F = fourTally(shots);
+  modal(`<h2>Final score</h2><p>${esc(msg || 'Enter the result of the game you played in NBA 2K23.')}</p><form class="row mt" id="sf"><label>${esc(G.me.name)} <input name="a" type="number" value="${a0 || ''}" min="0" max="250" required style="width:90px"></label><label>${esc(G.opp.name)} <input name="b" type="number" value="${b0 || ''}" min="0" max="250" required style="width:90px"></label>${G.ct ? `<label>Four-pointers you made <input name="f" type="number" value="${F.n}" min="0" max="60" style="width:80px"></label>` : ''}<button class="go">Claim rewards</button><button type="button" data-a="reread">Read it from NBA 2K23</button><button type="button" data-a="close">Cancel</button></form>${G.ct ? '<p>Count a shot from behind the four-point line as four points here. NBA 2K23 shows only three for it.</p>' : ''}`);
   A.reread = async () => { try { const inf = await api('info'); if (!inf.running) return toast('NBA 2K23 is not running, so there is nothing to read.', 1); const id = 'g' + Date.now(); S.pend = { id, m: G.m, eid: G.eid, name: G.opp.name, up:G.opp.up||0, cards: G.opp.cards.map(c => c.id), me: G.me.cards.map(c => c.id), goals: liveGoals(G) }; save(); await startGameReader(G,id,{read:true,away:null,home:null}); follow(G, id, howTo(G), 1); toast('Switch to NBA 2K23. I read the game as it goes, or its end screen.'); } catch (e) { toast(e.message, 1); } };
-  $('#sf').onsubmit = e => { e.preventDefault(); const a = +e.target.a.value, b = +e.target.b.value; if (a === b) return toast('A game can’t end in a tie.', 1); finish(G, a, b, null, 1.5); };
+  $('#sf').onsubmit = e => { e.preventDefault(); const a = +e.target.a.value, b = +e.target.b.value; if (a === b) return toast('A game can’t end in a tie.', 1); if (G.ct) { const n = Math.max(0, +e.target.f.value || 0); G.fours = { n, by: n >= F.n ? F.by : {} }; } finish(G, a, b, null, 1.5); };
 }
 function live(G) {
   const g = Sim.Game(G.me, G.opp, { size: G.size, four: G.ct, ones: G.size === 3 }), QL = (G.ql || 12) * 60; if (G.lv !== undefined) g.teams[1].edge = simEdge(G); let q = 0, t = null, fast = 1, line = [0], seen = 0, tac = 'balanced';
@@ -326,7 +328,7 @@ function finish(G, a, b, g, mul, real, x = {}) {
 
 // A box score read from the game: teams[0] is mine. Rows carry the names exactly as the game prints them, "J. Embiid".
 function realBox(G, R) {
-  return `<div class="grid g2 mt">${R.map((L, i) => `<div style="overflow:auto"><h3>${esc((i ? G.opp : G.me).name)}</h3><table><tr><th>Player</th><th>MIN</th><th>PTS</th><th>REB</th><th>AST</th><th>STL</th><th>BLK</th><th>FG</th><th>3P</th>${i || !G.fours?.n ? '' : '<th>4P</th>'}</tr>${L.map(x => `<tr><td><span class="who">${mini(Missions.matchPlayer((i ? G.opp : G.me).cards, x))}${esc(x.n)}</span></td><td>${x.min}</td><td>${x.pts}</td><td>${x.reb}</td><td>${x.ast}</td><td>${x.stl}</td><td>${x.blk}</td><td>${esc(x.fg)}</td><td>${esc(x.tp)}</td>${i || !G.fours?.n ? '' : `<td>${G.fours.by[Missions.matchPlayer(G.me.cards, x)?.id] || 0}</td>`}</tr>`).join('') || '<tr><td colspan="9">Not read</td></tr>'}</table></div>`).join('')}</div>`;
+  return `<div class="grid g2 mt">${R.map((L, i) => `<div style="overflow:auto"><h3>${esc((i ? G.opp : G.me).name)}</h3><table><tr><th>Player</th><th>MIN</th><th>PTS</th><th>REB</th><th>AST</th><th>STL</th><th>BLK</th><th>FG</th><th>3P</th>${i || !G.fours?.n ? '' : '<th>4P</th>'}</tr>${L.map(x => `<tr><td><span class="who">${mini(Missions.matchPlayer((i ? G.opp : G.me).cards, x))}${esc(x.n)}</span></td><td>${x.min}</td><td>${x.pts}</td><td>${x.reb}</td><td>${x.ast}</td><td>${x.stl}</td><td>${x.blk}</td><td>${esc(x.fg)}</td><td>${esc(x.tp)}</td>${i || !G.fours?.n ? '' : `<td>${x.fp || 0}</td>`}</tr>`).join('') || '<tr><td colspan="9">Not read</td></tr>'}</table></div>`).join('')}</div>`;
 }
 
 document.addEventListener('visibilitychange', () => { if (!document.hidden && follow.now && S.pend) follow.now(); });

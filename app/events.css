@@ -61,7 +61,7 @@
 @keyframes rise{from{opacity:0}}
 /* live page totals */
 .lg-team{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin:4px 0 16px}.lg-team>div{min-width:104px;padding:9px 16px;border-radius:14px;text-align:center;background:#0a0b1a99;border:1px solid var(--hair)}.lg-team b{display:block;font:800 28px/1 var(--disp);font-variant-numeric:tabular-nums}.lg-team span{font-size:13px;color:var(--dim)}
-.lg-team .four{border-color:#ff9a2e;background:linear-gradient(#7a2a0a99,#0a0b1a99)}.lg-team .four b{color:#ffbf5a}.lg-feed .four{background:linear-gradient(90deg,#ff7a1a44,transparent);border-left:3px solid #ff9a2e}.lg-feed .four b{color:#ffbf5a;font-style:italic}
+.lg-team .four{display:block;margin:0;border-color:#ff9a2e;background:linear-gradient(#7a2a0a99,#0a0b1a99)}.lg-team .four span{min-width:0}.lg-team .four b{font:800 28px/1 var(--disp);color:#ffbf5a}.lg-feed .four{background:linear-gradient(90deg,#ff7a1a44,transparent);border-left:3px solid #ff9a2e}.lg-feed .four b{color:#ffbf5a;font-style:italic}
 
 /* ---------- screens instead of long pages ---------- */
 *{scrollbar-width:none}::-webkit-scrollbar{display:none}
@@ -114,3 +114,6 @@ body:has(#top){grid-template:calc(var(--barh)*var(--z)) minmax(0,1fr)/calc(var(-
 #window-tools{zoom:var(--z)}
 @media(max-width:830px) and (min-width:1181px),(max-height:830px) and (min-width:1181px){.dash{grid-template-rows:auto minmax(150px,1fr) auto;gap:12px}}
 @media(max-width:980px){.dash,.dash>*,.fgrid{min-width:0;grid-template-columns:minmax(0,1fr)}main .dash .hh{grid-template-columns:minmax(0,1fr)}.dash .dash-p .cal{grid-template-columns:repeat(2,minmax(0,1fr))}.s1-teams{grid-template-columns:repeat(8,minmax(0,1fr))}main .row.tabs{flex-wrap:wrap}.pzs{grid-template-columns:repeat(3,minmax(0,1fr))}.levels{grid-template-columns:repeat(2,minmax(0,1fr))}.pk-head{flex-wrap:wrap}main .pkb{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.lg-plate{margin:0 auto 12px;padding:8px 14px;width:fit-content;max-width:100%;border:1px solid #ff9a2e88;border-radius:10px;background:#ff9a2e22;color:#ffd9a3;text-align:center}.lg-plate b{color:#ffbf5a}.lg-plate[hidden]{display:none}
+.lg-feed .four{padding-left:10px}
+.lg-flip{margin-left:10px;min-height:0;padding:3px 9px;font-size:13px}

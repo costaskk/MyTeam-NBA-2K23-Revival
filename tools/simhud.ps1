@@ -29,5 +29,7 @@ $s = J '{"id":"g2","state":"playing","mode":"ct","home":14,"away":9,"done":false
 Is 'threes and fours apart' "$($n.now.tp) $($n.now.fp) $($n.now.fpg) $($n.hold.fpw) $($n.now.reb)" '2 3 1 1 5'; $null = Get-HudMoments $s $c @() $m
 $t = [int64](([DateTime]::UtcNow.Ticks - 621355968000000000) / 10000); $s.feed = @(@{ n=4; t=$t }); $s.fours = @(@{ n=4; who=''; name='' }); Is 'a four waits for its name' (Get-HudMoments $s $c @() $m).Count 0
 $s.fours[0].who = 'K1'; $s.fours[0].name = 'Klay Thompson'; $x = Get-HudMoments $s $c @() $m; Is 'four announced' "$($x[0].kind) $($x[0].name)" 'four Klay Thompson'; Is 'four only once' (Get-HudMoments $s $c @() $m).Count 0
+$s | Add-Member board (J '{"home":11,"away":9}'); Is 'the game shows another score' (Get-HudView $s $c).plate 'REAL SCORE  ·  NBA 2K23 shows 11-9'; $s.board.home = 14; Is 'the same score needs no note' (Get-HudView $s $c).plate ''
+$s.fours = @(@{ n=6; side='away'; who=''; name='' }); Is 'their four is no celebration' (Get-HudMoments $s $c @() $m).Count 0
 $c.pend = $null; Is 'after collecting: idle' (Get-HudView $s $c).pill 'READY'; Is 'after collecting: pins only' (Get-LiveObjectives $s $c $false).Count 2
 if ($bad) { "$bad failed"; exit 1 }; 'all good'

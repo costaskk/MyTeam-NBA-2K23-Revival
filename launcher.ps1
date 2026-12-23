@@ -613,6 +613,11 @@ while ($true) {
         }
         Send-Json $ctx @{ok=$true}
       }
+      'POST /api/four' {
+        # The owner says that a basket of the running game was a four-pointer, or was not. The reader picks it up.
+        $b = [Text.Encoding]::UTF8.GetString((Read-Body $ctx)) | ConvertFrom-Json; if ("$($b.id)" -notmatch '^[gm][0-9]+$') { throw 'Invalid game.' }
+        [IO.File]::WriteAllText((Join-Path $Save 'auto_fix.json'), (@{ id = [string]$b.id; n = [int]$b.n } | ConvertTo-Json -Compress)); Send-Json $ctx @{ ok = $true }
+      }
       'POST /api/autostop' { $null = Read-Body $ctx; Stop-Auto; [IO.File]::Delete($CardFile); Send-Json $ctx @{ ok = $true } }
       'POST /api/overlay' {
         $null = Read-Body $ctx

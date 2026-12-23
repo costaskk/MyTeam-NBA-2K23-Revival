@@ -244,7 +244,8 @@ function record(G, win, g, real) {
   const F = G.fours || { n: 0, by: {} };   // four-pointers of my team as reviewed after the game. The box score of NBA 2K23 counts them as threes.
   if (g) G.me.cards.forEach(c => { const x = g.teams[0].box[c.id]; if (x && (x.fga || x.pts || x.reb || x.ast || x.stl || x.blk)) put(c.id, { pts: x.pts, reb: x.reb, ast: x.ast, stl: x.stl, blk: x.blk, tp: x.tpm - (x.fpm || 0), fgm:x.fgm,fpm:x.fpm||0 }); });
   else if (real) (real[0] || []).forEach(x => { const c = Missions.matchPlayer(G.me.cards,x);
-    if (c && (parseFloat(x.min)>0 || ['pts','ast','reb','blk','stl','fg','tp'].some(k=>parseInt(x[k])>0))) put(c.id, { pts: +x.pts || 0, reb: +x.reb || 0, ast: +x.ast || 0, stl: +x.stl || 0, blk: +x.blk || 0, tp: Math.max(0, (parseInt(x.tp) || 0) - (F.by[c.id] || 0)), fgm:parseInt(x.fg)||0, fpm: F.by[c.id] || 0 }); });
+    if (c && (parseFloat(x.min)>0 || ['pts','ast','reb','blk','stl','fg','tp'].some(k=>parseInt(x[k])>0))) put(c.id, { pts: +x.pts || 0, reb: +x.reb || 0, ast: +x.ast || 0, stl: +x.stl || 0, blk: +x.blk || 0, tp: parseInt(x.tp) || 0, fgm:parseInt(x.fg)||0, fpm: x.fp || 0 }); });   // withFours has split threes and fours and added the points
+  else if (F.by.K2361156) Missions.box([{ id: 'K2361156', fpm: F.by.K2361156 }], G);   // no box score, but his four-pointers are known
   const loose = Math.max(0, F.n - totals.fp); totals.fp += loose; totals.tp = Math.max(0, totals.tp - loose);   // fours without a name
   Missions.box(game,G); Fest.box(game); num('reb', totals.reb); num('ast', totals.ast); num('tp', totals.tp); if (totals.fp) { num('fp', totals.fp); if (totals.fp >= 3) num('fpg'); if (win && G.ct) num('fpw'); } if (game.some(x => (x.pts || 0) >= 25)) num('p25'); if (game.filter(x => [['pts', 'reb'], ['pts', 'ast'], ['pts', 'stl'], ['pts', 'blk'], ['reb', 'ast']].some(pair => pair.every(k => (x[k] || 0) >= 10))).length) num('dd');
   return evoReady().filter(c => !was.has(c.id)).map(c => c.n);

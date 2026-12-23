@@ -79,9 +79,11 @@ function Get-LiveLines($s, [int]$most = 4) {
 function Get-HudView($s, $c) {
   $mine = $s.id -and $c.pend.id -eq $s.id
   $game = $mine -and $null -ne $s.home -and $s.state -in 'playing','reading','final' -and -not ($s.done -and $s.state -ne 'final')
-  $v = @{ game=[bool]$game; mood='idle'; pill='READY'; me=$(if ($c.name) { [string]$c.name } else { 'MyTEAM' }); opp=$(if ($mine -and $c.pend.name) { [string]$c.pend.name } else { 'Opponent' }); home=$null; away=$null; clock='Start a matchup in MyTEAM Revival'; bar=-1; say='' }
+  $v = @{ game=[bool]$game; mood='idle'; pill='READY'; me=$(if ($c.name) { [string]$c.name } else { 'MyTEAM' }); opp=$(if ($mine -and $c.pend.name) { [string]$c.pend.name } else { 'Opponent' }); home=$null; away=$null; clock='Start a matchup in MyTEAM Revival'; bar=-1; say=''; plate='' }
   if ($mine -and -not $game -and -not $s.done) { $v.mood = 'wait'; $v.pill = 'LOADING'; $v.clock = if ($s.state -eq 'you') { 'NBA 2K23 needs an answer from you' } else { 'Waiting for tip-off' } }
   if ($game) {
+    # Four-pointers count here. The game puts three points on its own board for them, so from the first one on the two differ.
+    if ($s.board -and ([int]$s.board.home -ne [int]$s.home -or [int]$s.board.away -ne [int]$s.away)) { $v.plate = "REAL SCORE  ·  NBA 2K23 shows $($s.board.home)-$($s.board.away)" }
     $v.home = [int]$s.home; $v.away = [int]$s.away; $v.clock = (@($s.per,$s.clk) | Where-Object { $_ }) -join '  '; $v.mood = 'live'; $v.pill = 'LIVE'
     if ($s.mode -eq 'tt') { $v.clock = 'First to 21' }
     if ($s.ct) {
@@ -106,7 +108,7 @@ function Get-HudMoments($s, $c, $goals, $m) {
   if ($s.ct.phase -eq 'sudden') { $x = & $say 'sudden' @{ kind='sudden' }; if ($m.fresh) { $x = @{ kind='sudden' } }; $out += $x }
   # A shot from behind the four-point line. The stage plays it with the shooter's card, so the name gets a moment to show up.
   $ms = ([DateTime]::UtcNow.Ticks - 621355968000000000) / 10000
-  foreach ($f in @($s.fours)) { if (-not $f) { continue }; $at = [double](@($s.feed) | Where-Object { $_.n -eq $f.n } | Select-Object -Last 1).t; if ($f.who -or $m.fresh -or $ms - $at -gt 3500) { $out += & $say "four/$($f.n)" @{ kind='four'; n=[int]$f.n; who=[string]$f.who; name=[string]$f.name } } }
+  foreach ($f in @($s.fours)) { if (-not $f -or $f.side -eq 'away') { continue }; $at = [double](@($s.feed) | Where-Object { $_.n -eq $f.n } | Select-Object -Last 1).t; if ($f.who -or $m.fresh -or $ms - $at -gt 3500) { $out += & $say "four/$($f.n)" @{ kind='four'; n=[int]$f.n; who=[string]$f.who; name=[string]$f.name } } }
   if ($s.run -and [int]$s.run.pts -ge 8) {
     $mine = $s.run.side -eq 'home'
     $out += & $say "run/$($s.run.side)/$([math]::Floor([int]$s.run.pts/8))" @{ kind='toast'; tone=$(if ($mine) { 'good' } else { 'bad' }); head="$($s.run.pts)-0 RUN"; text=$(if ($mine) { 'You are rolling.' } else { 'Time for a stop.' }) }
