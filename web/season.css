@@ -17,7 +17,7 @@
 .dm-team{position:relative;display:grid;justify-items:center;gap:2px;padding:12px 4px 9px;border-radius:12px;background:#1c1a35;border:1px solid #ffffff14;min-width:0;text-align:center}
 .dm-team .dm-logo{width:52px;height:52px;object-fit:contain;filter:grayscale(.85) brightness(.72);transition:filter .25s,transform .25s}
 .dm-team.won .dm-logo,.dm-team:hover:not(:disabled) .dm-logo,.dm-team:focus-visible .dm-logo{filter:none}.dm-team:hover:not(:disabled) .dm-logo{transform:scale(1.08)}
-.dm-team b{font-size:13px;line-height:1.15;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.dm-team b{font-size:clamp(11px,.82vw,13px);line-height:1.15;max-width:100%;letter-spacing:-.01em}
 .dm-team .dim{font-size:11px;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .dm-team.won{background:linear-gradient(180deg,color-mix(in srgb,var(--h) 26%,#1c1a35),#1c1a35 70%)}
 .dm-team.s3{border-color:var(--h);box-shadow:0 0 18px color-mix(in srgb,var(--h) 30%,transparent)}

@@ -127,11 +127,13 @@ function badgeImage(i,l,name){
   const src=!view.localBadges&&window.badgeLinks?.[name]||'';   // the installed game's own icon comes first
   return emblem(i,l)+(window.badgeLinks?'<img class="await-art" alt="" data-icon-key="'+Artwork.slug(name)+'" data-level="'+l+'" data-badge-src="'+esc(src)+'" referrerpolicy="no-referrer">':'');
 }
+// A long last name gets smaller letters instead of losing its end.
+const long=s=>s.length>8?' style="--s:'+(8.4/s.length).toFixed(2)+'"':'';
 function face(c,o={}) {
   const {n=0,col=GEMS[c.g][1],i=c.n.indexOf(' '),gi,ev,up1}=o;
   return `<button class="card ${up1 ? 'lifted' : ''} ${TEX[c.g] === 'gem' ? 'tint' : ''} ${GO.indexOf(c.g) >= 7 ? 'foil f-' + c.g : ''} ${o.sm ? 'sm' : ''} ${o.cls || ''}" ${o.desktop?'data-a="'+(o.a || 'view')+'"':'data-do="cardDetails"'} data-id="${esc(c.id)}" ${o.x || ''} aria-label="${esc(c.n)}, ${c.o} overall, ${GEMS[c.g][0]}" style="--c:${col};${o.desktop && TEX[c.g] ? `--tex:url(art/tex_${TEX[c.g]}.jpg)` : ''}">
   <span class="num">${c.j}</span>${o.desktop?`<img class="logo" alt="" src="art/${c.t < 30 ? 'logo' + c.t : 'myteam'}.png">`:''}<span class="ov">${c.o}</span><span class="po">${POS[c.p]}${c.q != null ? '/' + POS[c.q] : ''}</span>${!o.desktop || ['bronze', 'silver'].includes(c.g) ? '' : `<img class="gem" alt="" src="art/gem_${gi}.png">`}
-  <span class="nm"><small>${esc(i < 0 ? '' : c.n.slice(0, i))}</small><b>${esc(i < 0 ? c.n : c.n.slice(i + 1))}</b><i>${esc(o.set)}</i></span>${picture(o.art,c.id,o.cls==='big')}${o.scanned?'<span class="scanned-tag">✓</span>':''}${up1 ? `<span class="lift"><b>${c.o}</b>${c.lift ? 'Duo' : 'Evolved'}</span>` : ''}${ev ? `<span class="bolts" aria-label="Evolution ${ev.l} of ${ev.s.length}">${ev.s.map((_, i) => `<i class="${i < ev.l ? 'on' : ''}"></i>`).join('')}</span>` : ''}${o.showCount && n > 1 ? `<span class="x">x${n}</span>` : ''}</button>`;
+  <span class="nm"><small>${esc(i < 0 ? '' : c.n.slice(0, i))}</small><b${long(i < 0 ? c.n : c.n.slice(i + 1))}>${esc(i < 0 ? c.n : c.n.slice(i + 1))}</b><i>${esc(o.set)}</i></span>${picture(o.art,c.id,o.cls==='big')}${o.scanned?'<span class="scanned-tag">✓</span>':''}${up1 ? `<span class="lift"><b>${c.o}</b>${c.lift ? 'Duo' : 'Evolved'}</span>` : ''}${ev ? `<span class="bolts" aria-label="Evolution ${ev.l} of ${ev.s.length}">${ev.s.map((_, i) => `<i class="${i < ev.l ? 'on' : ''}"></i>`).join('')}</span>` : ''}${o.showCount && n > 1 ? `<span class="x">x${n}</span>` : ''}</button>`;
 }
 const head=(z,set,n)=>`<div class="sheet-label">${esc(set)} &nbsp; / &nbsp; ${n ? 'IN COLLECTION' : 'SCOUTING'}</div><h2>${esc(z.n)}</h2><div class="scout">${[7,23,24,18].map((k,i)=>`<span>${['3PT','DUNK','SPEED','BLOCK'][i]} <b>${z.a[k] ?? '–'}</b></span>`).join('')}</div>`;
 const lvl = v => v >= 90 ? 'v4' : v >= 80 ? 'v3' : v >= 65 ? 'v2' : 'v1';
@@ -208,6 +210,6 @@ return '<div class="attrs cv-stats">'+TG.map(([title,list])=>{
   return rows?'<div><h3>'+title+'</h3>'+rows+'</div>':'';
 }).join('')+'</div>';
 }
-const view={retryPictures,eligibility,badges,emblem,GEMS,GO,POS,TEX,face,picture,head,ratings,zones,tendencies,moves:AG2};
+const view={retryPictures,long,eligibility,badges,emblem,GEMS,GO,POS,TEX,face,picture,head,ratings,zones,tendencies,moves:AG2};
 return view;
 })();

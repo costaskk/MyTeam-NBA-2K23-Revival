@@ -25,6 +25,14 @@ NBA 2K23's servers closed on 31 December 2024, which removed MyTEAM. The owner (
 | Head coaches | 103 coaches, eight systems, bonuses by gem. Applied in the launcher and written into the ratings |
 | Batch add | Rebuild page: filter, then "Add all matching cards" |
 
+## Added 23 December 2026: layout pass (v1.5.2)
+- The owner's screenshot of Home shows that the 2KDB pictures **do load** in the app window on their PC.
+- The rules are at the end of `app/events.css` ("nothing cut off"). `--padh` is the height of the controller hint strip: 40px with `using-pad`, else 0. The body grid gets a third row for it, so nothing needs its own space at the bottom.
+- A box that scrolls needs inner room for the focus ring (about 7px), for example negative margin plus padding as on `#top nav`.
+- The home page has a compact form below 920px of window height. `.more-l` and `.more-r` (set in `shell.js`) fade sideways lists.
+- Clutch Time uses `mural_e`. The game has six menu murals (a to f) and no picture made for Clutch Time.
+- **Test**: `node tools/verify_layout.js [folder for pictures]` opens every page and tab at three sizes and reports cut rings, texts and pictures.
+
 ## Added 23 December 2026: original pictures and player versions (v1.5.1)
 - **Pictures**: `mt.cardArt` is `web` by default (2KDB links in `<img>`), `GameArt.missing` paints a card only when both links failed. On 23 December `img.2kdb.net` answered a plain request and a headless browser on the owner's PC with a Cloudflare challenge; whether the owner's own Edge window is let through has to be seen there. Do not get around it.
 - **`app/versions.js`**: `find(card)` gives the roster record: the owner's choice (`mt.versions`), then `ART` (seen on the card itself), then the team in the set or on a page the owner scanned (`mt.cardTeams`). `apply` sets `look`, `r`, `f` and `j` for the roster writer. Add further known pictures to `ART` as `id:[face,team]`.

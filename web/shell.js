@@ -43,6 +43,9 @@ const Shell = (() => {
   // No scroll bars: a page that goes on fades out at the bottom and shows an arrow.
   const arrow = document.createElement('div'); arrow.id = 'goes-on'; arrow.setAttribute('aria-hidden', 'true'); arrow.innerHTML = '<svg viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></svg>'; document.body.append(arrow);
   const edge = () => { main.classList.toggle('goes-on', main.scrollHeight - main.scrollTop - main.clientHeight > 46); };
+  // Lists that go on sideways fade out at the side where there is more.
+  const sides = () => main.querySelectorAll('.track,.lad,.pk-head .wait').forEach(e => { const m = e.scrollWidth - e.clientWidth, x = e.scrollLeft; e.classList.toggle('more-r', m - x > 8); e.classList.toggle('more-l', m > 8 && x > 8); });
+  main.addEventListener('scroll', sides, { capture: true, passive: true }); addEventListener('resize', sides); new MutationObserver(() => requestAnimationFrame(sides)).observe(main, { childList: true, subtree: true });
   main.addEventListener('scroll', edge, { passive: true }); addEventListener('resize', edge);
   new ResizeObserver(edge).observe(main); new MutationObserver(() => requestAnimationFrame(edge)).observe(main, { childList: true, subtree: true });
   // Pages of a long list: as many full rows as the window has room for.
