@@ -1,84 +1,47 @@
-"""Build the compact card catalog and standalone Supabase Edge Function."""
-import json
+"""Builds the web companion from the Windows app: the same pages, styles and pictures, without the parts that need the launcher.
+Run from anywhere: python3 web/build_assets.py. Written by hand in web/: web.js, web.css, sw.in.js, badge-links.js, manifest.webmanifest, icon.svg, vercel.json."""
+import hashlib, re, shutil
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
 WEB = Path(__file__).resolve().parent
-EDGE = ROOT / "supabase" / "functions" / "myteam-web"
+APP = WEB.parent / "app"
+LEAVE = {"patch.js", "ball.js", "desktop.js"}   # they write to the game or belong to the app's window
+PICTURES = ["art", "look/fx", "look/a", "look/b", "look/l", "look/u"]
+OLD = ["app.js", "style.css", "cards.json", "card-meta.json", "sw.js", "index.html"]
 
-source = (ROOT / "app" / "cards.js").read_text(encoding="utf-8")
-decoder = json.JSONDecoder()
-meta_marker = "window.META="
-meta_start = source.index(meta_marker) + len(meta_marker)
-meta, _ = decoder.raw_decode(source[meta_start:])
-marker = "window.CARDS="
-start = source.index(marker) + len(marker)
-end = source.index("];", start) + 1
-cards = json.loads(source[start:end])
-set_marker = "window.SETN="
-set_start = source.index(set_marker) + len(set_marker)
-set_end = source.index("];", set_start) + 1
-sets = json.loads(source[set_start:set_end])
-teams = "76ers,Bucks,Bulls,Cavaliers,Celtics,Clippers,Grizzlies,Hawks,Heat,Hornets,Jazz,Kings,Knicks,Lakers,Magic,Mavericks,Nets,Nuggets,Pacers,Pelicans,Pistons,Raptors,Rockets,Spurs,Suns,Thunder,Timberwolves,Trail Blazers,Warriors,Wizards".split(",")
-# The desktop catalog is the source. Never merge unverified profile caches here.
-from shutil import copyfile
-for filename in ("reward-cards.js","artwork.js","art-links.js","card-view.js","card-view.css","synced_card_data.json"):
-    copyfile(ROOT / "app" / filename, WEB / filename)
-tendency_names = {str(v): k for k, v in meta.get("T", {}).items()}
-catalog = []
-for card in cards:
-    row = {k: card.get(k) for k in ("id", "j", "n", "o", "g", "p", "q", "f", "a", "b", "h", "w")}
-    row["s"] = sets[card["s"]] if isinstance(card.get("s"), int) and card["s"] < len(sets) else card.get("s")
-    row["team"] = teams[card["t"]] if isinstance(card.get("t"), int) and card["t"] < len(teams) else "NBA"
-    catalog.append(row)
-cards_json = json.dumps(catalog, separators=(",", ":"), ensure_ascii=False)
-(WEB / "cards.json").write_text(cards_json, encoding="utf-8")
-meta_json = json.dumps({"tendencyNames": tendency_names}, separators=(",", ":"), ensure_ascii=False)
-(WEB / "card-meta.json").write_text(meta_json, encoding="utf-8")
+page = (APP / "index.html").read_text(encoding="utf-8")
+scripts = [s for s in re.findall(r'<script src="([^"]+)"', page) if s not in LEAVE]
+styles = re.findall(r'<link rel="stylesheet" href="([^"]+)"', page)
+data = ["synced_card_data.json", "animation-codes.json"]
 
-assets = {}
-for name, mime in (
-    ("reward-cards.js", "text/javascript; charset=utf-8"),
-    ("artwork.js", "text/javascript; charset=utf-8"),
-    ("art-links.js", "text/javascript; charset=utf-8"),
-    ("badge-links.js", "text/javascript; charset=utf-8"),
-    ("card-view.js", "text/javascript; charset=utf-8"),
-    ("card-view.css", "text/css; charset=utf-8"),
-    ("synced_card_data.json", "application/json; charset=utf-8"),
-    ("index.html", "text/html; charset=utf-8"),
-    ("app.js", "text/javascript; charset=utf-8"),
-    ("style.css", "text/css; charset=utf-8"),
-    ("cards.json", "application/json; charset=utf-8"),
-    ("card-meta.json", "application/json; charset=utf-8"),
-    ("manifest.webmanifest", "application/manifest+json; charset=utf-8"),
-    ("icon.svg", "image/svg+xml"),
-    ("sw.js", "text/javascript; charset=utf-8"),
-):
-    assets[name] = {"type": mime, "body": (WEB / name).read_text(encoding="utf-8")}
 
-serialized = json.dumps(assets, separators=(",", ":"), ensure_ascii=False)
-entry = f'''const ASSETS = {serialized};
-const FUNCTION_BASE = "/myteam-web";
-Deno.serve(async (req: Request) => {{
-  const url = new URL(req.url);
-  const at = url.pathname.indexOf(FUNCTION_BASE);
-  const rest = at < 0 ? url.pathname : url.pathname.slice(at + FUNCTION_BASE.length);
-  const name = decodeURIComponent(rest.replace(/^\\/+/, "")).replace(/\\/+$/, "") || "index.html";
-  const file = ASSETS[name];
-  if (!file) return new Response("Not found", {{ status: 404 }});
-  const headers: Record<string, string> = {{
-    "content-type": file.type,
-    "x-content-type-options": "nosniff",
-    "referrer-policy": "strict-origin-when-cross-origin",
-    "cache-control": name === "index.html" ? "no-store" : "public, max-age=300",
-  }};
-  if (name === "index.html") headers["content-security-policy"] = "default-src 'self'; connect-src 'self' https://acjftwnezgcyhdeengpc.supabase.co; script-src 'self'; style-src 'self'; img-src 'self' blob: data: https://2kdb.net https://img.2kdb.net; manifest-src 'self'; worker-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'";
-  return new Response(file.body, {{ status: 200, headers }});
-}});
-'''
-if __name__=="__main__" and "--edge" not in __import__("sys").argv:
-    print("Web companion built",len(catalog))
-    raise SystemExit
-EDGE.mkdir(parents=True, exist_ok=True)
-(EDGE / "index.ts").write_text(entry, encoding="utf-8")
-print(f"Generated {len(catalog)} cards ({len(cards_json)} bytes) and {EDGE / 'index.ts'} ({len(entry)} bytes).")
+def build():
+    for name in OLD:
+        (WEB / name).unlink(missing_ok=True)
+    for name in scripts + styles + data:
+        shutil.copyfile(APP / name, WEB / name)
+    for folder in PICTURES:
+        shutil.rmtree(WEB / folder, ignore_errors=True)
+        shutil.copytree(APP / folder, WEB / folder)
+    mine = ["web.js", "web.css", "badge-links.js"]
+    html = f"""<!doctype html>
+<!-- Written by build_assets.py. Edit app/index.html, web.js or web.css and run it again. -->
+<html lang="en"><head><meta charset="utf-8"><title>MyTEAM Revival</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0d0e20">
+<meta name="description" content="Your NBA 2K23 MyTEAM club, the whole card collection and the player auction house, on any device.">
+<base href="./"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="art/myteam.png">
+{''.join(f'<link rel="stylesheet" href="{s}">' for s in styles + ['web.css'])}</head><body class="web">
+<header id="top"></header><main id="main" tabindex="-1"><div class="wb-load"><img src="art/myteam.png" alt="MyTEAM Revival"><i></i><noscript>This page needs JavaScript.</noscript></div></main><div id="modal" hidden></div><div id="toast" role="status"></div>
+{chr(10).join(f'<script src="{s}"></script>' for s in ['web.js', 'badge-links.js'] + scripts)}</body></html>
+"""
+    (WEB / "index.html").write_text(html, encoding="utf-8", newline="\n")
+    core = ["index.html", "manifest.webmanifest", "icon.svg", "art/myteam.png", *mine, *styles, *scripts, *data]
+    mark = hashlib.sha256(b"".join((WEB / f).read_bytes() for f in core)).hexdigest()[:12]
+    text = (WEB / "sw.in.js").read_text(encoding="utf-8").replace("'@MARK@'", f"'{mark}'").replace("'@FILES@'", ",".join(f"'./{f}'" for f in core))
+    (WEB / "sw.js").write_text(text, encoding="utf-8", newline="\n")
+    size = sum(f.stat().st_size for f in WEB.rglob("*") if f.is_file())
+    print(f"Companion built: {len(scripts)} scripts, {len(styles)} style sheets, {size / 1e6:.0f} MB in web/")
+
+
+if __name__ == "__main__":
+    build()

@@ -49,7 +49,7 @@ const Keep = (() => {
     if (next) after = next; if (!S?.started || busy && !$('#modal').hidden && $('#modal .kp')) return; if (!total()) { const f = after; after = null; return f && f(); }
     if (Show.on || S.pend || document.querySelector('dialog[open],#show:not([hidden])') || !$('#modal').hidden) return soon(1500); draw();
   }
-  let t; const soon = (ms = 500) => { clearTimeout(t); t = setTimeout(() => { if (S?.started && total()) check(); }, ms); };
+  let t; const soon = (ms = 500) => { if (window.MTWeb) return; /* decided in the app */ clearTimeout(t); t = setTimeout(() => { if (S?.started && total()) check(); }, ms); };
   Object.assign(A, {
     keepsell: e => settle1(e.dataset.k, 'sell'), keepauction: e => settle1(e.dataset.k, 'auction'), keepone: () => { one = true; draw(); },
     keeplook: () => { const k = $('#modal .kp')?.dataset.look, D = Looks.state().dup, i = D.indexOf(k); if (i < 0) return; const c = looks().find(x => x.key === k); D.splice(i, 1); S.mt += Looks.worth(c); save(); hud(); Snd.play('sell-card', { v: .6 }); toast(`Sold for ${fmt(Looks.worth(c))} MT.`); draw(); },

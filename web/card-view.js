@@ -184,7 +184,7 @@ function badges(c,names,flags='',action=false){
    return `<${tag} class="badge-cell ${l?'has':'absent'}" title="${esc(names[i])} · ${tier}${can?' · Upgradeable':''}" ${tag==='button'?'data-a="equip" data-id="'+esc(c.id)+'" data-badge="'+i+'"':''}><span>${badgeImage(i,l,names[i])}${arrow}</span><b>${esc(names[i])}</b><small style="color:${LV[4-l]?.[1]||'#a6a5bd'}">${tier}</small></${tag}>`;
   }).join('')+'</div>';
  }).join('');
- return '<div class="badge-wall"><div class="badge-counts">'+LV.map(([name,col],i)=>'<span style="color:'+col+'">'+counts[i]+' '+name+'</span>').join('')+'</div><p>Green arrows mark badges you can add or upgrade.'+(action?' Select one to view your badge cards.':'')+'</p>'+cells+'</div>';
+ return '<div class="badge-wall"><div class="badge-counts">'+LV.map(([name,col],i)=>'<span style="color:'+col+'">'+counts[i]+' '+name+'</span>').join('')+'</div><p>Green arrows mark badges you can add or upgrade.'+(window.MTWeb?' Badge cards are used in the Windows app.':action?' Select one to view your badge cards.':'')+'</p>'+cells+'</div>';
 }
 function ratings(c,ATT,boost){
   const bo=boost||{a:{},b:{}};

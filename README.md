@@ -23,7 +23,9 @@ The installer can update an existing installation. It keeps that installation's 
 
 ## Use the companion without NBA 2K23
 
-Open the [MyTEAM Revival web companion](https://myteam-nba-2k23-revival.vercel.app/) in a browser on Android, Windows, macOS, or another device. Create a profile and choose a starter collection to try the online market. On Android Chrome, use **Add to Home screen** to install it like an app.
+Open the [MyTEAM Revival web companion](https://myteam-nba-2k23-revival.vercel.app/) in a browser on a phone, tablet or computer. It has the same pages as the Windows app: your club, the collection by season and set, player sheets, your lineup and the Auction House. Cards and live auctions are open to everyone. Create a profile and pick a first star to trade. Use **Add to Home screen** in the browser menu to install it like an app.
+
+Packs, games, rewards and lineup changes happen in the Windows app and show up in the companion. The companion never overwrites progress from the PC.
 
 Profiles keep collection and MT balances in sync across devices. The desktop app can also sync an existing local save to a cloud profile. Review [cloud setup and sync details](CLOUD_SETUP.md).
 
@@ -132,7 +134,7 @@ Play in **borderless or windowed mode** on Windows. The desktop launcher shows y
 
 ### Player artwork and in-game portraits
 
-Open **Collection → Artwork on this device** in either app. Both clients use the exact edition ID to request a thumbnail or full-size image from 2KDB. If the site blocks a request, the card keeps its player details and you can retry after reconnecting.
+Open **Settings → Artwork on this device** in the Windows app, or **Account → Artwork on this device** in the companion. Both clients use the exact edition ID to request a thumbnail or full-size image from 2KDB. If the site blocks a request, the card keeps its player details and you can retry after reconnecting.
 
 - For reliable local artwork, choose your own PNG, WebP or JPEG files named by card ID, such as `2362883.jpg`. Select multiple files at once. The limit is 5 MB each. The web companion also recognizes badge names like `acrobat_3.png` and `glove_3.png`.
 - Imported images live in browser storage on that device. They stay out of profile sync and release archives. Clearing the app's site data removes those imports.
@@ -179,7 +181,7 @@ Check [GitHub Releases](https://github.com/costaskk/MyTeam-NBA-2K23-Revival/rele
 - Web companion: `web/`
 - Supabase schema and auction logic: `supabase/migrations/`
 
-Run `node tools/update-card-library.js` from the project root after new scans. It exports the shared card fields to the desktop and companion catalogs. Run `python web/build_assets.py` to refresh the web catalog and shared renderer. Run `python tools/verify_collection.py` with Python Playwright and Chromium for the offline UI and inventory checks. Write the player-facing changes in `packaging/notes/vX.Y.Z.md`. The workflow also includes the commit history since the preceding version. Review and commit both catalogs with the new `packaging/VERSION` on main. The release workflow builds the Windows installer and attaches it to the new tag. Local scans are private until the maintainer publishes a catalog update.
+Run `node tools/update-card-library.js` from the project root after new scans. It exports the shared card fields to the app's catalog. The companion runs the app's own pages: `python web/build_assets.py` copies scripts, styles, pictures and catalogs from `app/` to `web/` and writes `web/index.html` and `web/sw.js`. Run it after every change in `app/`. Only `web.js`, `web.css`, `sw.in.js`, `badge-links.js`, the manifest and the icon are written by hand in `web/`. Run `node tools/verify_web.js` and `node tools/verify_cloud.js` with Playwright and PostgreSQL 16 to check companion, app and database together. Run `python tools/verify_collection.py` with Python Playwright and Chromium for the offline UI and inventory checks. Write the player-facing changes in `packaging/notes/vX.Y.Z.md`. The workflow also includes the commit history since the preceding version. Review and commit both catalogs with the new `packaging/VERSION` on main. The release workflow builds the Windows installer and attaches it to the new tag. Local scans are private until the maintainer publishes a catalog update.
 
 Run `node tools/verify_app.js` and `node tools/verify_events.js` for a whole Clutch Time game and for the events, token market and rewards. `tools/simstats.ps1` checks the live stats reader.
 

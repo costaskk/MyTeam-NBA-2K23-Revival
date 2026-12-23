@@ -35,7 +35,8 @@ grant usage on schema auth to public;''')
     ok('migrations run', True, f'{len(FILES)} files')
     A, B = '00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b'
     for u, h in ((A, 'player_a'), (B, 'player_b')): sql(f"""insert into auth.users values('{u}','{{"handle":"{h}"}}')""")
-    if '--serve' in sys.argv:   # for tools/verify_cloud.js: one JSON line {"u": user, "q": query} in, one JSON line out
+    if '--serve' in sys.argv:   # for tools/cloud_rig.js: one JSON line {"u": user, "q": query} in, one JSON line out
+        C = '00000000-0000-0000-0000-00000000000c'; sql(f"""insert into auth.users values('{C}','{{"handle":"player_c"}}')""")
         print('ready', flush=True)
         for line in sys.stdin:
             m = json.loads(line); print(json.dumps(sql(f"set test.uid='{m['u']}'; set role authenticated; {m['q']}\n--" + ' ' * 90000, True)), flush=True)

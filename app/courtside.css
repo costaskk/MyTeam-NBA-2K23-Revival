@@ -132,7 +132,6 @@ main .hh{border:1px solid #57537c;background:radial-gradient(ellipse at 82% 25%,
 .hh .bar>i{background:linear-gradient(100deg,#9876ef,#6deac6)}
 #main .mode{border:1px solid #534e71;transition:border-color .15s,transform .15s}
 #main .mode:hover{transform:translateY(-3px);border-color:#bfa5ff}
-#modal:has(.cloud-start){padding-top:48px}
 body:has(.cloud-start):has(#modal:not([hidden])) #window-tools{z-index:110}
 #modal .detail>div:first-child .card.big{display:block;width:min(100%,284px)}
 #modal .detail .player-tools{align-items:center}

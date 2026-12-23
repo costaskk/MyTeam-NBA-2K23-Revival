@@ -8,7 +8,7 @@ The launcher still works offline. Cloud features use the separate `myteam-reviva
 2. Add `http://localhost:2323/**` to **Redirect URLs** for launcher email confirmations. If the launcher uses another port, allow that local origin instead.
 3. Start MyTEAM Revival and create an account or sign in. Email confirmation may be required based on the project's Auth settings; confirm from the email, return to the launcher, and sign in.
 
-The Android/browser companion is in the `web/` folder. Supabase Edge Functions rewrite HTML to plain text on the default project domain, so host this static site on Vercel or another static host; the auction API and account backend remain in Supabase.
+The web companion is in the `web/` folder. `python web/build_assets.py` builds it from the Windows app's own pages. Supabase Edge Functions rewrite HTML to plain text on the default project domain, so host this static site on Vercel or another static host; the auction API and account backend remain in Supabase. The function `myteam-web` only sends visitors on to the Vercel address.
 
 ### Deploy the companion with Vercel
 
@@ -16,11 +16,11 @@ The Android/browser companion is in the `web/` folder. Supabase Edge Functions r
 2. Set **Root Directory** to `web`, **Framework Preset** to **Other**, and leave the build command empty. The page is plain HTML, CSS, and JavaScript.
 3. After the first deployment, copy its production `https://...vercel.app` URL.
 4. In Supabase **Authentication → URL Configuration**, set **Site URL** to that production URL, and add the production URL plus Vercel preview URLs to **Redirect URLs**. Keep `http://localhost:2323/**` for the Windows launcher. The companion requests its current origin after signup, so it must be on the allowlist for email confirmation to return to the correct page.
-5. Redeploy after changing hosting or auth settings. Android Chrome can then use **Add to Home screen**. A new web-only account can create a starter test profile.
+5. Redeploy after changing hosting or auth settings. Phones can then use **Add to Home screen**. A new web-only account picks a first star and starts its club.
 
 The Vercel Hobby plan is free for personal, non-commercial use; if you monetize the community or use the site commercially, choose a plan and host whose terms cover that use. [Vercel Hobby terms](https://vercel.com/legal/terms).
 
-**Version 1.4.0** needs `supabase/migrations/20261223_v14_profile.sql` once: open the project's SQL Editor, paste the file and run it. Until then the online profile refuses cards and MT earned in packs and games.
+**Version 1.4.0 and later** need `supabase/migrations/20261223_v14_profile.sql` once: open the project's SQL Editor, paste the file and run it. Until then the online profile refuses cards and MT earned in packs and games.
 
 To recreate this backend in a different Supabase project, run the migrations in `supabase/migrations/` in filename order. Never put a secret or service-role key in the launcher.
 

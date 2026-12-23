@@ -5,7 +5,7 @@ const fs=require('node:fs'), path=require('node:path');
 require('../app/cards.js');
 const D=require('../app/card-data.js');
 const read=f=>fs.existsSync(f)?JSON.parse(fs.readFileSync(f,'utf8').replace(/^\uFEFF/,'')):null;
-const output='web/synced_card_data.json';
+const output='app/synced_card_data.json';   // python web/build_assets.py takes it to the companion
 D.loadShots(read('app/animation-codes.json'));
 const seed=read(output);
 const input=read('save/2kdb_cache.json');
@@ -42,6 +42,5 @@ clean.badgeNames=BADGES.map(b=>({HandDownManDown:'Guard Up',PostDropStepper:'Dro
 const raw=JSON.stringify(clean);
 if(!Object.keys(clean.st).length) throw Error('Empty library');
 fs.writeFileSync(output,raw);
-fs.writeFileSync('app/synced_card_data.json',raw);
 console.log('Scans',Object.keys(clean.st).length,'complete',Object.values(clean.st).filter(D.complete).length,
   'with badges and styles',Object.values(clean.st).filter(D.full).length,'art',Object.keys(clean.art).length);

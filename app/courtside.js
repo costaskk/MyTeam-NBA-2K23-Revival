@@ -11,7 +11,7 @@ const CourtUI = (() => {
       rail.className = 'dialog-head';
       rail.innerHTML = '<span></span><button data-a="close" aria-label="Close dialog">×</button>';
       rail.firstChild.textContent = box.querySelector('.detail') ? 'PLAYER PROFILE' :
-        box.querySelector('[id^=cloud-],.cloud-action-dialog') ? 'AUCTION HOUSE' : 'MYTEAM REVIVAL';
+        box.querySelector('.cloud-start') ? '' : box.querySelector('[id^=cloud-],.cloud-action-dialog') ? 'AUCTION HOUSE' : 'MYTEAM REVIVAL';
       box.prepend(rail);
       if (box.querySelector('.cloud-action-dialog,#cloud-list-start,#cloud-bid-max,[data-a=wipe],[data-a=closeplay],[data-a=batchgo],[data-a=coachall2]')) box.classList.add('compact');
     }

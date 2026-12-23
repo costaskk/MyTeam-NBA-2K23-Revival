@@ -135,13 +135,7 @@ table td,table th{padding-block:3px}
 .club .fan{padding:12px 6px;overflow:visible}.club .fan .card{width:104px;margin-left:-16px}.club .fan .card:first-child{margin-left:0}
 @media(max-width:1180px){.club{grid-template-columns:1fr}.club .fan{overflow-x:auto}.club .fan .card{margin-left:6px}}
 @media(max-width:560px){.club-id{flex-direction:column;align-items:flex-start}}
-.cloudbox{padding:24px 28px!important;border-radius:24px!important}.cloud-eyebrow{font-size:13px;letter-spacing:.06em}.cloud-panel-heading h2{font-size:30px}.cloud-sync-state{padding:8px 14px;font-size:13px;letter-spacing:.04em}
-.cloud-auth-card{padding:26px;border-radius:18px!important;border-color:var(--hair2)!important;background:linear-gradient(150deg,#282b57,#14162d 70%)!important}.cloud-auth-title h3{font-size:25px}.cloud-auth-title small{font-size:14px}.cloud-auth-title img{width:58px;height:58px}
-.cloud-auth-card label{display:grid;gap:6px;margin-top:13px;color:#cbc9e6;font-size:14px;font-weight:600}.cloud-auth-card label input{width:100%;height:46px;background:#090b1b!important}.cloud-auth-card button.go{width:100%;min-height:48px;margin-top:20px;font-size:17px}
-.cloud-profile-card{padding:22px 24px;border-radius:18px}.cloud-profile-emblem{width:104px;height:104px}.cloud-profile-emblem img{width:88px;height:88px;object-fit:contain}.cloud-profile-identity{flex:1}.cloud-profile-identity span,.cloud-profile-stats small{font-size:13px;letter-spacing:.03em;font-weight:600}.cloud-profile-identity strong{font-size:32px}.cloud-profile-identity small{font-size:15px}
 .xpbar{display:block;height:9px;max-width:250px;margin-top:8px;border-radius:9px;background:#070917;overflow:hidden}.xpbar u{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,var(--tier),#fff)}
-.cloud-profile-stats>div{padding:14px 16px;border-radius:14px;border-color:var(--hair)}.cloud-profile-stats b{font-size:26px!important}
-.cloud-start{padding:10px}.cloud-start .cloud-offline-row{font-size:15px}.cloud-start-copy p{font-size:17px}
 .sets{grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr))}.sets>.box{padding:22px 24px}.sets .box p{font-size:15px}.sets label.row{min-height:42px;justify-content:space-between;flex-direction:row-reverse}.sets label.row:has(select){flex-direction:row}.sets>.scan-tools,.sets>.art-controls{margin:0}
 
 /* ---------- the other pages ---------- */

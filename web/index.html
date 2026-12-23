@@ -1,33 +1,49 @@
 <!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#10101a">
-  <meta name="description" content="MyTEAM Revival online profiles and player auction house">
-  <base href="./">
-  <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css">
-  <title>MyTEAM Revival | Online</title>
-<link rel="stylesheet" href="card-view.css"></head>
-<body>
-  <header class="bar"><a class="brand" href="./"><img src="icon.svg" alt=""><span>MYTEAM <b>REVIVAL</b><small>ONLINE</small></span></a><nav class="club-nav"><button id="nav-cards" data-do="showCards">Collection</button><button id="nav-market" data-do="showMarket">Auction House</button></nav><button id="install" class="quiet" hidden>Install app</button></header>
-  <main>
-    <section class="hero"><div><p class="eyebrow">A shared community market</p><h1>Your team, anywhere.</h1><p>Browse player listings, keep your collection in sync, and trade with the community. No NBA 2K23 install required for this companion.</p></div><div class="hero-tag"><b>2K23</b><span>REVIVAL</span></div></section>
-    <section id="account" class="panel"></section>
-    <section id="collection-panel" class="panel" hidden><div class="market-head"><div><p class="eyebrow">MyTEAM Revival</p><h2>Collection</h2><p>Select a card to view its ratings, badges, tendencies and signature moves.</p></div><button class="quiet" data-do="showMarket">Auction House</button></div><div id="collection"></div></section>
-    <section class="market-head" id="auction-house"><div><p class="eyebrow">Community Auction House</p><h2>Live auctions</h2><p>Timed auctions · 4, 12 or 24 hours · proxy bidding · optional Buy Now · 10% sale fee</p></div><button id="refresh" class="quiet">Refresh</button></section>
-    <nav id="auction-tabs" class="auction-tabs" aria-label="Auction House sections"><button data-do="auctionTab" data-tab="browse" aria-selected="true">Auction floor</button><button data-do="auctionTab" data-tab="mine" aria-selected="false">My auctions</button><button data-do="auctionTab" data-tab="completed" aria-selected="false">My completed auctions</button></nav>
-    <div id="notice" class="notice" aria-live="polite" hidden></div>
-    <section id="auction-content"><div class="market-grid"><div class="empty">Loading listings…</div></div></section>
-    <p class="fineprint">This is a community companion for NBA 2K23 card collection data. It does not connect to NBA 2K live matches or servers. No real-money sales.</p>
-  </main>
-  <dialog id="list-dialog"><form method="dialog" id="listing-form"><h2>List a card</h2><label>Card<select id="list-card" required></select></label><label>Starting bid in MT (100,000 MT max)<input id="list-start" type="number" min="500" max="100000" step="50" value="500" required></label><label>Buy Now price in MT (optional, 100,000 MT max)<input id="list-buy-now" type="number" min="500" max="100000" step="50" placeholder="Leave blank for bid only"></label><label>Listing duration<select id="list-duration"><option value="4">4 hours</option><option value="12">12 hours</option><option value="24">24 hours</option></select></label><div class="actions"><button class="primary" value="publish">Start auction</button><button type="button" class="quiet" data-do="closeDialog" value="cancel">Cancel</button></div></form></dialog>
-  <dialog id="bid-dialog"><form method="dialog" id="bid-form"><h2>Place a bid</h2><p id="bid-info" class="meta"></p><label>Your maximum bid in MT<input id="bid-maximum" type="number" min="500" max="1000000000" step="50" required></label><p class="meta">Your maximum stays private. MT is reserved while you lead and returned if you are outbid. Auctions without Buy Now have no bid ceiling beyond your MT balance.</p><div class="actions"><button class="primary" value="bid">Confirm bid</button><button type="button" class="quiet" data-do="closeDialog" value="cancel">Cancel</button></div></form></dialog>
-  <dialog id="card-dialog" class="wide-dialog"><div class="dialog-card"><button class="dialog-x" data-do="closeDialog" aria-label="Close card details"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" aria-hidden="true"><path d="M5 5L19 19M19 5L5 19"/></svg></button><div id="card-detail"></div></div></dialog>
-  <dialog id="feedback-dialog"><div class="feedback-card" id="feedback-card"></div></dialog>
-  <footer>MyTEAM Revival · Keep the ball moving.</footer>
-  <script src="artwork.js" defer></script><script src="art-links.js" defer></script><script src="badge-links.js" defer></script><script src="card-view.js" defer></script><script src="reward-cards.js" defer></script><script src="app.js" defer></script>
-</body>
-</html>
+<!-- Written by build_assets.py. Edit app/index.html, web.js or web.css and run it again. -->
+<html lang="en"><head><meta charset="utf-8"><title>MyTEAM Revival</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0d0e20">
+<meta name="description" content="Your NBA 2K23 MyTEAM club, the whole card collection and the player auction house, on any device.">
+<base href="./"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="art/myteam.png">
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="courtside.css"><link rel="stylesheet" href="card-view.css"><link rel="stylesheet" href="shell.css"><link rel="stylesheet" href="polish.css"><link rel="stylesheet" href="events.css"><link rel="stylesheet" href="season.css"><link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="club.css"><link rel="stylesheet" href="web.css"></head><body class="web">
+<header id="top"></header><main id="main" tabindex="-1"><div class="wb-load"><img src="art/myteam.png" alt="MyTEAM Revival"><i></i><noscript>This page needs JavaScript.</noscript></div></main><div id="modal" hidden></div><div id="toast" role="status"></div>
+<script src="web.js"></script>
+<script src="badge-links.js"></script>
+<script src="pako.min.js"></script>
+<script src="shoes.js"></script>
+<script src="engine.js"></script>
+<script src="cards.js"></script>
+<script src="card-data.js"></script>
+<script src="ovr.js"></script>
+<script src="look.js"></script>
+<script src="artwork.js"></script>
+<script src="art-links.js"></script>
+<script src="portraits.js"></script>
+<script src="card-view.js"></script>
+<script src="reward-cards.js"></script>
+<script src="app.js"></script>
+<script src="game-art.js"></script>
+<script src="shell.js"></script>
+<script src="cloud.js"></script>
+<script src="live.js"></script>
+<script src="look_ui.js"></script>
+<script src="studio.js"></script>
+<script src="looks.js"></script>
+<script src="packs.js"></script>
+<script src="modes.js"></script>
+<script src="rewards.js"></script>
+<script src="limited.js"></script>
+<script src="courtside.js"></script>
+<script src="library.js"></script>
+<script src="gear.js"></script>
+<script src="badge-view.js"></script>
+<script src="game-pics.js"></script>
+<script src="missions.js"></script>
+<script src="seasons.js"></script>
+<script src="prizes.js"></script>
+<script src="match.js"></script>
+<script src="team.js"></script>
+<script src="domination.js"></script>
+<script src="keep.js"></script>
+<script src="binder.js"></script>
+<script src="club.js"></script>
+<script src="gamepad.js"></script></body></html>

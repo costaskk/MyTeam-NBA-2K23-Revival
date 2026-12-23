@@ -102,6 +102,8 @@ Researched before building. From NBA 2K23: one ring per weekend, a chance after 
 - `app/ovr.js`: what ratings and badges add up to (made by `tools/ovr.js`).
 - `app/look.js`: data of 676 jerseys, 111 courts, 51 balls, 207 logos and 103 coaches, made by `tools/mklook.py`. `app/look_ui.js`: their pages and what they do. `app/ball.js`: rebuilds a ball file at the size of the official ball's slot.
 - `app/look/`: pictures made from the game's own files by `tools/art/`. `u` jerseys, `a` courts (by floor number), `b` balls, `l` logos.
+- `app/club.js`, `app/club.css`: club profile, and the looks of account, sign-in and Auction House (pages in `app/cloud.js`).
+- `web/`: the companion. Built from `app/` by `web/build_assets.py`, so change the app and build again. By hand: `web.js` (loaded first, sets `window.MTWeb`: no launcher, allowed pages and buttons, first pages, sign-in links), `web.css`, `sw.in.js`. It never uploads progress of its own, only the My Auctions list.
 - `save/collection.json`: progress, plus one dated backup a day.
 - `backup/roster_original.iff`: untouched roster from this install. `backup/saves/`: copy of the Steam saves made on 18 December 2026.
 - `tools/`: Python scripts used to extract and decode the data. They need numpy and Pillow, and their paths need adjusting.
