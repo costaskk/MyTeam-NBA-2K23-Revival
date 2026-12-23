@@ -3,7 +3,7 @@
 const Missions = (() => {
   const ids = Object.keys(RewardCards);
   const groups = ['Crossover','Season XP','Season wins','Galactic','Bracket Busters','Happy Holidays',
-    'Moments','Trophy Case','Vault','Ascension','Takeover','All-Time','Domination','Team collections','Collector','Starter','Events','Series 1'];
+    'Moments','Trophy Case','Vault','Ascension','Takeover','All-Time','Domination','Team collections','Collector','Starter','Events'];
   const crew = ['K2361493','K2361494'];
   const agendas = [
     ['K2361225','ast',10,4,500], ['K2361223','pts',30,6,1000], ['K2361179','reb',6,10,1500],
@@ -124,7 +124,7 @@ const Missions = (() => {
   }
   function status(id,counts){
     const r=RewardCards[id],p=progress(),a=book();
-    let value=p[id]||0, goal=r.goal, details='', playable=false;
+    let value=p[id]||0, goal=r.price||r.goal, details='', playable=false;
     const dom=()=>Number((S.dom[r.team]||0)>0);
     switch(r.kind){
       case 'collect':
@@ -145,13 +145,14 @@ const Missions = (() => {
         value=Object.keys(r.stats).filter(k=>p[id+k]).length;
         details=Object.entries(r.stats).map(([k,n])=>(p[id+k]?'✓ ':'')+n+' '+k.toUpperCase()).join(' · ');
         break;
-      case 'cross':case 'takeover':case 'bracket':case 'wave':playable=true;break;
+      case 'takeover':if(r.task){value=Math.max((p[id]||0)*r.task[1],Fest.count(r.event,r.task[0]));goal=r.task[1];break;}playable=true;break;
+      case 'cross':case 'bracket':case 'wave':playable=true;break;
       case 'vault':details=featuredVault()===id?'Featured now':'Activate Season '+(id===vault[0]?5:6);break;
       case 'asc':details=ascGrand()?.id===id?'Current board prize':'Rotating board prize';break;
       default:value=p[r.kind]||S.n?.[r.kind]||0;
     }
-    const owned=has(id),done=owned||!!a.claimed[id];
-    return {id,r,value:Math.min(goal,value),goal,details,owned,done,ready:!done&&value>=goal,playable:playable&&value<goal};
+    const owned=has(id),done=owned||!!a.claimed[id],shut=!done&&Fest.shut(id);
+    return {id,r,value:Math.min(goal,value),goal,details,owned,done,shut,ready:!done&&!shut&&value>=goal,playable:!shut&&playable&&value<goal};
   }
   const counts=()=>({players:ALL.reduce((n,c)=>n+Number(has(c.id)),0),stars:Object.values(S.dom).reduce((a,b)=>a+b,0)});
   let group='Crossover',filter='all',query='',page=0;
@@ -164,9 +165,9 @@ const Missions = (() => {
     return r?`<aside class="mission-note"><strong>Non-auctionable · ${esc(r.group)}</strong><p>${esc(r.text)} ${r.adapted?'· Revival rules':''}</p>${button('missionInfo','View mission',c.id)}</aside>`:'';
   };
   const bar=(n,max)=>`<progress value="${n}" max="${max}"></progress><small>${fmt(n)} / ${fmt(max)}</small>`;
-  function tile({id,r,value,goal,details,owned,done,ready,playable}){
+  function tile({id,r,value,goal,details,owned,done,shut,ready,playable}){
     const c=BY[id];
-    const action=ready?button('missionClaim',r.kind==='tokens'?'Redeem · '+goal+' tokens':'Claim player',id,'go'):
+    const action=shut?`<span class="shut">${esc(shut)}</span><button data-a="fest" data-k="${r.event}">See the event</button>`:ready?button('missionClaim',r.kind==='tokens'?'Redeem · '+goal+' tokens':'Claim player',id,'go'):
       playable?button('missionGame',r.kind==='wave'?'Play wave '+(value+1):'Play challenge',id,'go'):
       r.kind==='vault'||r.kind==='asc'?`<button data-a="go" data-k="${r.kind==='vault'?'tt':'asc'}">Open mode</button>`:'';
     return `<article class="mission-tile${ready?' ready':''}" style="--gem:${GEMS[c.g][1]}">
@@ -174,7 +175,7 @@ const Missions = (() => {
       <h3>${c.o} ${esc(c.n)}</h3><p>${esc(r.text)}</p>
       ${details?`<p class="mission-hint">${esc(details)}</p>`:''}
       ${['vault','asc'].includes(r.kind)?'':bar(value,goal)}
-      <div class="row">${done?'<b class="ok">'+(owned?'Owned':'Claimed')+'</b>':''}${action}</div></div></article>`;
+      <div class="row">${done?'<b class="ok">'+(owned?'Owned':'Claimed')+'</b>':''}${done&&!ready&&!playable?'':action}</div></div></article>`;
   }
   const endOptions=['K2363085','K2362919','K2362937'];
   const allTime=()=>ids.filter(i=>RewardCards[i].group==='All-Time'&&has(i)).length;
@@ -205,7 +206,7 @@ const Missions = (() => {
   function render(){
     const a=book(), data=counts(),s=a.season;
     const all=ids.map(i=>status(i,data)),ready=all.filter(x=>x.ready&&x.r.kind!=='tokens').length;
-    const rows=all.filter(x=>(group==='All'||group===x.r.group)&&
+    const rows=all.filter(x=>x.r.kind!=='tokens'&&(group==='All'||group===x.r.group)&&
       (!query||[BY[x.id].n,x.id,x.r.text].join(' ').toLowerCase().includes(query.toLowerCase()))&&
       (filter==='all'||(filter==='claim'?x.ready&&x.r.kind!=='tokens':filter==='ready'?x.ready:!x.done))).sort((a,b)=>Number(b.ready)-Number(a.ready)||Number(a.done)-Number(b.done));
     const last=Math.max(0,Math.ceil(rows.length/pageSize)-1);
@@ -238,9 +239,15 @@ const Missions = (() => {
     $('#mission-search').onsubmit=e=>{e.preventDefault();open('All',e.target.querySelector('input').value.trim(),filter);};
   };
   A.missionHome=()=>view==='missions'?go('missions'):open('Crossover');
-  A.missionTokens=()=>open('Series 1');
+  A.missionTokens=()=>{tokTab='series';go('tokens');};
   A.missionReset=()=>open();
-  A.missionInfo=e=>open(RewardCards[e.dataset.id].group,e.dataset.id);
+  A.missionInfo=e=>{
+    const id=e.dataset.id,r=RewardCards[id];
+    if(r.kind==='tokens')return A.seriesteam({dataset:{i:BY[id].t}});
+    if(r.event)return A.fest({dataset:{k:r.event}});
+    open(r.group,id);
+  };
+  A.missionGroup=e=>open(e.dataset.k);
   A.missionPage=e=>{page=+e.dataset.id;go('missions');};
   A.missionReady=()=>open('All','','claim');
   A.missionGame=e=>{
@@ -276,8 +283,9 @@ const Missions = (() => {
   };
   function grant(id){
     const t=status(id,counts());
-    book().claimed[id]=1;add(BY[id]);save();go('missions');
+    if(t.r.task)progress()[id]=1;
+    book().claimed[id]=1;add(BY[id]);save();go(view);
     Rw.show([{k:'card',n:1,c:BY[id],nw:true}],{title:BY[id].n,sub:t.r.group+' · Added to collection'});
   };
-  return {earned:id=>{book().claimed[id]=1;},xp,finish,box,matchPlayer,opponent,challenge,featuredVault,note,link,status:id=>status(id,counts())};
+  return {tile:id=>tile(status(id,counts())),all:()=>{const n=counts();return ids.map(i=>status(i,n));},progress,xpOf:s=>book().xp[s]||0,earned:id=>{book().claimed[id]=1;},xp,finish,box,matchPlayer,opponent,challenge,featuredVault,note,link,status:id=>status(id,counts())};
 })();

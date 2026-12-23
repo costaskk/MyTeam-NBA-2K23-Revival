@@ -63,11 +63,25 @@ Historical references include the [Crossover](https://www.gamepur.com/guides/nba
 
 XP and mode rewards draw on the [first season ladder](https://www.videogameschronicle.com/guide/nba-2k23-myteam-season-1-all-rewards-free-packs-and-players/), [season one agendas](https://nba2kw.com/nba-2k23-myteam-new-cards-agendas-challenges-in-season-1), [second season](https://www.gamepur.com/guides/nba-2k23-myteam-season-2-rewards-all-levels-items-and-more), [fifth season](https://www.gamepur.com/guides/nba-2k23-myteam-season-5-rewards-all-levels-items-and-more), [sixth season](https://www.gamepur.com/guides/nba-2k23-myteam-season-6-rewards-all-levels-player-cards-and-more), [seventh season](https://nba2kw.com/nba-2k23-season-7-rewards-level-40-rewards-nba-mascot-invincible-zion-williamson-mycareer-myteam) and [eighth season](https://www.dexerto.com/nba-2k/nba-2k23-season-8-rewards-how-to-make-progress-in-myteam-and-the-city-level-40-rewards-and-more-2195859/).
 
+## Seasonal events
+
+Eleven events come back every year on their own dates: Tip-Off (9 to 23 September), The Long Night (28 to 31 October), Happy Thanksgiving (21 to 30 November), Happy Holidays (13 to 30 December), New Year's Resolution (31 December to 12 January), Lunar New Year (13 to 26 January), Out of Orbit (27 January to 10 February), the All-Star Showcase (11 to 24 February), Bracket Busters (13 to 31 March), the Playoffs (15 April to 18 May) and Heatwave (1 to 18 July).
+
+Each one has agendas that uncover a picture, a currency from every game, an exchange, its own packs and a last prize. Cards that NBA 2K23 only gave away in an event can only be earned while it runs. Missed one? A ticket for 25 tokens opens it for seven days.
+
+The Halloween, Thanksgiving, holiday, Lunar New Year, Out of Orbit, All-Star and Bracket Busters cards follow what was published in 2022 and 2023: [Thanksgiving](https://www.aoeah.com/news/1454--nba-2k23-thanksgiving-event-guide-challenges-rewards-murals--pink-diamonds), [Halloween](https://realsport101.com/article/nba-2k23-myteam-halloween-limited-event), [the festival](https://realsport101.com/article/nba-2k23-myteam-festival-events-rewards), [Out of Orbit](https://www.aoeah.com/news/1696--nba-2k23-out-of-orbit-event-guide-challenges-rewards--tips-to-get-fast), [Bracket Busters](https://www.aoeah.com/news/1901--nba-2k23-bracket-busters-event-guide--challenges-rewards--tips-of-2k23-free-cards-event) and the references above. Tip-Off, New Year, the Playoffs and Heatwave are Revival's own, built around packs of that time. So are all currencies, exchanges and pictures.
+
+## Token market and collection rewards
+
+**Tokens** sells the Series 1 rewards by team for 5 to 30 tokens. **Rewards** shows the Trophy Case, collector levels, Series 2 team cards, All-Time rewards and set rewards with what each one still needs. A few 2022 prices are documented; the others follow the same steps by overall.
+
 ## Agendas and in-game tracker
 
 The Agendas page now has daily, weekly, and career objectives with stat challenges for points, rebounds, assists, made threes, 25-point games, and double-doubles, alongside game-mode and collection goals. These use the same broad challenge patterns as NBA 2K23 MyTEAM Agendas; the Revival objectives and rewards are its own offline progression.
 
 Choose **Track in game** on up to five daily or weekly objectives, or pin an owned card’s evolution from its profile. The tracker opens by itself with every automatic matchup and shows the score, clock, recent baskets, your players and the open goals that game can move. **Ctrl + Shift + O** or holding **L3 + R3** makes it smaller, hides it and brings it back. Drag it anywhere, it remembers the place. **Settings → Tracker over the game** limits it to the shortcut or turns off the banners. Windowed or borderless mode works best. On Windows 10 (2004) and later the tracker is kept out of screen captures, so it can't disturb the reader. It will not appear in recordings or screenshots either.
+
+A second process reads player stats while you play: points, assists, rebounds, blocks and threes from the arena wall, the scoring strip and the box score. In Clutch Time it also follows your shooter. A basket from behind the four-point line plays its own animation and counts for the four-pointer agendas, not for the three-point ones. NBA 2K23 itself puts three points on the board for such a shot, so you can add the extra point after the game. It sees your own shooter, not the opponent's.
 
 The tracker reads the scoreboard and visible player totals. Leave the box score visible for a few seconds to refresh more players. A name must match a unique player, and totals need two matching readings. Alerts are provisional until the final game result is processed. Hidden stats, quick changes and hard-to-read text can be missed.
 
@@ -81,7 +95,7 @@ Connect a standard gamepad, focus the Windows app and press a button.
 | Right stick | Scroll the current panel |
 | A / B | Select or go back |
 | LB / RB | Switch sections or player tabs |
-| LT / RT | Change tabs |
+| LT / RT | Turn the pages of a list, otherwise change tabs |
 | X / Y | Open the tracker or find a card |
 | Menu | Focus the section list |
 
@@ -152,6 +166,8 @@ Check [GitHub Releases](https://github.com/costaskk/MyTeam-NBA-2K23-Revival/rele
 - Supabase schema and auction logic: `supabase/migrations/`
 
 Run `node tools/update-card-library.js` from the project root after new scans. It exports the shared card fields to the desktop and companion catalogs. Run `python web/build_assets.py` to refresh the web catalog and shared renderer. Run `python tools/verify_collection.py` with Python Playwright and Chromium for the offline UI and inventory checks. Write the player-facing changes in `packaging/notes/vX.Y.Z.md`. The workflow also includes the commit history since the preceding version. Review and commit both catalogs with the new `packaging/VERSION` on main. The release workflow builds the Windows installer and attaches it to the new tag. Local scans are private until the maintainer publishes a catalog update.
+
+Run `node tools/verify_app.js` and `node tools/verify_events.js` for a whole Clutch Time game and for the events, token market and rewards. `tools/simstats.ps1` checks the live stats reader.
 
 Run `python tools/verify_matchups.py` with Playwright, Chromium and the launcher's original roster backup to exercise all modes offline.
 

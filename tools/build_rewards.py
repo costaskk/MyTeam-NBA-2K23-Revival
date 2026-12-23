@@ -116,15 +116,19 @@ def build(c,j):
         if n=='Fred Jones':return rule('Season wins','win',10,'Win 10 games in any mode.')
         if n in ['Jianlian Yi','Ray Allen','Russell Westbrook','Shawn Kemp']:
             req={'Jianlian Yi':148,'Ray Allen':156,'Russell Westbrook':160,'Shawn Kemp':132}[n]
-            return gather('Events',ids(req),'Collect the players in '+sets[req]+'.',True)
+            event={148:'lunar',156:'orbit',160:'allstar'}.get(req)
+            return gather('Events',ids(req),'Collect the players in '+sets[req]+'.',True,**({'event':event} if event else {}))
         if n in ['Bennedict Mathurin','Alex English','Shaun Livingston']:
             mode='limw' if n=='Bennedict Mathurin' else 'unlw'
             return rule('Season wins',mode,10,'Win 10 '+('Limited' if mode=='limw' else 'Unlimited')+' games.',True)
         goal=max(1,(o-75)*2+j)
         return rule('Season wins','seasonWin',goal,f'Season {season} · Win {goal} games.',True,season=season,mode='win')
     if s<30:
+        # goal stays as it is on the online service, price is what the app asks for. Known prices of 2022:
+        # 30 for the 90s, 20 for Kawhi Leonard and Trae Young, 15 for Zach LaVine, Anthony Davis and Karl-Anthony Towns, 10 for gold shooters.
         cost=2 if o<80 else 5 if o<85 else 10
-        return rule('Series 1','tokens',cost,sets[s].split(' / ')[1]+f' · Redeem for {cost} tokens.',True)
+        price=30 if o>=90 else 20 if o>=88 or n=='Trae Young' else 15 if o>=84 else 10 if o>=75 else 5
+        return rule('Series 1','tokens',cost,sets[s].split(' / ')[1]+f' · Redeem for {price} tokens.',o<84,price=price)
     if s==91:return rule('Starter','play',j+1,f'Pick at team creation or finish {j+1} games.',True)
     if s==61:
         if o<80:return rule('Domination','domTeam',1,'Defeat the '+teams[id]+' in current Domination.',True,team=team(c))
@@ -145,8 +149,8 @@ def build(c,j):
         return gather('Team collections',ids(squad("'23 NBA: Series 2",teams[id])),'Complete Series 2 for the '+teams[id]+'.')
     if s in [109,130,142]:
         req={109:97,130:126,142:141}[s]
-        return gather('Happy Holidays' if s==142 else 'Team collections',ids(req),'Collect all 15 holiday players.' if s==142 else 'Complete '+sets[req]+'.',s==109)
-    if s==141:return rule('Happy Holidays',*holiday[n])
+        return gather('Happy Holidays' if s==142 else 'Team collections',ids(req),'Collect all 15 holiday players.' if s==142 else 'Complete '+sets[req]+'.',s==109,**({'event':'xmas'} if s==142 else {}))
+    if s==141:return rule('Happy Holidays',*holiday[n],event='xmas')
     if s==157:
         if o==94:return rule('Galactic','wave',5,teams[id]+' · Win all 5 Triple Threat waves.',True,team=team(c),pool=squad('All-Time',teams[id]))
         if o==96:return gather('Galactic',ids(s,lambda x:x['n']==n and x['o']==94),'Collect the '+teams[id]+' captain and win a Superstar rematch.',True,team=team(c),pool=squad('All-Time',teams[id]),rematch=True)
@@ -156,9 +160,9 @@ def build(c,j):
         return gather('Galactic',ids(s,lambda x:x['o']==97),'Collect Kyrie Irving and Andrew Wiggins from Galactic Conquerors.')
     if s==209:return rule('All-Time','wave',5,teams[id]+' · Win 5 All-Time Triple Threat challenges.',True,team=team(c),pool=squad('All-Time',teams[id]))
     if s==96:
-        if n=='Pete Maravich':return gather('Bracket Busters',ids(s,lambda x:x['n'] in schools),'Collect all 35 Bracket Busters challenge rewards.')
-        if n in schools:return rule('Bracket Busters','bracket',1,schools[n]+' · Defeat the featured player on All-Star in 5-minute quarters.',True)
-        return rule('Bracket Busters','evw',j+1,f'Win {j+1} event games.',True)
+        if n=='Pete Maravich':return gather('Bracket Busters',ids(s,lambda x:x['n'] in schools),'Collect all 35 Bracket Busters challenge rewards.',event='bracket')
+        if n in schools:return rule('Bracket Busters','bracket',1,schools[n]+' · Defeat the featured player on All-Star in 5-minute quarters.',True,event='bracket')
+        return rule('Bracket Busters','evw',j+1,f'Win {j+1} event games.',True,event='bracket')
     if s==123:return rule('Crossover','cross',1,f'Beat {n} in Triple Threat · Semi-Pro · First to 21.',j>=2)
     if s==122:
         checks={'Joel Embiid':{'pts':59,'ast':8,'reb':11,'blk':7,'stl':1,'tp':1},
@@ -168,7 +172,13 @@ def build(c,j):
         stats=checks.get(n,{'pts':o-60,'ast' if c['p']<2 else 'reb':8})
         return rule('Moments','moments',len(stats),('Series 1' if n=='Keldon Johnson' else 'Any edition')+' · Hit each target in one game. Separate games count.',n!='Joel Embiid',stats=stats,series=n=='Keldon Johnson')
     if 'Takeover' in sets[s]:
-        return rule('Takeover','takeover',1,'Beat this captain in Triple Threat on All-Star or pick them in Limited.',True)
+        event={148:'lunar',156:'orbit',160:'allstar'}.get(s) or ('night' if n=='Dennis Rodman' else None)
+        # Out of Orbit asked for these wins in January 2023. Its online targets are used here.
+        task={'Baron Davis':('tt',15,'Win 15 Triple Threat games during Out of Orbit.'),'Paul Pierce':('ct',15,'Win 15 Clutch Time games during Out of Orbit.'),
+              'Toni Kukoc':('unlw',8,'Win 8 Unlimited games during Out of Orbit.'),'Willis Reed':('streak',10,'Win 10 games in a row during Out of Orbit.')}.get(n) if s==156 else None
+        extra={'event':event} if event else {}
+        if task:return rule('Takeover','takeover',1,task[2],False,task=task[:2],**extra)
+        return rule('Takeover','takeover',1,'Beat this captain in Triple Threat on All-Star or pick them in Limited.',True,**extra)
     if s in (92,94,208):
         return rule('Events','evw',j+1,f'Win {j+1} event games.',True)
     assert 'Reward' not in sets[s], (id,sets[s])
@@ -230,7 +240,7 @@ rpc=rpc.replace('public.save_player_progress','mtr_private.save_player_progress'
 rpc=rpc[:rpc.index('    -- Keep wallet')]+'    v_save := mtr_private.credit_archive(v_profile.save,p_save);\n'+rpc[rpc.index('  end if;\n  update public.player_profiles'):]
 rows=[]
 for id,r in rewards.items():
-    data={k:v for k,v in r.items() if k not in ('adapted','text','pool','series')}
+    data={k:v for k,v in r.items() if k not in ('adapted','text','pool','series','price','event','task')}
     value=json.dumps(data,separators=(',',':')).replace("'","''")
     rows.append("('%s','%s')"%(id,value))
 template=(root/'tools/archive_claims.sql.in').read_text('utf8')

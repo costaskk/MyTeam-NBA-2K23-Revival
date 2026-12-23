@@ -7,12 +7,13 @@ const Shell = (() => {
     events: 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5M12 12.6l.9 1.8 2 .3-1.5 1.4.4 2-1.8-1-1.8 1 .4-2-1.5-1.4 2-.3z', asc: 'M12 3v18M6 9l6-6 6 6M6 16l6-6 6 6', lineup: 'M12 5a3.2 3.2 0 1 0 0 6.4A3.2 3.2 0 0 0 12 5M6 20c0-3.6 2.6-6 6-6s6 2.4 6 6M5.5 6.2a2.3 2.3 0 0 0 0 4.5M2 17.5c0-2.3 1.2-3.8 3-4.4M18.5 6.2a2.3 2.3 0 0 1 0 4.5M22 17.5c0-2.3-1.2-3.8-3-4.4',
     coll: 'M4 6.5 13 4l3.6 13L7.6 19.5zM16 5.5h4V20h-9', sets: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', packs: 'M6 3h12v18H6zM6 7h12M6 17h12M12 9.5l1.6 2.5L12 14.500l-1.6-2.500z',
     market: 'M4 9l1.5-5h13L20 9M5 9v11h14V9M4 9a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0A2.7 2.7 0 0 0 20 9M10 20v-6h4v6', auction: 'M13 4l6 6M10.5 6.500l6 6M12 5.500l-5 5 6 6 5-5zM9.5 13.5 4 19M13 21h8', tokens: 'M12 3l7.5 4.500v9L12 21l-7.5-4.500v-9zM12 8l3.5 2v4L12 16l-3.5-2v-4z',
+    prizes: 'M5 4h14v4a7 7 0 0 1-14 0zM5 5H2.500c0 3 1 4.500 3 5M19 5h2.500c0 3-1 4.500-3 5M12 15v3M8 21h8M9 18h6v3H9z',
     agenda: 'M12 3a9 9 0 1 0 9 9M12 7.500a4.5 4.5 0 1 0 4.5 4.500M12 12l8-8M17 4v3h3', set: 'M12 8.500a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.600l2.2 2.200M16.2 16.200l2.2 2.200M18.4 5.600l-2.2 2.200M7.8 16.200l-2.2 2.2'
   };
   const GROUP = { home: '', events: 0, lineup: 'Team', packs: 'Store', agenda: 'Progress' };
   const icon = k => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${P[k] || P.sets}"/></svg>`;
   const nav = badge => NAV.map(([k, n]) => `${GROUP[k] ? `<h6>${GROUP[k]}</h6>` : ''}<button data-a="go" data-k="${k}" title="${n}" ${(SUB[view] || view) === k ? 'aria-current="page"' : ''}>${icon(k)}<span>${n}</span>${badge(k) ? `<em class="dot">${badge(k)}</em>` : ''}</button>`).join('');
-  const NAMES = { duos: 'Dynamic duos', look: 'Jersey, court and ball', coach: 'Head coach', gear: 'Consumables', rebuild: 'Add cards I had', evo: 'Evolutions', tt: 'Triple Threat', lim: 'Limited', unl: 'Unlimited', missions: 'Missions' };
+  const NAMES = { duos: 'Dynamic duos', look: 'Jersey, court and ball', coach: 'Head coach', gear: 'Consumables', rebuild: 'Add cards I had', evo: 'Evolutions', tt: 'Triple Threat', lim: 'Limited', unl: 'Unlimited', missions: 'Missions', fest: 'Seasonal event' };
   const title = () => { const p = SUB[view], n = k => (NAV.find(x => x[0] === k) || [])[1]; return p && NAMES[view] ? `<button class="crumb" data-a="go" data-k="${p}">${n(p)}</button><i>/</i><b>${NAMES[view]}</b>` : `<b>${n(view) || 'MyTEAM'}</b>`; };
   // The bar names the page already, so a heading with only that name is kept for screen readers alone.
   const heads = () => { const h = $('#main').firstElementChild; if (h && h.tagName === 'H1' && h.textContent === ((NAV.find(x => x[0] === view) || [])[1] || NAMES[view])) h.classList.add('sr'); };
@@ -29,7 +30,26 @@ const Shell = (() => {
   document.addEventListener('contextmenu', e => { if (!text(e)) e.preventDefault(); });
   document.addEventListener('dragstart', e => { if (e.target.closest?.('img,a,button')) e.preventDefault(); });
   document.addEventListener('wheel', e => { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
-  return { nav, icon, heads, title, seen, back, y: () => main.scrollTop, to: y => { main.scrollTop = y; } };
+  // Parts of a page marked with data-pane become tabs, so a page is a few screens side by side and not one long roll.
+  const at = {};
+  function panes() {
+    const P = [...main.querySelectorAll('[data-pane]')], names = [...new Set(P.map(e => e.dataset.pane))]; if (names.length < 2) return; if (names[0] === 'Cloud profile') names.push(names.shift());
+    const now = names.includes(at[view]) ? at[view] : names[0], dot = n => P.filter(e => e.dataset.pane === n).reduce((a, e) => a + (+e.dataset.dot || 0), 0);
+    P.forEach(e => { e.hidden = e.dataset.pane !== now; });
+    let bar = main.querySelector('.panes'); if (!bar) { bar = document.createElement('div'); bar.className = 'row tabs panes'; bar.setAttribute('role', 'tablist'); P[0].before(bar); }
+    bar.innerHTML = names.map(n => `<button role="tab" aria-selected="${n === now}" data-a="pane" data-k="${esc(n)}">${esc(n)}${dot(n) ? `<em class="dot">${dot(n)}</em>` : ''}</button>`).join('');
+  }
+  A.pane = e => { at[view] = e.dataset.k; panes(); main.scrollTop = 0; edge(); };
+  // No scroll bars: a page that goes on fades out at the bottom and shows an arrow.
+  const arrow = document.createElement('div'); arrow.id = 'goes-on'; arrow.setAttribute('aria-hidden', 'true'); arrow.innerHTML = '<svg viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></svg>'; document.body.append(arrow);
+  const edge = () => { main.classList.toggle('goes-on', main.scrollHeight - main.scrollTop - main.clientHeight > 46); };
+  main.addEventListener('scroll', edge, { passive: true }); addEventListener('resize', edge);
+  new ResizeObserver(edge).observe(main); new MutationObserver(() => requestAnimationFrame(edge)).observe(main, { childList: true, subtree: true });
+  // Pages of a long list: as many full rows as the window has room for.
+  const fit = (el, below = 0) => { const c = el.firstElementChild; if (!c) return 24; const cols = getComputedStyle(el).gridTemplateColumns.split(' ').length, gap = parseFloat(getComputedStyle(el).rowGap) || 16, h = c.offsetHeight + gap; return cols * Math.max(2, Math.floor((main.clientHeight - below) / h)); };
+  const pager = (i, last, act) => last < 1 ? '' : `<div class="pager"><button data-a="${act}" data-i="${i - 1}" ${i ? '' : 'disabled'} aria-label="Previous page">‹</button><span>${i + 1} / ${last + 1}</span><button data-a="${act}" data-i="${i + 1}" ${i < last ? '' : 'disabled'} aria-label="Next page">›</button></div>`;
+  const show = v => { at[view] = v; };
+  return { panes, fit, pager, show, nav, icon, heads, title, seen, back, y: () => main.scrollTop, to: y => { main.scrollTop = y; } };
 })();
 
 // ---------- objectives while a game runs ----------
@@ -39,7 +59,7 @@ function liveGoals(G) {
   tick0(); const k = G.m.k, ev = ['spot', 'flash', 'wk', 'boss'].includes(k), can = c => LIVEC.includes(c) && (c !== 'dom' || k === 'dom' || k === 'leg') && (!['tt', 'ct'].includes(c) || c === k) && (!['fp', 'fpg', 'fpw'].includes(c) || k === 'ct') && (!['ev', 'evw'].includes(c) || ev);
   const ag = [['d', daily()], ['w', weekly()]].flatMap(([p, L]) => L.map(a => perItem(p, a)).filter(x => !x.got && x.v < x.m && can(x.counter)).map(x => ({ kind: 'agenda', id: x.id, period: p, label: x.t, counter: x.counter, target: x.m, season: S.per[p].id })));
   const evo = G.me.cards.map(c => { const p = S.own[c.id] && BY[c.id] && evoProg(BY[c.id]); return p && !p.full ? { kind: 'evo', card: c.id, label: `${c.n} evolution`, targetOvr: p.to, goals: p.L.map(x => ({ key: x.k, label: STN[x.k], start: (csOf(c.id)[x.k] || 0) - x.v, target: x.n })) } : null; }).filter(Boolean);
-  return ag.concat(evo);
+  return ag.concat(Fest.goals(can), evo);
 }
 // The same sums as app/live-hud.ps1: now = seen on screen, hold = would count if the game ended like this.
 function liveCount(G, s) {

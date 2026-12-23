@@ -192,5 +192,5 @@ const Gear=(()=>{
       up.b[b.i]=b.r-Number(c.b[b.i]);use(k);num('up');save();equip(id);toast(b.n+' upgraded.');
     });
   };
-  return {gameShoe,pack,collect,face,packs,afterGame,addShoe,equipped,can,item};
+  return {svg:metalSvg,wrap,gameShoe,pack,collect,face,packs,afterGame,addShoe,equipped,can,item};
 })();

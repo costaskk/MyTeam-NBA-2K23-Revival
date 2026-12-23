@@ -18,7 +18,7 @@
     if (!el) return;
     if (el.tabIndex < 0) el.tabIndex = 0;
     el.focus({preventScroll:true});
-    el.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});
+    el.scrollIntoView({block:'nearest',inline:'nearest',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'});
     remember(el);
     return el;
   }
@@ -48,6 +48,11 @@
     focus(best);
   }
   function cycle(root,delta,section) {
+    // The triggers turn the pages of a list first, then change its tab.
+    if (!(root === document.body && section)) {
+      const turn = targets(root).find(e => e.matches(delta > 0 ? '.pager button:last-child' : '.pager button:first-child'));
+      if (turn) { const id = turn.dataset.a; turn.click(); const first = targets(scope()).find(e => e.matches('main .cards .card,main .mission-grid button')); focus(first || targets(scope()).find(e => e.dataset.a === id)); return; }
+    }
     const tabs = root === document.body && section ? $('#top nav') :
       document.activeElement.closest('.tabs') || root.querySelector('[data-stats] .tabs,.tabs');
     if (!tabs) return;
@@ -125,7 +130,7 @@
     const root = scope(), show = root.id==='show', modal = root.id==='modal';
     if (editing && (!editing.isConnected || editing !== document.activeElement)) editing=null;
     const hint = editing ? '<span>← → Change</span><span><b>A / B</b> Finish</span>' :
-      '<span><b>A</b> Select</span><span><b>B</b> Back</span><span><b>LB RB</b> '+(modal?'Tabs':'Sections')+'</span><span><b>LT RT</b> Tabs</span><span><b>RS</b> Scroll</span>'+(modal?'':'<span><b>Y</b> Find</span><span><b>X</b> Tracker</span>');
+      '<span><b class="ga">A</b> Select</span><span><b class="gb">B</b> Back</span>'+(modal?'':'<span><b class="gx">X</b> Tracker</span><span><b class="gy">Y</b> Find</span>')+'<span><b class="gl">LB</b><b class="gl">RB</b> '+(modal?'Tabs':'Sections')+'</span><span><b class="gl">LT</b><b class="gl">RT</b> '+(root.querySelector('.pager')?.getClientRects().length?'Pages':'Tabs')+'</span><span><b class="gl">RS</b> Scroll</span>';
     if (hint!==lastGuide) {guide.innerHTML=hint;lastGuide=hint;}
     const action = [0,1,2,3,4,5,6,7,9].some(tap);
     if (!action && !moved && !axis(2) && !axis(3)) return;

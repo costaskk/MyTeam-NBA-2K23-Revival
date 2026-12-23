@@ -25,6 +25,16 @@ NBA 2K23's servers closed on 31 December 2024, which removed MyTEAM. The owner (
 | Head coaches | 103 coaches, eight systems, bonuses by gem. Applied in the launcher and written into the ratings |
 | Batch add | Rebuild page: filter, then "Add all matching cards" |
 
+## Added 23 December 2026: live stats, four-pointers, events, rewards (v1.3.0)
+Tested with recorded and pretend screens and in a browser. **Not yet seen in a running NBA 2K23 game**: the arena wall and shooter reading at full speed.
+- **`app/live-stats.ps1`** is a second hidden process started by `auto.ps1`. It reads the picture of the game's window (arena wall by letter shapes, the shooter's marker against the four-point line) and writes `save/auto_stats.json`; `auto.ps1` merges it into its status. NBA 2K23 scores a shot from behind the four-point line as 3. `fours` and `fp` count them, `tp` never includes them. Only the owner's shooter has a marker, so opponents' fours are not seen.
+- **`app/seasons.js`** (`Fest`): events by date, state in `S.per['f_' + k]`, ticket in `S.replay`. `src: 1` marks a documented event, `src: 0` one of Revival's own. `Fest.shut(id)` closes event cards outside their days, `Fest.box` and `Fest.finish` count a game.
+- **`app/prizes.js`** (`Prizes`): the Rewards page and the Series 1 shelves of the token market. `price`, `event` and `task` in `reward-cards.js` come from `tools/build_rewards.py`. They are not in the SQL files, which must stay as deployed.
+- **One picture per card**: `app/game-art.js` paints a card for both the app and NBA 2K23. `app/badge-view.js` reads the game's badge pictures (BC7) and tints them by level.
+- **Pages as tabs**: mark parts of a page with `data-pane="Name"` and `Shell.panes()` makes the tabs (`data-dot` for a count). `Shell.fit()` and `Shell.pager()` page a list to the window. Scroll bars are hidden everywhere; `#goes-on` shows that a page continues. `--z` in `events.css` scales the interface with the window.
+- **Controller**: LT and RT press the first `.pager` in reach, otherwise the next tab.
+- **Tests**: `tools/simstats.ps1`, `node tools/verify_events.js`.
+
 ## Added 22 December 2026: live tracker, Clutch Time ending, app frame
 Tested with recorded and pretend screens, in a browser with a pretend launcher, and drawn on the owner's Windows PC. **Not yet seen in a running NBA 2K23 game**: the horn, sudden death, the closing sequence and the scoring strip.
 - **`auto_status.json`** has new fields: `mode`, `ct` {phase: play, crunch, buzzer, sudden, over; left; sd}, `feed` (last 8 baskets), `run`, `hot`, `result` {win, home, away, sudden}. A job with `sd: true` continues in sudden death after a reader restart.

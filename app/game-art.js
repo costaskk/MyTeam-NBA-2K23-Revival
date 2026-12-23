@@ -166,7 +166,7 @@ const GameArt=(()=>{
     if(el.querySelector('.art:not(.await-art)'))return;
     el.dataset.pose='1';
     try{
-      const o=+(el.querySelector('.ov')||{}).textContent||c0.o,c=o===c0.o?c0:Object.assign({},c0,{o}),px=(el.offsetWidth||150)*Math.min(2,devicePixelRatio||1);
+      const o=+(el.querySelector('.ov')||{}).textContent||c0.o,c=o===c0.o?c0:Object.assign({},c0,{o}),px=(el.offsetWidth||150)*Math.min(2,(devicePixelRatio||1)*(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--z'))||1));
       const H=px<=80?150:px<=165?255:px<=240?360:px<=330?495:768,src=await faceOf(c,H);
       if(!el.isConnected||!CardView.painted||el.querySelector('.art:not(.await-art)'))return;
       const cv=document.createElement('canvas');cv.className='art made';cv.setAttribute('aria-hidden','true');cv.width=src.width;cv.height=src.height;cv.getContext('2d').drawImage(src,0,0);
