@@ -316,6 +316,7 @@ function finish(G, a, b, g, mul, real, x = {}) {
   const win = a > b, d = a - b, k = G.m.k; const pf = hasPerf(G.m) ? perf(G, a, b, g, real) : null; let mt = Math.round((win ? G.base + (pf ? pf.mt : Math.min(d, 30) * 12) : G.base * .35 + (pf ? pf.mt * .5 : 0)) * mul), tok = (win ? G.tok : 1) * ev.tmul, stars = 0, extra = '';
   win ? S.w++ : S.l++; S.xp += win ? 250 : 90;
   if (win && (k === 'dom' || k === 'leg')) { stars = [3, 2, 1].find(n => n <= domS(G.m) && d >= DNEED[n - 1]); const o = k === 'dom' ? S.dom : S.leg, was = o[G.m.t] || 0; if (!was) { mt += k === 'dom' ? 1200 : 3000; extra = 'First win bonus included.'; } if (stars > was) { num('star', stars - was); Rw.extra.push({ k: 'star', n: stars, t: stars === 1 ? 'First star' : `${stars} stars` }); } if (stars < domS(G.m)) extra += ` You needed to win by ${DNEED[domS(G.m) - 1]} for ${domS(G.m)} stars.`; o[G.m.t] = Math.max(was, stars); }
+  if (k === 'dom' && win) { const t = Dom.settle(); if (t) extra += ' ' + t; }
   if (k === 'tt' && win) { S.ttw++; if (S.ttw % 5 === 0) { S.free++; extra = 'Five wins: a free Deluxe Pack.'; } extra += ' ' + ttWin(); }
   if (k === 'ct') { extra = clutch(win); if (win && x.sudden) { mt += SDWIN.mt; tok += SDWIN.tok; extra += ` Sudden death winner: ${fmt(SDWIN.mt)} MT and ${SDWIN.tok} tokens on top.`; } }
   if (k === 'lim') extra = limEnd(win);

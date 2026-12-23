@@ -181,10 +181,7 @@ Object.assign(V, {
   }
 });
 const eventStrip = () => { const L = events().filter(e => e.on && !e.done); return `<div class="row sp mt"><h2>Happening now</h2><button data-a="go" data-k="events">All events</button></div><div class="grid g3 mt">${L.map(e => `<div class="evt"><div class="row"><span class="live">Live</span>${clock(e.end)}</div><h3 style="margin-top:6px">${esc(e.n)}</h3><p>${e.rule ? esc(e.rule[0]) : e.d}</p></div>`).join('')}</div>`; };
-let domTier = 0;
-function domView() {
-  return `<div class="row sp mt"><h2>Domination</h2><span class="dim">Five-minute quarters. You choose to play for one, two or three stars</span></div><div class="row tabs" role="tablist">${TIERS.map(([n], k) => `<button role="tab" aria-selected="${domTier === k}" data-a="dtier" data-k="${k}">${n} <span class="dim">${domWon(k)}/30</span></button>`).join('')}</div><p>${TIERS[domTier][1]}.${domTier ? ` Beat a team's ${TIERS[domTier - 1][0]} squad to open this one.` : ''}</p><div class="grid mt" style="grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px">${TEAMS.map((n, t) => { const o = tierOpen(t, domTier); return `<button class="team" data-a="mode" data-k="dom" data-t="${domKey(t, domTier)}" ${o ? '' : 'disabled'}><img src="art/logo${t}.png" alt=""><b>${n}</b><span class="dim">${o ? lineOvr(squad(t, domTier).cards) + ' OVR' : 'Locked'}</span>${stars(S.dom[domKey(t, domTier)] || 0)}${(S.best || {})['dom' + domKey(t, domTier)] ? `<span class="dim">Best ${fmt(S.best['dom' + domKey(t, domTier)])}</span>` : ''}</button>`; }).join('')}</div>`;
-}
+const domView = () => Dom.page();
 
 // ---------- actions ----------
 After.events = () => Fest.hang();
@@ -193,7 +190,7 @@ const again = () => { const y = Shell.y(); save(); go(view); Shell.to(y); };
 const unpinClaimedAgendas = () => { S.track = (S.track || []).filter(t => t.kind !== 'agenda' || !S.per[t.period]?.got?.[t.id]); };
 function give(r, silent) { if (r.mt) S.mt += r.mt; if (r.tok) S.tok += r.tok; if (r.pick) ascS().p += r.pick; if (r.pack !== undefined) { S.held = S.held || {}; S.held[r.pack] = (S.held[r.pack] || 0) + 1; } return r.pack !== undefined ? `${PACKS[r.pack].n}, waiting in Packs` : r.n; }
 Object.assign(A, {
-  agt: e => { agTab = e.dataset.k; again(); }, tkt: e => { tokTab = e.dataset.k; again(); }, dtier: e => { domTier = +e.dataset.k; again(); },
+  agt: e => { agTab = e.dataset.k; again(); }, tkt: e => { tokTab = e.dataset.k; again(); },
   agc: e => { const p = e.dataset.p, x = p === 'c' ? careerItem(CAREER.find(a => a[0] === e.dataset.k)) : perItem(p, (p === 'd' ? daily() : weekly()).find(a => a[0] === e.dataset.k)); if (!take1(p, x)) return; unpinClaimedAgendas(); toast(`${fmt(x.mt)} MT, ${x.tok} tokens and ${x.xp} XP claimed.`); again(); },
   agall: () => { const m = S.mt, t = S.tok; let n = 0, k = 0, p; while ((p = claimable()).length && k++ < 60) p.forEach(([q, x]) => n += take1(q, x)); seasonDue().forEach(i => { give(reward(i)); S.per.s.got['l' + i] = 1; n++; }); unpinClaimedAgendas(); toast(`${n} rewards claimed: ${fmt(S.mt - m)} MT and ${fmt(S.tok - t)} tokens${Object.keys(S.held || {}).length ? '. Packs are waiting in Packs' : ''}.`); again(); },
   lvl: e => { const i = +e.dataset.i; if (!seasonDue().includes(i)) return; S.per.s.got['l' + i] = 1; toast(`Level ${i}: ${give(reward(i))}.`); again(); },

@@ -138,6 +138,7 @@ const Missions = (() => {
       case 'xp':value=a.xp[r.season]||0;break;
       case 'tokens':value=S.tok;break;
       case 'domTeam':value=dom();break;
+      case 'domSet':value=r.teams.filter(t=>S.dom[r.tier*100+t]>0).length;details=value<goal&&goal-value<5?'Still to beat: '+r.teams.filter(t=>!S.dom[r.tier*100+t]).map(t=>TEAMS[t]).join(' · '):'';break;
       case 'stars':value=counts.stars;break;
       case 'count':value=counts.players;break;
       case 'seasonWin':value=p['season'+r.season+r.mode]||0;break;
