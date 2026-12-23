@@ -15,7 +15,7 @@ $windowProcess = 0
 $windowDeadline = $null
 if (-not $NoBrowser) {
   Add-Type -AssemblyName System.Windows.Forms
-  Add-Type -TypeDefinition @'
+  Add-Type -ReferencedAssemblies System.Windows.Forms, System.Drawing -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -28,6 +28,23 @@ public static class RevivalDesktop {
   [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr w,IntPtr after,int x,int y,int width,int height,int flags);
   [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr w,int mode);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr w);
+  [StructLayout(LayoutKind.Sequential)] struct Box { public int L,T,R,B; }
+  [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr w,out Box r);
+  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] static extern void keybd_event(byte vk,byte scan,uint flags,UIntPtr extra);
+  // Does the window cover its whole screen, task bar included?
+  public static bool IsFull(IntPtr w) { Box r; if(!GetWindowRect(w,out r)) return false; System.Drawing.Rectangle s=System.Windows.Forms.Screen.FromHandle(w).Bounds; return r.L<=s.Left&&r.T<=s.Top&&r.R>=s.Right&&r.B>=s.Bottom; }
+  // The browser's own fullscreen, the one F11 gives. Unlike a page's fullscreen it has no hint, and Esc stays free for the app.
+  public static bool Full(IntPtr w,bool on) {
+    if(IsFull(w)==on) return true;
+    keybd_event(0x12,0x38,0,UIntPtr.Zero); SetForegroundWindow(w); keybd_event(0x12,0x38,2,UIntPtr.Zero);
+    for(int i=0;i<20&&GetForegroundWindow()!=w;i++) System.Threading.Thread.Sleep(50);
+    if(GetForegroundWindow()!=w) return false;
+    System.Threading.Thread.Sleep(80);
+    keybd_event(0x7A,0x57,0,UIntPtr.Zero); System.Threading.Thread.Sleep(30); keybd_event(0x7A,0x57,2,UIntPtr.Zero);
+    for(int i=0;i<30;i++) { if(IsFull(w)==on) return true; System.Threading.Thread.Sleep(50); }
+    return false;
+  }
   [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr w,int msg,IntPtr a,IntPtr b);
   public static int Owner(IntPtr w) { int pid; GetWindowThreadProcessId(w,out pid);return pid; }
   public static IntPtr Find(string token) {
@@ -120,6 +137,27 @@ public class RosterSlot {
         if (!int.TryParse(f[1].Substring(5, f[1].Length - 5 - tail.Length), System.Globalization.NumberStyles.None, null, out id)) continue;
         RosterSlot x = new RosterSlot(); x.Archive = Path.Combine(game, f[0]); x.Offset = (long.Parse(f[2]) - starts[f[0]]) * 8; x.Length = (int)(long.Parse(f[3]) * 8);
         all[kind + id] = x;
+      }
+    }
+    return all;
+  }
+  // Every file of the game whose name starts like that.
+  public static System.Collections.Generic.Dictionary<string, RosterSlot> Folder(string game, string prefix) {
+    System.Collections.Generic.Dictionary<string, RosterSlot> all = new System.Collections.Generic.Dictionary<string, RosterSlot>();
+    System.Collections.Generic.Dictionary<string, long> starts = new System.Collections.Generic.Dictionary<string, long>();
+    byte[] h = new byte[65536];
+    using (FileStream s = new FileStream(Path.Combine(game, "0A"), FileMode.Open, FileAccess.Read, FileShare.ReadWrite)) {
+      int got = 0, k; while (got < h.Length && (k = s.Read(h, got, h.Length - got)) > 0) got += k;
+    }
+    int n = BitConverter.ToInt32(h, 0x10); long start = 0;
+    for (int i = 0; i < n; i++) { int b = 0x30 + i * 0x30; starts[Encoding.ASCII.GetString(h, b + 16, 2)] = start; start += BitConverter.ToInt64(h, b); }
+    using (StreamReader r = new StreamReader(Path.Combine(game, "manifest"), Encoding.ASCII)) {
+      string l;
+      while ((l = r.ReadLine()) != null) {
+        if (l.IndexOf(prefix, StringComparison.Ordinal) < 0) continue;
+        string[] f = l.Split(new char[] {' ', '\t'}, StringSplitOptions.RemoveEmptyEntries);
+        if (f.Length < 4 || !starts.ContainsKey(f[0]) || !f[1].StartsWith(prefix, StringComparison.Ordinal)) continue;
+        RosterSlot x = new RosterSlot(); x.Archive = Path.Combine(game, f[0]); x.Offset = (long.Parse(f[2]) - starts[f[0]]) * 8; x.Length = (int)(long.Parse(f[3]) * 8); all[f[1]] = x;
       }
     }
     return all;
@@ -392,6 +430,50 @@ function Clear-Portraits([int[]]$keep) {
   }
   Set-Ledger $L; @{ removed = $gone; left = $left }
 }
+# ---- Pictures of the installed game: card frames, pack boxes, shoes. Read when a page shows them, never written anywhere. ----
+$script:ArtFiles = @{}
+function Initialize-Art {
+  if ('IffArt' -as [type]) { return }
+  Add-Type -AssemblyName System.IO.Compression
+  Add-Type -ReferencedAssemblies System.IO.Compression -TypeDefinition @'
+using System;
+using System.IO;
+using System.IO.Compression;
+public static class IffArt {
+  // One file inside a game archive, seen as a file of its own.
+  class Part : Stream {
+    FileStream f; long from, len, at;
+    public Part(string path,long o,long n) { f=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite); from=o; len=n; }
+    public override bool CanRead { get { return true; } } public override bool CanSeek { get { return true; } } public override bool CanWrite { get { return false; } }
+    public override long Length { get { return len; } } public override long Position { get { return at; } set { at=value; } }
+    public override int Read(byte[] b,int o,int n) { if(at>=len) return 0; if(n>len-at) n=(int)(len-at); f.Position=from+at; int k=f.Read(b,o,n); at+=k; return k; }
+    public override long Seek(long o,SeekOrigin w) { at=w==SeekOrigin.Begin?o:w==SeekOrigin.Current?at+o:len+o; return at; }
+    public override void Flush() {} public override void SetLength(long v) { throw new NotSupportedException(); } public override void Write(byte[] b,int o,int n) { throw new NotSupportedException(); }
+    protected override void Dispose(bool d) { if(d) f.Dispose(); base.Dispose(d); }
+  }
+  // The picture with that name: "name.<id>.dds" or "name.dds". Empty when the file has none.
+  public static byte[] Read(string path,long offset,long length,string name) {
+    using(Part p=new Part(path,offset,length)) using(ZipArchive z=new ZipArchive(p,ZipArchiveMode.Read)) foreach(ZipArchiveEntry e in z.Entries) {
+      string n=e.Name; if(!n.EndsWith(".dds",StringComparison.OrdinalIgnoreCase)||!n.StartsWith(name+".",StringComparison.Ordinal)) continue;
+      if(e.Length>24000000) return new byte[0];
+      using(Stream s=e.Open()) using(MemoryStream m=new MemoryStream()) { s.CopyTo(m); return m.ToArray(); }
+    }
+    return new byte[0];
+  }
+}
+'@
+}
+# One pass over the game's list for all shoe pictures. The other files are looked up one by one.
+function Get-ArtSlot([string]$file) {
+  if (-not $Cfg.game) { return $null }
+  if ($file.StartsWith('shoes/')) {
+    if (-not $script:ArtFiles['shoes']) { $script:ArtFiles['shoes'] = [RosterSlot]::Folder($Cfg.game, 'shoes/shoe_fe_') }
+    return $script:ArtFiles['shoes'][$file]
+  }
+  if (-not $script:ArtFiles.ContainsKey($file)) { try { $script:ArtFiles[$file] = [RosterSlot]::Locate($Cfg.game, $file) } catch { $script:ArtFiles[$file] = $null } }
+  $script:ArtFiles[$file]
+}
+function Read-Art([string]$file, [string]$name) { $s = Get-ArtSlot $file; if (-not $s) { return ,([byte[]]@()) }; Initialize-Art; ,([IffArt]::Read($s.Archive, $s.Offset, $s.Length, $name)) }
 function Read-Body($ctx) { $m = New-Object IO.MemoryStream; $ctx.Request.InputStream.CopyTo($m); ,$m.ToArray() }
 
 $listener = New-Object System.Net.HttpListener
@@ -454,6 +536,10 @@ while ($true) {
         }
         $windowDeadline = $null
         Send-Json $ctx @{ok=(Test-AppWindow)}
+      }
+      'POST /api/fullscreen' {
+        $on = [Text.Encoding]::UTF8.GetString((Read-Body $ctx)) -match '"on"\s*:\s*true'
+        Send-Json $ctx @{ ok = [bool]((Test-AppWindow) -and [RevivalDesktop]::Full($windowHandle,$on)) }
       }
       'GET /api/state' {
         $f = Join-Path $Save 'collection.json'
@@ -541,13 +627,23 @@ while ($true) {
         } finally { $icons.Dispose(); $inputStream.Dispose() }
         Send-Bytes $ctx $pixels 'application/octet-stream'
       }
+      'GET /api/gameart' {
+        $n = [string]$q.QueryString['n']; $f = [string]$q.QueryString['f']
+        if ($n -notmatch '^[a-z0-9_]{3,60}$' -or $f -notmatch '^(gooeymyteam|gooeymyteamstore|gooeymyteamstoreloading|shoe_frontend_ui)$') { throw 'Unknown picture.' }
+        Send-Bytes $ctx (Read-Art "$f.iff" $n) 'application/x-dds'
+      }
+      'GET /api/shoepic' {
+        # c: the colourway's own picture. m: the model in grey, for colourways without one.
+        $c = [string]$q.QueryString['c']; $m = [string]$q.QueryString['m']; if ($c -notmatch '^[0-9a-f]{8}$' -or $m -notmatch '^\d{4}$') { throw 'Unknown shoe.' }
+        $b = Read-Art "shoes/shoe_fe_$c.iff" 'photo'; if (-not $b.Length) { $b = Read-Art "shoes/shoe_fe_$m.iff" 'photo_grey' }; Send-Bytes $ctx $b 'application/x-dds'
+      }
       'GET /api/info' {
         $s = Get-Slot; $patched = $false
         if ($s -and (Test-Path -LiteralPath $Orig)) { $patched = -not [RosterSlot]::Same($s.Read(), [IO.File]::ReadAllBytes($Orig)) }
         Send-Json $ctx @{ game = $Cfg.game; found = [bool]$s; error = $script:SlotError; patched = $patched; running = (Test-Running) }
       }
       'POST /api/game' {
-        $p = [Text.Encoding]::UTF8.GetString((Read-Body $ctx)); $Cfg.game = ($p | ConvertFrom-Json).game; $script:Slot = $null; $script:FaceSlots = @{}
+        $p = [Text.Encoding]::UTF8.GetString((Read-Body $ctx)); $Cfg.game = ($p | ConvertFrom-Json).game; $script:Slot = $null; $script:ArtFiles = @{}; $script:FaceSlots = @{}
         $Cfg | ConvertTo-Json | Set-Content $CfgFile -Encoding UTF8
         Send-Json $ctx @{ ok = [bool](Get-Slot); error = $script:SlotError }
       }

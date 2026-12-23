@@ -9,11 +9,11 @@ const BadgeView=(()=>{
   const hex=s=>[...s].map(x=>parseInt(x,16)),A2=hex('fffffffffffffffff282288f28228822ff6828ff28222ff66268ff22fffff22f'),A3=[hex('33ff83ff88666533338f336a588685ff8f356a8ff3f5ffff3f55585a5a8dfc33'),hex('f883ff38fffffff8f8f3f8f83f6affa8f3faa89a6f8f3668f3ffffffffff3ff8')];
   const MODE=[[3,4,0,0,4,0,1,0,3,0],[2,6,0,0,6,0,0,1,3,0],[3,6,0,0,5,0,0,0,2,0],[2,6,0,0,7,0,1,0,2,0],[1,0,2,1,5,6,0,0,2,3],[1,0,2,0,7,8,0,0,2,2],[1,0,0,0,7,7,1,0,4,0],[2,6,0,0,5,5,1,0,2,0]];
   const MIX=[,,[0,21,43,64],[0,9,18,27,37,46,55,64],[0,4,9,13,17,21,26,30,34,38,43,47,51,55,60,64]];
-  function decode(b,from,w){
-    const px=new Uint8ClampedArray(w*w*4),E=new Uint8Array(24);let at=0,pos=0;
+  function decode(b,from,w,h=w){
+    const px=new Uint8ClampedArray(w*h*4),E=new Uint8Array(24);let at=0,pos=0;
     const peek=(p,n)=>{let v=0;for(let i=0;i<n;i++){const q=p+i;v|=(b[at+(q>>3)]>>(q&7)&1)<<i;}return v;};
     const read=n=>{const v=peek(pos,n);pos+=n;return v;};
-    for(let by=0;by<w;by+=4)for(let bx=0;bx<w;bx+=4){
+    for(let by=0;by<h;by+=4)for(let bx=0;bx<w;bx+=4){
       at=from+(by*w/16+bx/4)*16;pos=0;
       let m=0;while(m<8&&!read(1))m++;if(m===8)continue;
       const [ns,pb,rb,sb,cb,ab,ep,sp,i0,i1]=MODE[m],p=ep||sp,part=read(pb),rot=read(rb),sel=read(sb);

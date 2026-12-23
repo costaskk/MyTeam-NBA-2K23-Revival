@@ -6,32 +6,39 @@
   controls.innerHTML='<button type="button" id="toggle-screen" aria-label="Enter fullscreen" title="Enter fullscreen (Alt + Enter)"><svg viewBox="0 0 24 24" aria-hidden="true"><path/></svg></button><button type="button" id="exit-revival" aria-label="Save and close Revival" title="Save and close Revival"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5L19 19M5 19L19 5"/></svg></button>';
   document.body.append(controls);
   const screen=$('#toggle-screen'),close=$('#exit-revival');
+  // Fullscreen of the whole window comes from the launcher. A normal browser tab uses the page's own.
+  const shown=matchMedia('(display-mode: fullscreen)'),full=()=>shown.matches||!!document.fullscreenElement;
   async function register(){
     if(!/^[a-f0-9]{32}$/.test(token))return;
     const title=document.title;
     document.title=title+' '+token;
     try{
       for(let i=0;i<20;i++) {
-        if((await api('window',token)).ok)break;
+        if((await api('window',token)).ok){if(localStorage.getItem('mt.full')!=='0'&&!full())await api('fullscreen',{on:true}).catch(()=>{});break;}
         await new Promise(resolve=>setTimeout(resolve,200));
       }
     } catch {} finally {document.title=title;}
   }
   register();
   function update(){
-    const full=!!document.fullscreenElement;
-    const label=full?'Exit fullscreen':'Enter fullscreen';
+    const on=full();
+    const label=on?'Exit fullscreen':'Enter fullscreen';
     screen.setAttribute('aria-label',label);
-    screen.setAttribute('aria-pressed',String(full));
+    screen.setAttribute('aria-pressed',String(on));
     screen.title=label+' (Alt + Enter)';
-    screen.querySelector('path').setAttribute('d',full?
+    screen.querySelector('path').setAttribute('d',on?
       'M9 3V9H3M15 3V9H21M9 21V15H3M15 21V15H21':'M3 9V3H9M21 9V3H15M3 15V21H9M21 15V21H15');
   }
   screen.onclick=async()=>{
-    try {if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}
+    const on=!full();
+    try {
+      if(document.fullscreenElement)await document.exitFullscreen();
+      else if(!(await api('fullscreen',{on}).catch(()=>({}))).ok&&on)await document.documentElement.requestFullscreen();
+      localStorage.setItem('mt.full',on?'1':'0');
+    }
     catch {toast('Fullscreen is unavailable in this window. Try F11.',1);}
   };
-  document.addEventListener('fullscreenchange',update);
+  document.addEventListener('fullscreenchange',update);shown.addEventListener('change',update);
   document.addEventListener('keydown',e=>{
     if(e.altKey&&e.key==='Enter'&&!e.repeat){e.preventDefault();screen.click();}
   });

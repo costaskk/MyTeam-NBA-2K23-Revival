@@ -1,16 +1,11 @@
 'use strict';
 const Gear=(()=>{
-  const brands=['Any','Nike','Adidas','Jordan','Converse','Puma','Under Armour','New Balance','Reebok'];
-  // Brand, model and optional named colorway from the installed 2K23
-  // roster. A zero color selects that model's game-day variant.
-  const models=[null,[1,1208,0],[2,2090,0],[3,5035,0],[4,3515,0],
-    [15,7616,1286579480],[6,4049,0],[17,7707,0],[5,3018,0]];
-  const modelName=i=>(i===5?'PUMA MB.01 Red':brands[i])+' · #'+models[i][1];
+  // Every shoe is a real one of the installed game: see shoes.js. "brand" in a built shoe is its number in that list.
+  const models=Shoes.list,modelName=i=>Shoes.full(i);
   function gameShoe(c){
     const s=S.gear?.worn?.[c.id];
     if(!s||!models[s.brand]||!compatible(c,s)||s.left===0)return null;
-    const [brand,model,color]=models[s.brand];
-    return {brand,model,color};
+    return {brand:Shoes.code(s.brand),model:Shoes.model(s.brand),color:Shoes.color(s.brand)};
   }
   const slots=[0,1,2,3,5],life=[0,2,4,6,null],tiers=['','Bronze','Silver','Gold','Diamond'];
   const grade=['','bronze','silver','gold','diamond'],badge=['None','Bronze','Silver','Gold','Hall of Fame'];
@@ -30,9 +25,11 @@ const Gear=(()=>{
     const desc=type==='shoe'?slots[r]+' slots · '+(life[r]?life[r]+' games':'Permanent'):type==='badge'?'Badge card':'Shoe boost';
     return {item:true,key,type,r,i,g,o:0,n:label,desc};
   }
+  // Makers first, so the ones with few models are not rarer than Nike and Jordan.
+  const shoeOf=()=>{const b=1+rnd(Shoes.brands.length-1);return pick(models.map((m,i)=>m&&m[0]===b?i:0).filter(Boolean));};
   function draw(type,rank){
     const x=Math.random(),r=rank||(type==='badge'?(x<.02?4:x<.22?3:x<.54?2:1):(x<.09?4:x<.32?3:x<.65?2:1));
-    const i=type==='badge'?rnd(64):type==='shoe'?1+rnd(brands.length-1):pick(attrs);
+    const i=type==='badge'?rnd(64):type==='shoe'?shoeOf():pick(attrs);
     return item([type,r,i].join(':'));
   }
   function pack(players,count){
@@ -59,7 +56,12 @@ const Gear=(()=>{
   const metalSvg=(type,lv)=>'<svg class="sv sv-'+type+'" aria-hidden="true" viewBox="'+(type==='boost'?'30 0 100 100':'8 4 150 92')+'"><defs><linearGradient id="mt-'+lv+'" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--m1)"/><stop offset=".45" stop-color="var(--m2)"/><stop offset=".56" stop-color="var(--m1)"/><stop offset="1" stop-color="var(--m3)"/></linearGradient></defs>'+drawn[type].replaceAll('#ID','#mt-'+lv)+'</svg>';
   function face(c){
     const lv=c.type==='badge'?LEVEL[c.r]:c.r===4?'diamond':LEVEL[c.r],kind=c.type==='badge'?['Finishing','Shooting','Playmaking','Defense'][c.i>>4]+' badge':c.desc;
-    return '<div class="card supply '+c.type+' lv-'+lv+'"><i class="rim"></i><i class="ray"></i><small>'+tier(c.type,c.r)+'</small><span class="art-box">'+(c.type==='badge'?CardView.emblem(c.i,c.r):metalSvg(c.type,lv))+(c.type==='boost'?'<em>+'+c.r+'</em>':'')+'</span><i class="floor"></i><strong>'+esc(c.n)+'</strong><span class="kind">'+esc(kind)+'</span></div>';
+    const back='<img class="g2k" data-2k="gooeymyteam/image_myteam_card_background_'+({boost:'shoe_boost'}[c.type]||c.type)+'" alt=""><img class="g2k ln" data-2k="gooeymyteam/image_myteam_card_lines_'+({boost:'shoe_boost'}[c.type]||c.type)+'" alt="">';
+    if(c.type==='shoe'){
+      // As on the game's shoe cards: the maker on top, the shoe itself, then its exact name, colourway and what it holds.
+      return '<div class="card supply shoe real2k lv-'+lv+'" data-pics><i class="rim"></i>'+back+'<i class="ray"></i><small>'+tier('shoe',c.r)+'</small><b class="maker">'+esc(Shoes.brands[Shoes.brand(c.i)])+'</b><span class="art-box">'+metalSvg('shoe',lv)+'<img class="kick" data-shoe="'+Shoes.pic(c.i)+'" alt=""></span><i class="floor"></i><strong>'+esc(Shoes.name(c.i))+'</strong><span class="way">'+esc(Shoes.way(c.i)||'Standard')+'</span><span class="pips">'+'<i></i>'.repeat(slots[c.r])+'</span><span class="kind">'+(life[c.r]?life[c.r]+' games':'Permanent')+'</span></div>';
+    }
+    return '<div class="card supply '+c.type+' lv-'+lv+'" data-pics><i class="rim"></i>'+back+'<i class="ray"></i><small>'+tier(c.type,c.r)+'</small><span class="art-box">'+(c.type==='badge'?CardView.emblem(c.i,c.r):metalSvg(c.type,lv))+(c.type==='boost'?'<em>+'+c.r+'</em>':'')+'</span><i class="floor"></i><strong>'+esc(c.n)+'</strong><span class="kind">'+esc(kind)+'</span></div>';
   }
   const bundles={
     kit:['Locker starter',0,'A Gold colorway, two boosts and two badges',()=>[draw('shoe',3),draw('boost',3),draw('boost',2),draw('badge',1),draw('badge',2)]],
@@ -92,11 +94,11 @@ const Gear=(()=>{
     return Object.entries(bag().stock).filter(([,n])=>n>0).map(([k])=>item(k)).filter(c=>c?.type===type);
   }
   function use(k){const s=bag().stock;if(!--s[k])delete s[k];}
-  const note=s=>esc(models[s.brand]?modelName(s.brand):brands[s.brand])+' · '+(s.left==null?'Permanent':s.left+' games left')+' · '+Object.entries(s.mods).map(([i,v])=>esc(ATT[i])+' +'+Number(v)).join(' / ');
+  const note=s=>esc(models[s.brand]?modelName(s.brand):'Shoe')+' · '+(s.left==null?'Permanent':s.left+' games left')+' · '+Object.entries(s.mods).map(([i,v])=>esc(ATT[i])+' +'+Number(v)).join(' / ');
   const equipped=c=>bag().worn[c.id]?'<p class="kit-note">Equipped · '+note(bag().worn[c.id])+'</p>':'';
   function compatible(c,s){
     const brand=scan(c.id).shoe;
-    return owned(c.id)&&c.g!=='fa'&&(brand==='Any'||brands[s.brand]===brand);
+    return owned(c.id)&&c.g!=='fa'&&models[s.brand]&&(brand==='Any'||Shoes.brands[Shoes.brand(s.brand)]===brand);
   }
   function afterGame(G){
     const out=[];
@@ -153,7 +155,7 @@ const Gear=(()=>{
   A.gearPlayers=e=>{
     const b=e.dataset.k?item(e.dataset.k):null,s=bag().made[e.dataset.i];
     const list=ALL.filter(c=>owned(c.id)&&(b?allowed(c,b):s&&compatible(c,s))).sort(better);
-    modal('<div class="row sp"><h2>'+esc(b?badge[b.r]+' · '+b.n:brands[s.brand]+' · Eligible players')+'</h2><button data-a="close">Done</button></div><input id="kit-search" placeholder="Search eligible players" aria-label="Search eligible players"><p id="kit-total"></p><div class="cards" id="kit-list"></div><button id="kit-more">More players</button>');
+    modal('<div class="row sp"><h2>'+esc(b?badge[b.r]+' · '+b.n:modelName(s.brand)+' · Eligible players')+'</h2><button data-a="close">Done</button></div><input id="kit-search" placeholder="Search eligible players" aria-label="Search eligible players"><p id="kit-total"></p><div class="cards" id="kit-list"></div><button id="kit-more">More players</button>');
     const input=$('#kit-search');let limit=36;
     const render=()=>{
       const found=list.filter(c=>norm(c.n).includes(norm(input.value)));
