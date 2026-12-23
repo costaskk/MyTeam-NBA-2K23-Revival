@@ -28,7 +28,7 @@ function New-LoaderWindow {
    </Grid>
    <StackPanel x:Name="RailA" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="70,712,0,0"/>
    <StackPanel x:Name="RailB" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,712,70,0"/>
-   <WrapPanel x:Name="Rules" HorizontalAlignment="Center" VerticalAlignment="Top" Width="500" Margin="0,712,0,0" MaxHeight="172"/>
+   <WrapPanel x:Name="Rules" HorizontalAlignment="Center" VerticalAlignment="Top" MaxWidth="500" Margin="0,712,0,0" MaxHeight="172"/>
    <Border VerticalAlignment="Bottom" Height="164" Background="#E60A0816" BorderThickness="0,3,0,0" x:Name="Dock"><Grid Margin="70,0"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
     <Border x:Name="HandsBox" Width="94" Height="94" CornerRadius="47" BorderThickness="4" VerticalAlignment="Center"><Grid><TextBlock Text="&#x2715;" FontFamily="Segoe UI Symbol" FontSize="46" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/></Grid></Border>
     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="28,0"><TextBlock x:Name="Head" Text="Don't press anything" FontSize="46" FontWeight="Bold"/><TextBlock x:Name="Doing" FontSize="26" Foreground="#FFD9D3F2" TextTrimming="CharacterEllipsis"/></StackPanel>
@@ -53,7 +53,7 @@ function Set-Loader($deck) {
   (Get-LoaderPart 'Mode').Text = "$($m.title)".ToUpper(); (Get-LoaderPart 'Sub').Text = "$($m.sub)"
   foreach ($i in 0, 1) { $x = 'A','B'; $x = $x[$i]; (Get-LoaderPart "Name$x").Text = "$($deck.names[$i])".ToUpper(); (Get-LoaderPart "Ovr$x").Text = "$($m.ovr[$i]) OVERALL"; (Get-LoaderPart "Logo$x").Source = Get-Png $m.logos[$i] }
   $box = Get-LoaderPart 'Rules'; $box.Children.Clear()
-  foreach ($r in @($m.rules)) { $b = [Windows.Controls.Border]::new(); $b.CornerRadius = '9'; $b.Padding = '13,6,13,7'; $b.Margin = '4'; $b.Background = New-Brush $(if ($r.pz) { '#33FFD45B' } else { '#22FFFFFF' }); $t = New-Text "$($r.t)" 20 $(if ($r.pz) { New-Brush '#FFFFD45B' } else { New-Brush '#FFFFFFFF' }) $true; $t.MaxWidth = 460; $b.Child = $t; [void]$box.Children.Add($b) }
+  foreach ($r in @(@($m.rules) + @(@($m.goals) | Where-Object { $_ } | Select-Object -First 2 | ForEach-Object { [pscustomobject]@{ t = "$([char]0x25CE)  $_"; pz = $false } }))) { $b = [Windows.Controls.Border]::new(); $b.CornerRadius = '9'; $b.Padding = '13,6,13,7'; $b.Margin = '4'; $b.Background = New-Brush $(if ($r.pz) { '#33FFD45B' } else { '#22FFFFFF' }); $t = New-Text "$($r.t)" 20 $(if ($r.pz) { New-Brush '#FFFFD45B' } else { New-Brush '#FFFFFFFF' }) $true; $t.MaxWidth = 460; $b.Child = $t; [void]$box.Children.Add($b) }
   $script:LoaderTiles = @(@(), @())
   foreach ($side in 0, 1) {
     $rail = Get-LoaderPart $(if ($side) { 'RailB' } else { 'RailA' }); $rail.Children.Clear()

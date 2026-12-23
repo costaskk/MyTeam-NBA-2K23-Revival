@@ -133,7 +133,7 @@ function Show-Panel($f, [int]$d, [int]$start = 1300) {
   for ($i = 0; $i -lt [int]$f.size; $i++) {
     $prize = ($i + 1) -in @($f.marks); $c = [Windows.Controls.Border]::new(); $z = $(if ($prize) { 66 } else { 54 }); $c.Width = $z; $c.Height = $z; $c.CornerRadius = "$($z / 2)"; $c.Margin = '7,0,7,0'; $c.BorderThickness = '4'; $c.BorderBrush = New-Brush $(if ($prize) { '#FFFFD45B' } else { '#88B5A7FF' }); $c.Background = New-Brush $(if ($i -lt [math]::Min($to, [int]$f.from)) { '#FF5FD04F' } else { '#44100C22' }); $c.RenderTransformOrigin = '0.5,0.5'; $s = [Windows.Media.ScaleTransform]::new(); $c.RenderTransform = $s; $c.Child = New-Label "$($i + 1)" 26 '#FFFFFFFF'; [void]$row.Children.Add($c)
     if ($i -ge [int]$f.from -and $i -lt $to) { Add-Act ($start + 200) { $c.Background = New-Brush '#FF5FD04F'; foreach ($p in $SX, $SY) { Start-Move $s $p 2.4 1 480 0 'back' } }.GetNewClosure() }
-    elseif ($i -lt [int]$f.from -and $i -ge $to) { $c.Background = New-Brush '#FF5FD04F'; Add-Act ($start + 200 + 90 * ([int]$f.from - $i)) { $c.Background = New-Brush '#FF7A1F2E'; Start-Move $s $SX 1 .8 300 }.GetNewClosure() }
+    elseif ($i -lt [int]$f.from -and $i -ge $to) { $c.Background = New-Brush '#FF5FD04F'; Add-Act ($start + 200 + 90 * ([int]$f.from - $i)) { $c.Background = New-Brush '#FF7A1F2E'; foreach ($p in $SX, $SY) { Start-Move $s $p 1 .8 300 } }.GetNewClosure() }
   }
   [void]$col.Children.Add((New-Label $(if ($win) { "$($f.note)" } else { "$($f.bad)" }) 24 $(if ($win) { '#FFFFD45B' } else { '#FFFF8F9D' }))); $start + 900
 }

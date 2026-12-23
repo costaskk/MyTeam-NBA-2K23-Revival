@@ -36,6 +36,12 @@ foreach ($k in $fins.Keys) {
   Save-View $rootEl 1920 1080 "end-$k"; Close-Scene; Wait-Ui 500; "end $k"
 }
 $act.Stop()
+# The result stays until the reader is done, then offers the way back, and leaves when the game is over for good.
+$put = { param($state, $done) [IO.File]::WriteAllText((Join-Path $Save 'auto_status.json'), (@{ id='g9'; state=$state; done=$done; at=0 } | ConvertTo-Json)); $script:Files = @{} }; $box = @(0, 0, 1920, 1080, 1)
+& $put 'reading' $false; [void](Show-Final (@{ win=$true; home=9; away=2; hold='g9' } + $me)); $script:StageBusy = 'result'; $script:HoldSince = [DateTime]::UtcNow.AddSeconds(-9)
+Step-Stage $box; "while reading: held $($script:Hold), way back offered $([bool]$script:HoldReady) $(if ($script:Hold -eq 'g9' -and -not $script:HoldReady) { 'ok' } else { 'WRONG' })"; (Get-Content (Join-Path $Save 'overlay_state.json') -Raw)
+& $put 'final' $true; Step-Stage $box; "when done: way back offered $([bool]$script:HoldReady) $(if ($script:HoldReady) { 'ok' } else { 'WRONG' })"
+& $put 'left' $true; Step-Stage $box; "game left: held '$($script:Hold)' $(if (-not $script:Hold) { 'ok' } else { 'WRONG' })"; [IO.File]::Delete((Join-Path $Save 'auto_status.json')); $script:Files = @{}; $script:StageBusy = ''
 if ($Deck) {
   $dk = J ([IO.File]::ReadAllText($Deck)); $dk.match.logos = @('myteam', 'logo4' | ForEach-Object { [Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $Root "app\art\$_.png"))) }); $script:MatchDeck = $dk.id; $script:LoaderWindow = New-LoaderWindow; $lw = $script:LoaderWindow; $lw.Left = -4000; $lw.Top = 0; $lw.Width = 1920; $lw.Height = 1080; $lw.Show(); Set-Loader $dk; Start-Move (Get-LoaderPart 'Root') $Op 0 1 200
   foreach ($q in @(@(0, 'menu', 'Setting the difficulty.'), @(3, 'loading', 'Both teams are set. Starting the game.'))) { Set-LoaderStep ([pscustomobject]@{ state=$q[1]; msg=$q[2] }); Show-Pair $dk $q[0]; Wait-Ui 2600; Save-View $lw.FindName('Root') 1920 1080 "load-$($q[1])"; "load $($q[1])" }
