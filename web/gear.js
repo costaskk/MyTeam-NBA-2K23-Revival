@@ -64,7 +64,7 @@ const Gear=(()=>{
       return Studio.supply({cls:'shoe real2k lv-'+lv,bg:'shoe',kind:Shoes.way(c.i)&&Shoes.way(c.i)!=='Standard'?Shoes.way(c.i):'Shoe colorway',name:Shoes.name(c.i),foot:tier('shoe',c.r)+' · '+(life[c.r]?life[c.r]+' games':'permanent'),
         left:'<b class="cnt" title="Boosts it can hold">'+Studio.hexGreen(slots[c.r])+'<i>boosts</i></b>',right:'<b class="maker">'+esc(Shoes.brands[Shoes.brand(c.i)])+'</b>',art:metalSvg('shoe',lv)+'<img class="kick" data-shoe="'+Shoes.pic(c.i)+'" alt="">'});
     }
-    if(c.type==='boost')return Studio.supply({cls:'boost lv-'+lv,bg:'shoe_boost',kind:'Shoe boost',name:c.n,foot:tier('boost',c.r),art:Studio.hexGreen('+'+c.r,ABBR[c.i]||c.n.split(' ').pop().toUpperCase().slice(0,7))});
+    if(c.type==='boost')return Studio.supply({cls:'boost lv-'+lv,bg:'shoe_boost',kind:'Shoe boost',name:c.n,foot:tier('boost',c.r),art:Studio.hexGreen('+'+c.r,ABBR[c.i]||c.n.split(' ').pop().toUpperCase())});
     return Studio.supply({cls:'badge lv-'+lv,bg:'badge',kind,name:c.n,foot:tier('badge',c.r),art:CardView.emblem(c.i,c.r)});
   }
   const bundles={

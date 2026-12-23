@@ -25,6 +25,14 @@ NBA 2K23's servers closed on 31 December 2024, which removed MyTEAM. The owner (
 | Head coaches | 103 coaches, eight systems, bonuses by gem. Applied in the launcher and written into the ratings |
 | Batch add | Rebuild page: filter, then "Add all matching cards" |
 
+## Added 23 December 2026: cursor, sounds, shortcuts (v1.6.1)
+- **Cursor** (`app/gamepad.js`): the board preview on the page is `inert`. A turned card used to leave the list of targets, and the cursor fell back to the first card. Now `.ac.lift` keeps it, and `current()` moves to the nearest card. `data-start` marks where a screen begins.
+- **Shortcuts**: a button says `data-pad="t|s|o|r3|l1|r2"`. `shortcuts(root)` adds the rest: other buttons of an opening, the green button of a window, the main action of a page (`MAIN`, in that order). Buttons that spend MT or tokens without a question, and those in `HEAVY`, never get one. `mark()` puts the picture on the button. A window ignores shortcuts for its first half second.
+- **Ways out**: `Show.exit()` for circle and Escape: skip the scene, press the `data-pad="o"` button, or call `Show.leave`. `Show.quick` turns all cards at once without scenes. Cards are paid before the opening starts, so nothing is lost.
+- **Sounds** (`Snd` in `app/packs.js`): `app/sound-gains.js` is written by `tools/art/sndgain.py` (needs ffmpeg), run it again after adding a sound. One limiter for everything; `Snd.warm` loads ahead. `ascension-card-flip-with-pop` holds the pop and, 0.4 s later, the flip. `ascension-radio-tower-tier` starts with 0.93 s of silence. The launcher starts Edge with `--autoplay-policy=no-user-gesture-required`, because a controller press does not count as a click.
+- **Box names** are measured (`fit` in `app/studio.js`), not guessed from their length.
+- **`tools/verify_controller.js`** checks all of this with animations on.
+
 ## Added 23 December 2026: Ascension boards, PS5 buttons (v1.6.0)
 - **What is known of the original** comes from public still pictures of videos the owner named and of about 150 others: boards of 3x3, 6x6 and 9x9 cards, six foul cells, picks puck, multiplier slot, opened cards leave gaps, the purple +1 corner, card kinds and their wording, the grand prize card. The videos themselves were not watched. **Not known**: how many cards of each kind a board had, and what six fouls did.
 - **`app/ascension.js`**: `ascBoard(level)` holds the mix (own choice; 3 ways up on level 1, 6 on level 2, one grand prize on level 3). `S.asc` = v 2, p picks, lv level 0-2, b board, op opened, x waiting multiplier, f fouls, n finished towers, won prizes. `ascMove` turns saves of the five-floor version into this. `Asc.pay` pays and saves before anything moves on screen. MT amounts are five times the original's, to fit this app's prices. Turning cards at random takes about 35 picks to the grand prize.

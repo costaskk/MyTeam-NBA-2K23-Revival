@@ -73,7 +73,7 @@ function Open-App {
   $x = [int](($screen.Width-$w)/2)+$screen.X
   $y = [int](($screen.Height-$h)/2)+$screen.Y
   $script:windowDeadline = (Get-Date).AddSeconds(90)
-  Start-Process $edge -ArgumentList "--app=$($Url)?desktop=$windowId", "--window-size=$w,$h", "--window-position=$x,$y"
+  Start-Process $edge -ArgumentList "--app=$($Url)?desktop=$windowId", "--window-size=$w,$h", "--window-position=$x,$y", "--autoplay-policy=no-user-gesture-required"
 }
 
 # ---- Finds and swaps one file (roster.iff) inside the game's archives, never changing any size ----

@@ -115,6 +115,12 @@ Connect a standard gamepad, focus the Windows app and press a button.
 | □ | Open the tracker, and close it again |
 | △ | Find a card |
 | Options | Focus the section list |
+| R3 (press the right stick) | The main action of the page, named in the hints |
+| △ in an opening | Reveal all cards, or the green button |
+| ○ in an opening | Skip the scene, go to the result, leave |
+| □ after an opening | Open another pack |
+| △ on an Ascension board | Turn a random card |
+| △ in a window | The green button |
 
 The hints show the buttons of a PS5 controller; on an Xbox controller they are A, B, X, Y, LB, RB, LT and RT in the same places. Press ✕ on a text field for the on-screen keyboard. For lists and numbers, press ✕, change the value with the D-pad and press ✕ or ○ to finish. Outside clicks dismiss player details and transaction confirmations.
 

@@ -6,12 +6,17 @@
 const Snd = {
   buf: {}, ctx: null, vol: () => S && S.snd !== undefined ? S.snd : .6,
   load(n) { return this.buf[n] || (this.buf[n] = fetch(`look/snd/${n}.ogg`).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => this.on().decodeAudioData(b)).catch(() => null)); },
-  on() { if (!this.ctx) this.ctx = new AudioContext(); if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => { }); return this.ctx; },
+  // Everything goes through one limiter, so that several sounds at once never crackle.
+  on() { if (!this.ctx) { const c = this.ctx = new AudioContext(), l = c.createDynamicsCompressor(); l.threshold.value = -8; l.knee.value = 6; l.ratio.value = 16; l.attack.value = .002; l.release.value = .18; this.out = c.createGain(); this.out.gain.value = .75; this.out.connect(l).connect(c.destination); } if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => { }); return this.ctx; },
+  // Loads sounds ahead, so that the first one is not late.
+  warm(...L) { if (this.vol()) L.forEach(n => this.load(n)); },
   // Returns a handle at once. at: start inside the sound, stop after: len seconds.
-  play(n, { at = 0, v = 1, len = 0 } = {}) {
+  // SNDG evens out the files. A sound that comes late starts from its beginning, or not at all; only the long ones with a picture running along jump in.
+  play(n, { at = 0, v = 1, len = 0, fade = .4 } = {}) {
     const h = { g: null, off: false, end(ms = 300) { this.off = true; if (this.g) { const t = Snd.ctx.currentTime; this.g.gain.cancelScheduledValues(t); this.g.gain.setValueAtTime(this.g.gain.value, t); this.g.gain.linearRampToValueAtTime(0, t + ms / 1000); this.s.stop(t + ms / 1000 + .05); } } };
     if (!this.vol()) return h; const asked = performance.now();
-    this.load(n).then(b => { if (!b || h.off) return; const c = this.on(), late = Math.min(1.5, (performance.now() - asked) / 1000), s = h.s = c.createBufferSource(), g = h.g = c.createGain(); s.buffer = b; g.gain.value = this.vol() * v; s.connect(g).connect(c.destination); const o = at + (late > .15 ? late : 0); if (o >= b.duration) return; s.start(0, o); if (len) { g.gain.setValueAtTime(this.vol() * v, c.currentTime + Math.max(0, len - .4)); g.gain.linearRampToValueAtTime(0, c.currentTime + len); s.stop(c.currentTime + len + .05); } }); return h;
+    this.load(n).then(async b => { if (!b || h.off) return; const c = this.on(); if (c.state !== 'running') { await Promise.race([c.resume().catch(() => { }), new Promise(r => setTimeout(r, 250))]); if (c.state !== 'running' || h.off) return; }
+      const late = (performance.now() - asked) / 1000, long = b.duration > 6; if (!long && late > .7) return; const s = h.s = c.createBufferSource(), g = h.g = c.createGain(), V = this.vol() * v * ((window.SNDG || {})[n] || 1); s.buffer = b; g.gain.value = V; s.connect(g).connect(this.out); const o = at + (long && late > .15 ? Math.min(1.5, late) : 0); if (o >= b.duration) return; s.start(0, o); this.last = n; if (len) { g.gain.setValueAtTime(V, c.currentTime + Math.max(0, len - fade)); g.gain.linearRampToValueAtTime(0, c.currentTime + len); s.stop(c.currentTime + len + .05); } }); return h;
   }
 };
 
@@ -125,29 +130,33 @@ const Show = {
   el: null, busy: false, click: null,
   up() {
     if (!this.el) { const d = document.createElement('div'); d.id = 'show'; d.innerHTML = '<div class="sbg"></div><div class="sst"></div><canvas></canvas><div class="sui"></div>'; document.body.append(d); this.el = d; Fx.c = d.querySelector('canvas'); Fx.x = Fx.c.getContext('2d'); addEventListener('resize', () => Fx.size()); d.addEventListener('click', e => { if (e.target.closest('.sui')) return; if (this.click) this.click(e); }); d.addEventListener('pointermove', e => { d.style.setProperty('--mx', (e.clientX / innerWidth - .5).toFixed(3)); d.style.setProperty('--my', (e.clientY / innerHeight - .5).toFixed(3)); }); }
-    this.el.hidden = false; this.el.className = ''; document.body.classList.add('noscroll'); Fx.size(); this.st = this.el.querySelector('.sst'); this.ui = this.el.querySelector('.sui'); this.bg = this.el.querySelector('.sbg'); this.ui.innerHTML = ''; this.st.innerHTML = ''; this.bg.innerHTML = ''; this.room = ''; this.click = null; Snd.on();
+    this.el.hidden = false; this.el.className = ''; document.body.classList.add('noscroll'); Fx.size(); this.st = this.el.querySelector('.sst'); this.ui = this.el.querySelector('.sui'); this.bg = this.el.querySelector('.sbg'); this.ui.innerHTML = ''; this.st.innerHTML = ''; this.bg.innerHTML = ''; this.room = ''; this.click = null; this.leave = null; this.quick = false; Snd.on();
   },
-  down() { if (!this.el) return; this.el.hidden = true; document.body.classList.remove('noscroll'); this.st.innerHTML = ''; this.click = null; Fx.L = []; (this.snd || []).forEach(s => s.end(200)); this.snd = []; },
+  down() { if (!this.el) return; this.el.hidden = true; document.body.classList.remove('noscroll'); this.st.innerHTML = ''; this.click = null; this.leave = null; this.quick = false; Fx.L = []; (this.snd || []).forEach(s => s.end(200)); this.snd = []; },
   play(n, o) { const h = Snd.play(n, o); (this.snd = this.snd || []).push(h); return h; },
   theme(p) { this.bg.style.setProperty('--a', p.w ? p.w[0] : '#b49cff'); this.bg.style.setProperty('--b', p.w ? p.w[1] : '#1b1440'); if (p.n && p.w && this.room !== p.n) { this.room = p.n; this.bg.innerHTML = Studio.room(p); } },
   wait() { return new Promise(r => { this.click = e => { this.click = null; r(e); }; }); },
+  // Circle, Escape: skips a scene, presses the button that leaves, or does what the screen set as its way out.
+  exit() { if (this.skip) return this.skip(); const b = this.ui && [...this.ui.querySelectorAll('[data-pad=o]')].find(x => x.getClientRects().length); if (b) return b.click(); if (this.leave) this.leave(); },
+  // A line at the bottom of a sealed pack: how to open it and how to go straight to the cards.
+  sealed(t) { this.ui.innerHTML = `<span class="dim">${PadIcon('x')} ${t}</span><button data-pad="o">Skip to the cards</button>`; this.ui.firstElementChild.nextElementSibling.onclick = () => { this.quick = true; if (this.click) this.click({ target: this.el }); }; },
 
   // A sealed pack: tilts with the pointer, one click tears it.
   async pack(p) {
-    const w = p.w ? p : coreP(p); this.theme(w); this.st.innerHTML = `<div class="spk"><div class="lite"></div><div class="p3"><div class="half t">${wrapArt(w, 'xl')}</div><div class="half b">${wrapArt(w, 'xl')}</div></div></div><p class="hint">Select to tear it open</p>`; this.play('pack-open-cards-animate-on', { v: .7 });
-    await this.wait(); const k = this.st.querySelector('.spk'); this.st.querySelector('.hint').remove(); this.play(p.se ? 'open-special-pack' : 'open-pack'); k.classList.add('rip'); await nap(calm() ? 60 : 420); const c = pal('gold').concat(w.w[0]); Fx.burst(innerWidth / 2, innerHeight * .3, c, 60, { up: 1, w: 2.2, v: 700, sx: 260 });
+    const w = p.w ? p : coreP(p); this.theme(w); this.st.innerHTML = `<div class="spk"><div class="lite"></div><div class="p3"><div class="half t">${wrapArt(w, 'xl')}</div><div class="half b">${wrapArt(w, 'xl')}</div></div></div>`; this.sealed('Tear the pack open'); Snd.warm(p.se ? 'open-special-pack' : 'open-pack', 'pack-flip-card-generic', 'level-up-overlay'); this.play('pack-open-cards-animate-on', { v: .7 });
+    await this.wait(); this.ui.innerHTML = ''; if (this.quick) return; const k = this.st.querySelector('.spk'); this.play(p.se ? 'open-special-pack' : 'open-pack'); k.classList.add('rip'); await nap(calm() ? 60 : 420); const c = pal('gold').concat(w.w[0]); Fx.burst(innerWidth / 2, innerHeight * .3, c, 60, { up: 1, w: 2.2, v: 700, sx: 260 });
     await nap(calm() ? 60 : 900); this.flash(w.w[0]); Fx.burst(innerWidth / 2, innerHeight / 2, c, 90, { v: 900, k: 1, s: 11 }); await nap(160);
   },
   // The lid of the box swings back, the packs rise out of it in an arc of ten or two rings of ten, then the cards are dealt.
   async box(p, n, top) {
-    const big = n > 10; this.theme(p); this.st.innerHTML = `<div class="sbx">${Studio.box(p, n, '', true)}</div><p class="hint">Select to open the box</p>`; this.play('box-open-med-element');
-    await this.wait(); this.st.querySelector('.hint').remove(); const b = this.st.querySelector('.sbx'); this.play('box-open-large', { len: big ? 6 : 4.5 }); b.classList.add('rip'); if (calm()) return nap(160);
-    let skip = false; const stop = new Promise(r => { this.click = () => { skip = true; this.click = null; r(); }; }), rest = ms => skip ? 0 : Promise.race([nap(ms), stop]), cols = pal('gold').concat(p.w[0]);
+    const big = n > 10; this.theme(p); this.st.innerHTML = `<div class="sbx">${Studio.box(p, n, '', true)}</div>`; this.sealed('Open the box'); Snd.warm('box-open-large', 'all-cards-slide-out', 'flipall'); this.play('box-open-med-element');
+    await this.wait(); this.ui.innerHTML = ''; if (this.quick) return; const b = this.st.querySelector('.sbx'); this.play('box-open-large', { len: big ? 6 : 4.5 }); b.classList.add('rip'); if (calm()) return nap(160);
+    let skip = false; const stop = new Promise(r => { this.click = this.leave = () => { skip = true; this.click = this.leave = null; r(); }; }), rest = ms => skip ? 0 : Promise.race([nap(ms), stop]), cols = pal('gold').concat(p.w[0]);
     await rest(big ? 1700 : 1250); for (let i = 0; i < (big ? 3 : 2) && !skip; i++) { Fx.burst(innerWidth / 2, innerHeight * .52, cols, 45, { up: 1, w: 1.5, v: 1100, sx: 200, s: 10, k: 1 }); await rest(200); }
     const fly = document.createElement('div'), plain = Object.assign({}, p, { c: null }), W = Math.min(innerWidth * .4, 620), R = innerHeight; fly.className = 'fly'; fly.innerHTML = Array(n).fill(wrapArt(plain, 'xs')).join('') + (top ? wrapArt(Object.assign({}, p, { n: 'Topper', c: null }), 'xs tp-w') : ''); if (!skip) { this.st.append(fly); b.classList.add('low'); }
     const at = (i, t) => { if (!big) { const k = i - 4.5; return `translate(${k * W / 5}px,${-R * .2 + k * k * 7}px) rotate(${k * 5}deg) scale(1.35)`; } const ring = i < 10 ? 1 : 0, a = i % 10 / 10 * 6.283 + (ring ? t : -t) * 1.9; return `translate(${Math.cos(a) * W * (ring ? 1 : .62)}px,${-R * .13 + Math.sin(a) * R * (ring ? .24 : .13)}px) scale(${(1.05 + Math.sin(a) * .28) * (ring ? 1 : .85)})`; };
     [...fly.children].forEach((e, i) => { const tp = i === n, from = 'translate(0,60px) scale(.2)', go = tp ? 'translate(0,-13vh) scale(2)' : at(i, 0), F = [{ transform: from, opacity: 0 }, { transform: go, opacity: 1, offset: .32, easing: 'linear' }]; if (big && !tp) for (let t = 1; t < 6; t++) F.push({ transform: at(i, t / 6), offset: .32 + t * .09, easing: 'linear' }); F.push({ transform: tp ? go : big ? at(i, 1) : go, opacity: 1, offset: .86, easing: 'cubic-bezier(.6,0,.9,.4)' }, { transform: `translate(0,-13vh) scale(${tp ? 2.6 : .5})`, opacity: tp ? 1 : 0 }); if (!skip) e.animate(F, { duration: big ? 3400 : 2100, delay: tp ? 500 : i * (big ? 22 : 45), fill: 'both', easing: 'cubic-bezier(.2,.9,.3,1)' }); });
-    await rest(big ? 3900 : 2450); this.click = null; Fx.burst(innerWidth / 2, innerHeight * .38, cols, 110, { v: 1000, k: 1, s: 11 }); this.flash(p.w[0]); await nap(160);
+    await rest(big ? 3900 : 2450); this.click = this.leave = null; Fx.burst(innerWidth / 2, innerHeight * .38, cols, 110, { v: 1000, k: 1, s: 11 }); this.flash(p.w[0]); await nap(160);
   },
   flash(c = '#fff') { if (calm()) return; const f = document.createElement('div'); f.className = 'sfl'; f.style.background = `radial-gradient(#fff,${c})`; this.el.append(f); setTimeout(() => f.remove(), 700); },
   face(c, i, big) { const q = gq(c); return `<div class="fc ${isTop(c) ? 'top g-' + q : ''} ${big ? 'bigc' : ''}" data-i="${i}" tabindex="0" role="button" aria-label="Reveal card ${i + 1}" style="--c:${GEMS[q][1]};--d:${i * 70}ms"><div class="in"><div class="bk"></div><div class="ft"></div></div></div>`; },
@@ -163,14 +172,16 @@ const Show = {
     else { this.st.innerHTML = `<div class="hand">${cards.map((c, i) => this.face(c, i, n < 3)).join('')}</div>`; this.play('pack-open-cards-animate-on', { v: .8 }); }
     const F = () => [...this.st.querySelectorAll(box ? '.wl1 .fc' : '.fc')], L = () => F().filter(e => !e.dataset.on);
     return new Promise(done => {
-      const bar = () => { const left = L().length; this.ui.innerHTML = left ? `<span class="dim">${left === 1 ? 'One card left' : `${left} cards to reveal`}</span><button data-k="all">Reveal all</button>` : this.sum(p, cards, news); const b = this.ui.querySelector('[data-k=all]'); if (b) b.onclick = async () => { const R = L(); for (const e of R) { if (this.el.hidden) return; const c = cards[+e.dataset.i]; await this.turn(e, c, news[+e.dataset.i]); await nap(isTop(c) ? 250 : 170); } bar(); }; if (!left) { this.play('level-up-overlay', { v: .35, len: 2 }); this.bind(p, cards, done); } };
-      const tap = async e => { if (this.busy) return; const f = e.target.closest('.fc'); if (!f || f.dataset.on) return; await this.turn(f, cards[+f.dataset.i], news[+f.dataset.i]); bar(); };
-      const arm = () => { this.click = tap; }; arm(); this.next = () => { const e = L()[0]; if (e && !this.busy) tap({ target: e }); else if (!e) done(); }; this.rearm = arm; bar();
+      // One after the other with their scenes, or all at once when the owner skips.
+      let all = false; const turnAll = async () => { if (all || this.busy) return; all = true; bar(); for (const e of L()) { if (this.el.hidden) return; const c = cards[+e.dataset.i], q = this.quick; await this.turn(e, c, news[+e.dataset.i], q); if (!q) await nap(isTop(c) ? 250 : 170); } all = false; if (this.quick) this.play('flipall', { v: .7 }); bar(); };
+      const bar = () => { const left = L().length; this.ui.innerHTML = left ? `<span class="dim">${left === 1 ? 'One card left' : `${left} cards to reveal`}</span>${all ? '' : '<button data-k="all" data-pad="t">Reveal all</button>'}<button data-k="end" data-pad="o">Skip to the result</button>` : this.sum(p, cards, news); const b = this.ui.querySelector('[data-k=all]'), z = this.ui.querySelector('[data-k=end]'); if (b) b.onclick = turnAll; if (z) z.onclick = () => { if (this.busy) return; this.quick = true; turnAll(); }; if (!left) { this.play('level-up-overlay', { v: .35, len: 2 }); this.bind(p, cards, done); } };
+      const tap = async e => { if (this.busy || all) return; const f = e.target.closest('.fc'); if (!f || f.dataset.on) return; await this.turn(f, cards[+f.dataset.i], news[+f.dataset.i]); bar(); };
+      const arm = () => { this.click = tap; }; arm(); this.next = () => { const e = L()[0]; if (e && !this.busy) tap({ target: e }); else if (!e && !all) done(); }; this.rearm = arm; bar(); if (this.quick) turnAll();
     });
   },
   sum(p, cards, news) {
-    const players=cards.filter(c=>!c.item), items=cards.length-players.length; if(!players.length)return `<span><b>${items} cards added to your locker.</b></span><button class="go" data-k="done">Done</button>`; const b = players.sort((a, c) => c.o - a.o || sum(c) - sum(a))[0], dup = cards.filter((c, i) => !news[i]), a = p.again, can = a && S.mt >= costs(p)[a.dataset.f] && a.dataset.f !== 'opt';
-    return `<span><b>Best pull: ${b.o} ${esc(b.n)}, ${GEMS[b.g][0]}.</b> <span class="dim">${news.filter((x, i) => x && !cards[i].item).length} new players · ${items} other cards.</span></span><span class="row">${dup.length ? `<span class="dim">${dup.length} you already have: you choose which copy to keep next.</span>` : ''}${can ? `<button data-k="more">Open another, ${fmt(costs(p)[a.dataset.f])} MT</button>` : ''}<button class="go" data-k="done">Done</button></span>`;
+    const players=cards.filter(c=>!c.item), items=cards.length-players.length; if(!players.length)return `<span><b>${items} cards added to your locker.</b></span><button class="go" data-k="done" data-pad="o">Done</button>`; const b = players.sort((a, c) => c.o - a.o || sum(c) - sum(a))[0], dup = cards.filter((c, i) => !news[i]), a = p.again, can = a && S.mt >= costs(p)[a.dataset.f] && a.dataset.f !== 'opt';
+    return `<span><b>Best pull: ${b.o} ${esc(b.n)}, ${GEMS[b.g][0]}.</b> <span class="dim">${news.filter((x, i) => x && !cards[i].item).length} new players · ${items} other cards.</span></span><span class="row">${dup.length ? `<span class="dim">${dup.length} you already have: you choose which copy to keep next.</span>` : ''}${can ? `<button data-k="more" data-pad="s">Open another, ${fmt(costs(p)[a.dataset.f])} MT</button>` : ''}<button class="go" data-k="done" data-pad="o">Done</button></span>`;
   },
   bind(p, cards, done) {
     const u = this.ui, b = k => u.querySelector(`[data-k=${k}]`); b('done').onclick = () => done(); b('done').focus();
@@ -192,7 +203,7 @@ const Show = {
   // Runs along the game's own reveal sound: a hit, hints that build up for ten seconds, silence, then the card.
   cut(c, isNew, title) {
     const q = CUTS.includes(gq(c)) ? gq(c) : 'amethyst', full = (S.cut || 'full') === 'full' && !calm(), from = full ? 0 : 7.35, HIT = 9.95, B = CUTBG[q], P = pal(q), X = innerWidth / 2, Y = innerHeight / 2, best = SHOW.map(i => [c.a[i], ATT[i]]).sort((a, b) => b[0] - a[0]).slice(0, 5), d = document.createElement('div');
-    d.className = `cut g-${q}`; d.style.setProperty('--c', GEMS[q][1]); d.innerHTML = `<div class="c1" style="background-image:url(look/fx/${B[0]}.webp)"></div><div class="c2" style="background-image:url(look/fx/${B[1]}.webp)"></div><div class="c3"></div><div class="c4"></div><div class="crt"></div><div class="vig"></div>${Studio.jumbo(c, TH(c))}<div class="crk"></div><div class="rv"></div><button class="skp">Skip</button>`; this.el.append(d);
+    d.className = `cut g-${q}`; d.style.setProperty('--c', GEMS[q][1]); d.innerHTML = `<div class="c1" style="background-image:url(look/fx/${B[0]}.webp)"></div><div class="c2" style="background-image:url(look/fx/${B[1]}.webp)"></div><div class="c3"></div><div class="c4"></div><div class="crt"></div><div class="vig"></div>${Studio.jumbo(c, TH(c))}<div class="crk"></div><div class="rv"></div><button class="skp" data-pad="o">Skip</button>`; this.el.append(d);
     const clu = d.querySelector('.clu'), say = (h, k = '') => { clu.innerHTML = `<div class="${k}">${h}</div>`; }, snd = this.play(`pack-player-reveal-${{ pink: 'pink-diamond', opal: 'galaxy-opal', dark: 'dark-matter' }[q] || q}-show`, { at: from }), nm = c.n.indexOf(' ');
     return new Promise(done => {
       const T = []; let t0 = performance.now() - from * 1000, out = false, shown = false, raf = 0; const at = (s, f) => T.push([s, f]), kick = () => { d.classList.remove('kick'); void d.offsetWidth; d.classList.add('kick'); };
@@ -218,5 +229,5 @@ const Show = {
 function openPack(p, cards, o) { const own = !cards; if (own) num('pack'); return Show.run(p, cards || rip(p), o || (own ? { pack: 1 } : {})); }
 addEventListener('keydown', e => {
   if (!Show.el || Show.el.hidden || $('dialog[open]')) return; const sp = e.key === ' ' || e.key === 'Enter'; if (!sp && e.key !== 'Escape') return; if (Show.skip) { e.preventDefault(); e.stopPropagation(); return Show.skip(); }
-  if (document.activeElement && document.activeElement.closest('.sui') && sp) return; e.preventDefault(); e.stopPropagation(); const f = document.activeElement; if (sp && f && f.matches('.fc,.ac')) return f.click(); if (!sp && Asc.leave) return Asc.leave(); if (Show.next) Show.next(); else if (Show.click && sp) Show.click({ target: Show.el });
+  if (document.activeElement && document.activeElement.closest('.sui') && sp) return; e.preventDefault(); e.stopPropagation(); const f = document.activeElement; if (sp && f && f.matches('.fc,.ac')) return f.click(); if (!sp) return Show.exit(); if (Show.next) Show.next(); else if (Show.click && sp) Show.click({ target: Show.el });
 }, true);
