@@ -205,6 +205,7 @@ const Library = (() => {
   }
   function importPage(html,id) {
     const s=CardData.page(html,id);
+    Versions.learn(s.id,html);
     const art=(html.match(/https:\/\/img\.2kdb\.net\/[^"<>\\\s]+/g)||[]).filter(u=>CardData.artId(u)===s.id).sort((a,b)=>px(b)-px(a))[0];
     apply(s,art);
     return s.id;

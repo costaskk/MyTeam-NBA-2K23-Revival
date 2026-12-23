@@ -134,13 +134,14 @@ Play in **borderless or windowed mode** on Windows. The desktop launcher shows y
 
 ### Player artwork and in-game portraits
 
-Open **Settings → Artwork on this device** in the Windows app, or **Account → Artwork on this device** in the companion. Both clients use the exact edition ID to request a thumbnail or full-size image from 2KDB. If the site blocks a request, the card keeps its player details and you can retry after reconnecting.
+Open **Settings → Artwork on this device** in the Windows app, or **Account → Artwork on this device** in the companion. Both clients use the exact edition ID to request a thumbnail or full-size image from 2KDB. If the site blocks a request, the Windows app paints the card from your installed game, and the companion keeps the player details. You can retry after reconnecting. **Settings → Card pictures** switches between the original pictures and painted cards.
 
 - For reliable local artwork, choose your own PNG, WebP or JPEG files named by card ID, such as `2362883.jpg`. Select multiple files at once. The limit is 5 MB each. The web companion also recognizes badge names like `acrobat_3.png` and `glove_3.png`.
 - Imported images live in browser storage on that device. They stay out of profile sync and release archives. Clearing the app's site data removes those imports.
-- **Player pictures from your own game** — A card with no image of its own shows the player's picture from your NBA 2K23 installation, on the card's colours. About 2,800 of the 3,284 cards have one. The game archives are opened read-only, and no game picture is part of this repository or a release. Cards without one keep the team or MyTEAM logo.
+- **Player pictures from your own game** — A card whose picture does not load shows the player's picture from your NBA 2K23 installation, on the card's colours. About 2,800 of the 3,284 cards have one. The game archives are opened read-only, and no game picture is part of this repository or a release. Cards without one keep the team or MyTEAM logo.
 - **Cards inside NBA 2K23** — With NBA2K Hook installed, every player of a matchup shows their card in place of the portrait in the game's menus, rosters and box scores. Turn it off under **Settings → Cards inside NBA 2K23**. Revival writes two files per player to the game's Mods folder, lists them with their checksum, and only ever replaces or removes its own unchanged files. If another mod already has a player's portrait, that file stays and Revival gives the card a number of its own. **Restore original roster** takes the cards out again. Game screens that render a 3D player keep doing that.
-- The roster builder matches the card's face, era and uniform number. It copies head, body and gear data from the selected roster model even when two teams need the same player. Some cards have no exact era in the roster.
+- **Player versions** — NBA 2K23 has many players more than once. Open a player and press **Look in NBA 2K23** to see the versions next to the card and pick the one that looks like it. **Settings → Player versions → Check my cards** goes through the cards that are still open.
+- The roster builder uses that version's face, hair, body, gear and uniform number. Without a choice it goes by the team in the card's set, then by the closest ratings. It copies head, body and gear data from the selected roster model even when two teams need the same player. Some cards have no exact era in the roster.
 
 ### Packs, shoes and badges
 

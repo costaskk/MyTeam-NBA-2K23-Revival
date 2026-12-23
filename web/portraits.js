@@ -103,7 +103,7 @@ const Portraits=(()=>{
         try{
           const file=await Artwork.get(key);
           if(file)images[key]=await thumbnail(file);
-          else if(BY[key])made[key]=await thumbnail(await GameArt.paint(BY[key],600));
+          else if(BY[key])made[key]=await thumbnail(await GameArt.paint(BY[key],600,await GameArt.online(BY[key])));
         }catch{} // A bad import must not block either team.
       }
       let match=null; try{match=await Match.info(G);}catch(e){console.warn(e);}
@@ -134,15 +134,15 @@ const Portraits=(()=>{
       `<p class="rule yes">NBA2K Hook found. ${enabled()?n?`${n} cards are in the game now.`:'The cards go in with your next game.':'Turned off, the usual portraits show.'}</p>`;
   }
   const panel=()=>`<div class="box"><h3>Cards inside NBA 2K23</h3><p>In the game's menus, rosters and box scores, every player of the matchup appears as their card instead of a portrait.</p><label class="row" style="margin-top:10px"><input type="checkbox" id="card-portraits" ${enabled()?'checked':''}> Show cards as portraits</label><div id="card-portrait-state"><p>Checking.</p></div></div>`;
-  const styles=()=>`<div class="box"><h3>Card pictures</h3><p>Every card is painted by the app from the player pictures of your installed game: in your collection, in packs, in the matchup cards and inside NBA 2K23. Artwork you imported replaces it everywhere.</p><div class="row tabs" role="tablist">${[['game','Same card everywhere'],['web','Online pictures in the app']].map(([k,n])=>`<button role="tab" aria-selected="${GameArt.style()===k}" data-a="cardStyle" data-k="${k}">${n}</button>`).join('')}</div></div>`;
+  const styles=()=>`<div class="box"><h3>Card pictures</h3><p>The original card pictures come from 2KDB, one at a time as you look at a card. Where one does not load, the app paints that card from the player pictures of your installed game. Artwork you imported comes first everywhere.</p><div class="row tabs" role="tablist">${[['web','Original pictures'],['game','Painted by the app']].map(([k,n])=>`<button role="tab" aria-selected="${GameArt.style()===k}" data-a="cardStyle" data-k="${k}">${n}</button>`).join('')}</div></div><div class="box"><h3>Player versions</h3><p>NBA 2K23 has many players more than once, for example Kobe Bryant with the afro and without. Each card uses the version that fits it. Where the picture has to decide, open the player and choose <b>Look in NBA 2K23</b>, or go through your cards one by one.</p><button data-a="vercheck">Check my cards</button></div>`;
   async function clear(){
     try{const r=await api('portraits-keep',{keep:[]});if(r.left)toast(`${r.left} portrait files were changed by something else, so they stay.`,1);}
     catch(e){toast(/not found/.test(e.message)?'Close the launcher and open it again first.':e.message,1);}
   }
   const ids=Object.keys(window.cardThumbnails).sort();
   // Short fingerprint of what the picture shows, so an unchanged card is not written again.
-  async function mark(c){
-    const file=await Artwork.get(c.id).catch(()=>null),t=['2',c.id,c.n,c.o,c.g,c.p,c.q,c.t,TH(c),!!(c.lift||c.base),file?file.size+file.type:''].join('|');
+  async function mark(c,web){
+    const file=await Artwork.get(c.id).catch(()=>null),t=['3',web?'w':'p',c.look??'',c.j,c.id,c.n,c.o,c.g,c.p,c.q,c.t,TH(c),!!(c.lift||c.base),file?file.size+file.type:''].join('|');
     let h=5381,k=52711;for(let i=0;i<t.length;i++){h=h*33^t.charCodeAt(i);k=k*31^t.charCodeAt(i);}
     return (h>>>0).toString(36)+(k>>>0).toString(36);
   }
@@ -160,8 +160,12 @@ const Portraits=(()=>{
       const tries=[stock&&!taken.has(stock)?stock:0,index<0?0:26000+index].filter(v=>v&&!taken.has(v));
       for(const id of tries){
         try{
-          const sig=await mark(c);
-          if(I.have[id]!==sig)await api(`portrait?id=${id}&sig=${sig}`,await encode(await GameArt.paint(c)));
+          // A card that already shows its original picture stays as it is.
+          let sig=await mark(c,true);
+          if(I.have[id]!==sig||GameArt.style()!=='web'){
+            const web=await GameArt.online(c);if(!web)sig=await mark(c);
+            if(I.have[id]!==sig)await api(`portrait?id=${id}&sig=${sig}`,await encode(await GameArt.paint(c,512,web)));
+          }
           taken.add(id);done.set(key,id);c.portrait=id;break;
         }catch(e){failed=e.message;}
       }

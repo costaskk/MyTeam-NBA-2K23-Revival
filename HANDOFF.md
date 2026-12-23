@@ -25,6 +25,12 @@ NBA 2K23's servers closed on 31 December 2024, which removed MyTEAM. The owner (
 | Head coaches | 103 coaches, eight systems, bonuses by gem. Applied in the launcher and written into the ratings |
 | Batch add | Rebuild page: filter, then "Add all matching cards" |
 
+## Added 23 December 2026: original pictures and player versions (v1.5.1)
+- **Pictures**: `mt.cardArt` is `web` by default (2KDB links in `<img>`), `GameArt.missing` paints a card only when both links failed. On 23 December `img.2kdb.net` answered a plain request and a headless browser on the owner's PC with a Cloudflare challenge; whether the owner's own Edge window is let through has to be seen there. Do not get around it.
+- **`app/versions.js`**: `find(card)` gives the roster record: the owner's choice (`mt.versions`), then `ART` (seen on the card itself), then the team in the set or on a page the owner scanned (`mt.cardTeams`). `apply` sets `look`, `r`, `f` and `j` for the roster writer. Add further known pictures to `ART` as `id:[face,team]`.
+- **Picture numbers**: only a record's first number is safe. The second and the face number often belong to another player (`GameArt.own`).
+- **Test**: `node tools/verify_versions.js`.
+
 ## Added 23 December 2026: loading and result screens, original Domination, binder, studio (v1.4.0)
 Tested in a browser, against the real SQL in a local Postgres and against pretend screens. **Not yet seen in a running NBA 2K23 game**: the loading and result screens, the own team name and the own logo.
 - **`app/match.js`** describes a matchup once (mode, rules, prize, lineups). `app/loader.ps1` shows it over the game from the first menu to tip-off; `app/stage.ps1` shows the result, for Domination with a star that fills to one, two or three. Leaving the result closes NBA 2K23 and brings Revival's result page to the front.

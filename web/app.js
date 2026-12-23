@@ -221,8 +221,8 @@ async function startGameReader(G,id,options){
 const hostName = () => Team.full();
 const howTo = G => G.size === 3 ? 'In NBA 2K23 open Play Now, Blacktop, Three vs Three. All six players are on the 76ers: give yours to the Ballerz on the right.' : `In NBA 2K23 choose Play Now and pick ${esc(hostName())} (where the ${TEAMS[hostFor(G.m)]} were) against the ${TEAMS[awayFor(G.m)]}.${G.ct ? ' Play five minutes of the first quarter. If it is level then, play on: the next bucket wins.' : ''} If your players don't show, load the default roster in the game's Roster menu.`;
 function rosterJobs(G,mineL) {
-  const me=inGame(mineL).map(c=>forGame(c));
-  const opp=inGame(G.opp.cards).map(c=>forGame(c,true));
+  const me=inGame(mineL).map(c=>Versions.apply(forGame(c)));
+  const opp=inGame(G.opp.cards).map(c=>Versions.apply(forGame(c,true)));
   if(opp.length!==(G.size===3?3:13) || new Set(opp.map(c=>c.n)).size!==opp.length)
     throw Error('Incomplete or duplicate opponent lineup. Choose the matchup again.');
   return G.size===3 ? [{team:0,cards:me.concat(opp,ttFill(me.concat(opp)).map(c=>forGame(c,true)))}] :
@@ -241,6 +241,7 @@ async function ingame(G, sure) {
     const mineL = G.size === 3 ? G.me.cards : mine(13, G.m.k).map(tuned); let X; const need = L => L.some(c => c.r < 0 && XFACES[faceKey(c.n)]); if (need(mineL) || need(G.opp.cards)) try { await api('faces', {}); X = { FACES: Object.assign({}, FACES, XFACES), DONOR }; } catch (e) { toast(/not found/.test(e.message) ? 'Close the launcher and open it again to use the new faces.' : 'New faces not added: ' + e.message, 1); await new Promise(r => setTimeout(r, 3000)); }
     const look = G.size === 3 ? undefined : lookJob(hostFor(G.m), G.ct ? CTCOURT : undefined);
     if (G.ct && look) look.clutch = true;
+    await GameArt.load();   // the versions of each player
     const jobs = rosterJobs(G,mineL);
     await Portraits.prepare(jobs, (i, n) => { const e = $('#prep'); if (e) e.textContent = `Drawing the players' cards for the game, ${i} of ${n}.`; }); { const e = $('#prep'); if (e) e.textContent = 'Writing the roster.'; }
     // Without the logo the team still gets its name, and keeps the logo of the team it replaces.

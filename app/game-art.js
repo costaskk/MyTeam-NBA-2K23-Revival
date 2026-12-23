@@ -3,31 +3,38 @@
 // a cut-out from a real game (r). The launcher reads them from the installed game; nothing is copied into the app or a release.
 const GameArt=(()=>{
   const KEY='mt.gamePictures';
-  let ready;
-  // {g,r: numbers that exist, P: two numbers per roster record, hook, have}
+  let ready,here=null;
+  // {g,r: numbers that exist, P: two numbers per roster record, V and T: every player's records and the team names, hook, have}
   function load(again){
     if(again)ready=null;
     return ready||=(async()=>{
       try{
         const x=await api('portraits');
-        if(!Array.isArray(x.r)||!x.r.length)return x.hook===undefined?null:{g:new Set(),r:new Set(),P:[],hook:x.hook,have:x.have||{}};
-        let P;
-        try{const old=JSON.parse(localStorage.getItem(KEY));if(old&&old.sig===x.sig)P=old.P;}catch{}
+        if(x.hook===undefined&&!(x.r||[]).length)return null;
+        let P,V,T;
+        try{const old=JSON.parse(localStorage.getItem(KEY));if(old&&old.sig===x.sig&&old.V)({P,V,T}=old);}catch{}
         if(!P){
-          P=[...Patch.portraits(await api('roster',undefined,true),pako)];
+          const file=await api('roster',undefined,true);
+          P=[...Patch.portraits(file,pako)];({V,T}=Patch.people(file,pako));
           const sig=x.sig[0]==='-'||x.sig[0]==='0'?(await api('portraits')).sig:x.sig;
-          try{localStorage.setItem(KEY,JSON.stringify({sig,P}));}catch{}
+          try{localStorage.setItem(KEY,JSON.stringify({sig,P,V,T}));}catch{}
         }
-        return {g:new Set(x.g),r:new Set(x.r),P,hook:!!x.hook,have:x.have||{}};
+        // Whose picture a number is. Face numbers are a list of their own: in this one they often belong to somebody else.
+        const whose=new Map();for(const n in V)for(const [i] of V[n]){const id=P[i*2];if(id)whose.set(id,(whose.get(id)||new Set()).add(n));}
+        return here={g:new Set(x.g||[]),r:new Set(x.r||[]),P,V,T,whose,hook:!!x.hook,have:x.have||{}};
       }catch{setTimeout(()=>{ready=null;},30000);return null;}
     })();
   }
-  // The numbers a card's own record points to, then those of the same player's other cards.
-  const names=()=>names.m||(names.m=ALL.reduce((m,c)=>{(m[c.n]=m[c.n]||[]).push(c);return m;},{}));
-  const own=(I,c)=>[c.r>=0?I.P[c.r*2]:0,c.r>=0?I.P[c.r*2+1]:0,c.f].filter(Boolean);
-  function pick(I,c){
-    const mine=own(I,c),team=(names()[c.n]||[]).slice().sort((a,b)=>(b.t===c.t)-(a.t===c.t)||(b.j===c.j)-(a.j===c.j));
-    for(const list of [mine,team.flatMap(x=>own(I,x))])for(const k of 'rg'){const id=list.find(v=>I[k].has(v));if(id)return {k,id};}
+  // The pictures of one record. The second number and the face number only count when they are this player's too.
+  function own(I,c,i=Versions.record(c)){
+    const L=Versions.list(c),mine=new Set(L.map(x=>I.P[x.i*2]).filter(Boolean)),f=L.find(x=>x.i===i)?.f||c.f;
+    const out=i>=0?[I.P[i*2],mine.has(I.P[i*2+1])?I.P[i*2+1]:0]:[];
+    return out.concat(mine.has(f)||!mine.size&&!I.whose.has(f)?f:0).filter(Boolean);
+  }
+  // The card's own version first, then others with the same face, then any of this player.
+  function pick(I,c,i=Versions.record(c)){
+    const L=Versions.list(c),f=(L.find(x=>x.i===i)||c).f,near=L.filter(x=>x.i!==i).sort((a,b)=>(b.f===f)-(a.f===f)||(b.j===c.j)-(a.j===c.j)).map(x=>I.P[x.i*2]).filter(Boolean);
+    for(const list of [own(I,c,i),near])for(const k of 'rg'){const id=list.find(v=>I[k].has(v));if(id)return {k,id};}
     return null;
   }
 
@@ -82,6 +89,18 @@ const GameArt=(()=>{
     ctx.imageSmoothingQuality='high';ctx.drawImage(a.cv,x,y,a.cv.width*s,a.cv.height*s);
   }
 
+  // A version as the picker shows it: the player in action, and the head picture where the game has one.
+  async function portrait(c,x){
+    const I=await load();if(!I)return [];
+    const id=I.P[x.i*2],has=id&&(I.r.has(id)||I.g.has(id)),p=has?null:pick(I,c,x.i),out=[];
+    for(const [k,n] of has?['r','g'].filter(k=>I[k].has(id)).map(k=>[k,id]):p?[[p.k,p.id]]:[]){
+      const a=await picture(k,n,256).catch(()=>null);if(!a)continue;
+      const cv=document.createElement('canvas'),part=k==='r'?Math.min(a.h,Math.max(a.w,a.h*.62)):a.h;cv.width=200;cv.height=220;cv.className=k;
+      const s=Math.min(200/a.w,216/part);cv.getContext('2d').drawImage(a.cv,100-(a.x0+a.w/2)*s,k==='r'?4-a.y0*s:220-(a.y0+a.h)*s,a.cv.width*s,a.cv.height*s);out.push(cv);
+    }
+    return out;
+  }
+
   // ---------- the look of one card ----------
   const files={};
   const image=src=>files[src]||=new Promise(ok=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>ok(null);i.src=src;});
@@ -98,14 +117,24 @@ const GameArt=(()=>{
   }
   // Art the player imported for this exact edition comes first.
   async function edition(c){const file=await Artwork.get(c.id).catch(()=>null);return file?createImageBitmap(file).catch(()=>null):null;}
+  // The card's own picture on 2KDB as pixels, for the overlay and the portraits in the game. Only where 2KDB lets other pages use
+  // its pictures: a refusal is taken as it is, the painted card stands in, and nothing more is asked for a while.
+  let rest=0;
+  async function online(c){
+    const src=useWeb()&&Date.now()>rest&&window.cardThumbnails?.[c.id];if(!src)return null;
+    const ok=await new Promise(done=>{const i=new Image(),t=setTimeout(()=>done(null),8000);i.crossOrigin='anonymous';i.referrerPolicy='no-referrer';i.onload=()=>{clearTimeout(t);done(i.naturalWidth>40?i:null);};i.onerror=()=>{clearTimeout(t);done(null);};i.src=src;});
+    if(!ok)rest=Date.now()+600000;
+    return ok?createImageBitmap(ok).catch(()=>null):null;
+  }
   const cover=(ctx,i,x,y,w,h)=>{const s=Math.max(w/i.width,h/i.height);ctx.drawImage(i,x+(w-i.width*s)/2,y+(h-i.height*s)/2,i.width*s,i.height*s);};
   const mix=(a,p,b)=>`color-mix(in srgb,${a} ${p}%,${b})`;
   // One painter for the app, the matchup cards, the four-point call and the portraits inside the game.
-  async function paint(c,H=512){
+  async function paint(c,H=512,web=null){
     const W=Math.round(H*2/3),cv=document.createElement('canvas'),ctx=cv.getContext('2d'),[,col]=GEMS[c.g]||GEMS.silver,[li,md,dk]=METAL[c.g]||METAL.silver,u=W/150,hi=GO.indexOf(c.g)>=7;
     const font=(n,x='')=>`${x} 700 ${n*u}px Bahnschrift,Oswald,"Arial Narrow",Arial,sans-serif`;
     cv.width=W;cv.height=H;ctx.beginPath();ctx.roundRect(0,0,W,H,8*u);ctx.clip();
-    const art=await edition(c);
+    const art=await edition(c)||web;
+    {const v=Versions.find(c);if(v)c=Object.assign({},c,{j:v.j===100?'00':v.j});}
     if(art){ctx.fillStyle='#0b0917';ctx.fillRect(0,0,W,H);cover(ctx,art,0,0,W,H);
       if(c.lift||c.base){ctx.fillStyle=col;ctx.fillRect(0,0,38*u,34*u);ctx.fillStyle='#0b0917';ctx.font=font(30);ctx.textBaseline='middle';ctx.textAlign='center';ctx.fillText(c.o,19*u,18*u);}
       return cv;}
@@ -148,8 +177,8 @@ const GameArt=(()=>{
   }
 
   // ---------- the cards on the page ----------
-  // The same picture everywhere: 'game' shows the painted card, 'web' the pictures 2KDB shows online.
-  const STYLE='mt.cardStyle',style=()=>localStorage.getItem(STYLE)==='web'?'web':'game';
+  // 'web' shows the original card pictures on 2KDB, and the painted card where one does not load. 'game' paints every card.
+  const STYLE='mt.cardArt',style=()=>localStorage.getItem(STYLE)==='game'?'game':'web';
   const useWeb=()=>style()==='web';
   if(!useWeb()&&localStorage.getItem(KEY))CardView.painted=true;
   load().then(I=>{CardView.painted=!useWeb()&&!!I;if(CardView.painted)document.querySelectorAll('.card[data-id]>img.await-art,.card[data-id]>img.art').forEach(e=>{const k=e.parentElement;e.remove();seen.unobserve(k);seen.observe(k);});});
@@ -161,16 +190,19 @@ const GameArt=(()=>{
     if(faces.size>140)faces.delete(faces.keys().next().value);
     return v;
   }
+  const wanted=el=>CardView.painted||!!el.querySelector('.await-art[data-unavailable]');
+  // Called when neither size of an online picture came: this card is painted instead, until the picture loads after all.
+  function missing(img){const el=img.closest(sel);if(el)load().then(I=>{if(I&&I.r.size&&el.isConnected){queue.add(el);pump();}});}
   async function show(el){
-    const c0=BY[el.dataset.id];if(!c0||!CardView.painted||el.dataset.pose||!el.isConnected)return;
+    const c0=BY[el.dataset.id];if(!c0||!wanted(el)||el.dataset.pose||!el.isConnected)return;
     if(el.querySelector('.art:not(.await-art)'))return;
     el.dataset.pose='1';
     try{
       const o=+(el.querySelector('.ov')||{}).textContent||c0.o,c=o===c0.o?c0:Object.assign({},c0,{o}),px=(el.offsetWidth||150)*Math.min(2,(devicePixelRatio||1)*(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--z'))||1));
       const H=px<=80?150:px<=165?255:px<=240?360:px<=330?495:768,src=await faceOf(c,H);
-      if(!el.isConnected||!CardView.painted||el.querySelector('.art:not(.await-art)'))return;
+      if(!el.isConnected||!wanted(el)||el.querySelector('.art:not(.await-art)'))return;
       const cv=document.createElement('canvas');cv.className='art made';cv.setAttribute('aria-hidden','true');cv.width=src.width;cv.height=src.height;cv.getContext('2d').drawImage(src,0,0);
-      el.querySelector('.await-art')?.remove();(el.querySelector('.nm')||el.lastElementChild)?.after(cv);
+      if(CardView.painted)el.querySelector('.await-art')?.remove();(el.querySelector('.nm')||el.lastElementChild)?.after(cv);
     }finally{delete el.dataset.pose;}
   }
   // What comes into view is painted first, a few at a time, so long pages keep scrolling smoothly.
@@ -181,5 +213,5 @@ const GameArt=(()=>{
   const watch=n=>{if(n.nodeType!==1)return;if(n.matches(sel))seen.observe(n);n.querySelectorAll(sel).forEach(e=>seen.observe(e));};
   new MutationObserver(R=>{for(const r of R)r.addedNodes.forEach(watch);}).observe(document.documentElement,{childList:true,subtree:true});
   function setStyle(k){localStorage.setItem(STYLE,k);faces.clear();load().then(I=>{CardView.painted=k!=='web'&&!!I;go(view);});}
-  return {TEAMC,load,of,own,paint,edition,decode,style,setStyle,fresh:()=>faces.clear()};
+  return {TEAMC,load,now:()=>here,of,own,portrait,paint,online,missing,edition,decode,style,setStyle,fresh:()=>faces.clear()};
 })();

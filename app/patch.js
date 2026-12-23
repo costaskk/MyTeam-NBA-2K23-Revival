@@ -99,6 +99,13 @@
     for (let i = 0; i < COUNT; i++) { P[i * 2] = val(raw, i, 'portrait'); P[i * 2 + 1] = val(raw, i, 'portrait2'); }
     return P;
   }
+  // Every named record by player: [record, team, number, face], and the teams' own names. For choosing the version a card shows.
+  function people(iff, pako) {
+    const raw = open(iff, pako).raw, V = {}, T = {}, start = (sections(raw).find(p => u32(raw, p + 8) === 0xe34fad55) + 60) * 8;
+    for (let i = 0; i < COUNT; i++) { const n = key(nameOf(raw, i)); if (n) (V[n] = V[n] || []).push([i, get(raw, at(i) + F.team, 8), get(raw, at(i) + F.jersey, 8), val(raw, i, 'face')]); }
+    for (let t = 0; t < 236; t++) { const x = readTeam(raw, start, t); T[t] = x.city + '|' + x.name; }
+    return { V, T };
+  }
   function build(iff, jobs, pako, opt) {
     const M = (opt && opt.meta) || (typeof META !== 'undefined' ? META : { HZ: [], F: {}, DK: [] });
     const h = open(iff, pako), d = h.raw, src = d.slice(), fb = new DataView(new ArrayBuffer(4)), by = {}, log = [];
@@ -120,6 +127,7 @@
       return ids;
     }
     function far(x,c){
+      if(c.look===x)return -1e6;   // the version that looks like the card (versions.js)
       let t=0;
       for(let z=0;z<33;z++) t+=Math.abs(get(src,at(x)+F.attr+z*8,8)/3+25-c.a[z]);
       return t/33+(c.f && val(src,x,'face')!==c.f?10000:0)+
@@ -284,5 +292,5 @@
     if(matches.size!==1)throw Error(matches.size?'Multiple editions have different moves in this roster.':'No matching player and face in this roster.');
     return [...matches.values()][0];
   }
-  g.Patch = { readTeam: (raw, t) => readTeam(raw, (sections(raw).find(p => u32(raw, p + 8) === 0xe34fad55) + 60) * 8, t), referenceMoves, extras, portraits, build, open, read, slots, close, ids };
+  g.Patch = { readTeam: (raw, t) => readTeam(raw, (sections(raw).find(p => u32(raw, p + 8) === 0xe34fad55) + 60) * 8, t), referenceMoves, extras, portraits, people, build, open, read, slots, close, ids };
 })(typeof window === 'undefined' ? module.exports : window);

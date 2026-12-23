@@ -26,8 +26,12 @@ function picture(url,id,big=false) {
 }
 const pending=new Set(), failed=new Map(), active=new Map();
 let busy=0;
+// When 2KDB turns picture after picture away, leave it alone for five minutes instead of asking for every card.
+let refused=0, restUntil=0;
+const online=src=>src.startsWith('https://img.2kdb.net/');
 function fetchPicture(src) {
   if(active.has(src))return active.get(src);
+  if(online(src) && Date.now()<restUntil)return Promise.resolve(false);
   const img=new Image();
   img.referrerPolicy='no-referrer';
   const work=new Promise(resolve=>{
@@ -35,6 +39,7 @@ function fetchPicture(src) {
       clearTimeout(timer);
       img.onload=img.onerror=null;
       if(!ok){failed.set(src,Date.now()+60000);img.removeAttribute('src');}
+      if(online(src)){if(ok)refused=0;else if(++refused>=8){refused=0;restUntil=Date.now()+300000;}}
       resolve(ok);
     };
     const timer=setTimeout(()=>finish(false),12000);
@@ -63,7 +68,7 @@ async function loadPicture(el){
       if(badge){
         el.className='badge-emblem db-icon';
         el.previousElementSibling?.remove();
-      }else el.className='art';
+      }else{el.className='art';el.parentElement.querySelector('canvas.made')?.remove();}
       viewport.unobserve(el);
       delete el.dataset.picture;
       delete el.dataset.badgeSrc;
@@ -71,6 +76,7 @@ async function loadPicture(el){
     }
     el.removeAttribute('src');
     el.dataset.unavailable='1';
+    if(!badge && typeof GameArt!=='undefined')GameArt.missing(el);
   }finally{if(objectURL)URL.revokeObjectURL(objectURL);}
 }
 function pump(){
@@ -106,15 +112,16 @@ new MutationObserver(records=>{
     r.addedNodes.forEach(n=>observePictures(n,true));
   }
 }).observe(document.documentElement,{childList:true,subtree:true});
-function retryPictures(){
+function retryPictures(again=true){
+  if(again)refused=restUntil=0;
   failed.clear();
   document.querySelectorAll('img[data-unavailable]').forEach(el=>{
     delete el.dataset.unavailable; viewport.unobserve(el); viewport.observe(el);
   });
 }
-window.addEventListener('online',retryPictures);
+window.addEventListener('online',()=>retryPictures());
 document.addEventListener('visibilitychange',()=>{
-  if(!document.hidden && navigator.onLine && [...failed.values()].some(t=>t<=Date.now()))retryPictures();
+  if(!document.hidden && navigator.onLine && [...failed.values()].some(t=>t<=Date.now()))retryPictures(false);
 });
 function badgeImage(i,l,name){
   const src=!view.localBadges&&window.badgeLinks?.[name]||'';   // the installed game's own icon comes first
