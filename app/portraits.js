@@ -97,7 +97,7 @@ const Portraits=(()=>{
   }
   async function present(G,id,manual=false){
     try{
-      if(!showCards()){await api('presentation',{off:true});return;}
+      const show=showCards();   // off: no cards during the game. The loading and result screens still get both lineups.
       const teams=sides(G,id), images={}, made={};
       for(const key of new Set(teams.flat().map(c=>c.id))){
         try{
@@ -106,7 +106,9 @@ const Portraits=(()=>{
           else if(BY[key])made[key]=await thumbnail(await GameArt.paint(BY[key],600));
         }catch{} // A bad import must not block either team.
       }
-      await api('presentation',{id,manual,teams,images,made,names:[G.me.name,G.opp.name]});
+      let match=null; try{match=await Match.info(G);}catch(e){console.warn(e);}
+      await api('presentation',{id,manual,off:manual&&!show,cards:show,teams,images,made,match,names:[G.me.name,G.opp.name]});
+      if(!show)return;
       return teams.map(line=>line.map(c=>c.n));
     }catch{toast('Card overlay unavailable. Restart the updated launcher to enable it.',1);}
   }

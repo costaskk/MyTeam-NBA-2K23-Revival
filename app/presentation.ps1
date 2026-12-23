@@ -171,7 +171,8 @@ function Update-Deck($deck,$status,$now,$pressed,$bounds) {
   if ($script:GamePid -and $script:GamePid -ne $bounds[4]) { Hide-Deck; return }
   $script:GamePid=$bounds[4]
   $cue=$null
-  if (-not $deck.manual) {
+  if ($script:LoaderOn -or $script:StageBusy -eq 'result') { Hide-Deck; return }
+  if (-not $deck.manual -and $deck.cards -ne $false) {
     if ($status.state -eq 'loading' -and ($now-$status.at) -lt 30) { $cue=@{kind='lineup'} }
     if ($status.state -eq 'playing' -and $status.cue -and ($now-$status.cue.at) -lt 6) { $cue=$status.cue }
   }
@@ -180,7 +181,7 @@ function Update-Deck($deck,$status,$now,$pressed,$bounds) {
     $script:CardMuted=$false
     $script:CardCue=$kind
   }
-  if ($pressed) {
+  if ($pressed -and $deck.cards -ne $false) {
     if ($kind -and -not $script:CardMuted -and $script:CardPage -lt 0) {
       $script:CardMuted=$true
       Hide-Deck

@@ -41,6 +41,30 @@ public static class OverlayNative {
     if(!GetClientRect(h,out r)||!ClientToScreen(h,ref p)||r.r<320||r.b<200)return null;
     return new int[]{p.x,p.y,r.r,r.b,(int)pid};
   }
+  [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h,int n);
+  [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] static extern void keybd_event(byte vk,byte scan,uint flags,UIntPtr extra);
+  delegate bool EachWindow(IntPtr h,IntPtr l);
+  [DllImport("user32.dll")] static extern bool EnumWindows(EachWindow f,IntPtr l);
+  [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr h,System.Text.StringBuilder s,int n);
+  [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr h,System.Text.StringBuilder s,int n);
+  // Puts the app's own window in front of the running game, which steps down to the task bar. Same way as auto.ps1.
+  public static bool ToLauncher() {
+    IntPtr found=IntPtr.Zero, game=GetForegroundWindow();
+    EnumWindows(delegate(IntPtr h,IntPtr l){ if(!IsWindowVisible(h))return true; var t=new System.Text.StringBuilder(200); var c=new System.Text.StringBuilder(100); GetWindowText(h,t,200); GetClassName(h,c,100); if(t.ToString().StartsWith("MyTEAM Revival")&&c.ToString().StartsWith("Chrome_WidgetWin")){found=h;return false;} return true; },IntPtr.Zero);
+    if(found==IntPtr.Zero)return false;
+    if(GameBounds()!=null)ShowWindow(game,6);
+    if(IsIconic(found))ShowWindow(found,9);
+    keybd_event(0x12,0x38,0,UIntPtr.Zero); bool ok=SetForegroundWindow(found); keybd_event(0x12,0x38,2,UIntPtr.Zero); return ok;
+  }
+  // A button of any controller, or a key.
+  public static bool Pressed(int button,int key) {
+    if(GetAsyncKeyState(key)<0)return true;
+    for(uint i=0;i<4;i++){ State s; if(GetPad(i,out s)==0&&(s.pad.buttons&button)!=0)return true; }
+    return false;
+  }
   public static bool ToggleRequested, FixRequested;
   public static IntPtr Handle(IntPtr h, int message, IntPtr w, IntPtr l, ref bool handled) {
     if (message == 0x0312 && w.ToInt32() == 7742) { ToggleRequested = true; handled = true; }
@@ -103,6 +127,7 @@ $xaml = @'
 '@
 . (Join-Path $Root 'app\live-hud.ps1')
 . (Join-Path $Root 'app\stage.ps1')
+. (Join-Path $Root 'app\loader.ps1')
 $reader = New-Object System.Xml.XmlNodeReader ([xml]$xaml); $win = [Windows.Markup.XamlReader]::Load($reader)
 $ui = @{}; foreach ($n in 'Frame','Edge','Mark','PillBox','Dot','GameState','Board','Me','Home','HomeS','Clock','Lead','Opp','Away','AwayS','PlateBox','Plate','Idle','TimeBar','TimeFill','SayBox','Recent','Lines','Goals','Objectives','Foot') { $ui[$n] = $win.FindName($n) }
 try { $ui.Mark.Source = [Windows.Media.Imaging.BitmapImage]::new([Uri]::new((Join-Path $Root 'app\art\myteam.png'))) } catch {}
@@ -112,7 +137,9 @@ $White = New-Brush '#FFFFFFFF'; $Soft = New-Brush '#FFA9A0CF'; $Gold = New-Brush
 $StateFile = Join-Path $Save 'overlay_state.json'; $PlaceFile = Join-Path $Save 'overlay_place.json'
 # Windows of this tracker stay out of the pictures the reader takes. The reader is told whether that works on this PC.
 $script:Unseen = $true
-function Hide-FromCapture($h) { if (-not [OverlayNative]::KeepOut($h)) { $script:Unseen = $false }; try { [IO.File]::WriteAllText($StateFile, (@{ pid=$PID; hidden=$script:Unseen } | ConvertTo-Json -Compress)) } catch {} }
+function Hide-FromCapture($h) { if (-not [OverlayNative]::KeepOut($h)) { $script:Unseen = $false }; Save-OverlayState }
+# hold: the game whose result is on screen until the owner leaves it. The reader then does not switch to the app itself.
+function Save-OverlayState { try { [IO.File]::WriteAllText($StateFile, (@{ pid=$PID; hidden=$script:Unseen; hold=[string]$script:Hold } | ConvertTo-Json -Compress)) } catch {} }
 $script:Place = $null; try { if ([IO.File]::Exists($PlaceFile)) { $script:Place = [IO.File]::ReadAllText($PlaceFile) | ConvertFrom-Json } } catch {}
 $script:ChordSince = $null; $script:ChordLatched = $false
 $script:Away = $false      # hidden by the owner until the next game or the shortcut
@@ -149,6 +176,7 @@ $script:FixGame = ''
 function Send-Fix { if (-not $script:FixGame) { return }; try { [IO.File]::WriteAllText((Join-Path $Save 'auto_fix.json'), (@{ id=$script:FixGame; n=0 } | ConvertTo-Json -Compress)) } catch {} }
 # The shortcut goes from the full tracker to the small scoreboard to nothing.
 function Toggle-Tracker {
+  if ($script:LoaderOn) { $script:LoaderOff = $script:LoaderId; Hide-Loader; return }   # the loading screen goes away for this game
   if (-not $win.IsVisible) { $script:Away = $false; $script:Pinned = $true; $script:Compact = $false; $script:Face = ''; Show-Tracker }
   elseif (-not $script:Compact) { $script:Compact = $true; $script:Face = '' }
   else { $script:Away = $true; $script:Pinned = $false; $win.Hide() }
@@ -228,7 +256,7 @@ $padTimer.Add_Tick({
       }
     } catch { break }
   }
-  try { Step-Stage ([OverlayNative]::GameBounds()) } catch { if (-not $script:StageError) { $script:StageError=$true; Add-Content -LiteralPath (Join-Path $Save 'overlay-error.log') -Value ($_ | Out-String) } }
+  try { $area = [OverlayNative]::GameBounds(); Step-Loader $area; Step-Stage $area } catch { if (-not $script:StageError) { $script:StageError=$true; Add-Content -LiteralPath (Join-Path $Save 'overlay-error.log') -Value ($_ | Out-String) } }
   try { Step-Deck $cardsPressed } catch {
     Hide-Deck
     if (-not $script:CardError) {
@@ -279,12 +307,14 @@ function Draw-Tracker {
     # Where Windows cannot keep the tracker out of pictures, it steps aside while the menus are read.
     $script:Aside = -not $script:Unseen -and ($s.state -eq 'reading' -or $s.ct.phase -eq 'buzzer' -or ($s.result -and -not $s.done))
     Set-Hud $v $goals (Get-BothLines $s)
+    $script:StageMode = [string]$c.stage
     if ($c.stage -ne 'off') {
       foreach ($x in (Get-HudMoments $s $c $goals $script:Moments)) {
         if ($x.kind -eq 'result') {
           $x.win = [bool]$s.result.win; $x.home = $s.result.home; $x.away = $s.result.away; $x.sudden = [bool]$s.result.sudden; $x.mode = $s.mode; $x.me = $v.me; $x.opp = $v.opp
           $top = Get-LiveLines $s; $top = $top[0]; $x.star = $(if ($top -and $top.pts) { "$($top.name)   $($top.pts) PTS   $($top.line)" } else { '' })
-          $x.next = $(if ($v.plate) { "Four-pointers counted. NBA 2K23 shows $($s.board.home)-$($s.board.away). " } else { '' }) + 'Reading the box score. MyTEAM Revival opens next with your rewards and closes NBA 2K23 if you like.'
+          $deck = Read-Cached $script:CardSignal; if ($deck.match -and $deck.id -eq $s.id) { $x.fin = $deck.match.fin; $x.title = $deck.match.title; $script:HoldExit = [string]$deck.match.exit; if ($script:Unseen -and -not $s.done) { $x.hold = [string]$s.id } }
+          $x.next = $(if ($v.plate) { "Four-pointers counted. NBA 2K23 shows $($s.board.home)-$($s.board.away). " } else { '' }) + 'Reading the box score. Leave the controller for a moment.'
         }
         if ($x.kind -eq 'four') {
           $row = if ($x.who) { $s.players.($x.who) }; $x.line = @($(if ($row.pts) { "$($row.pts) PTS" }), $(if ([int]$row.fp -gt 1) { "$($row.fp) FOURS" }), "SCORE $($s.home)-$($s.away)" | Where-Object { $_ }) -join '   '
@@ -294,7 +324,7 @@ function Draw-Tracker {
       }
     }
   }
-  if ($script:Aside) { if ($win.IsVisible) { $win.Hide() }; return }
+  if ($script:Aside -or $script:LoaderOn -or $script:StageBusy -eq 'result') { if ($win.IsVisible) { $win.Hide() }; return }
   if ($script:InGame -and -not $script:Away -and -not $win.IsVisible) { if ([OverlayNative]::GameBounds()) { Show-Tracker } }
   elseif (-not $script:InGame -and -not $script:Pinned -and $win.IsVisible) { $win.Hide() }
   # Over other programs the tracker of a running game steps back.
@@ -309,7 +339,7 @@ $tick.Add_Tick({ try { Draw-Tracker } catch {
   }
 } })
 if ($Lib) { return }
-$win.Add_Closed({ $tick.Stop(); $padTimer.Stop(); if ($script:DeckWindow) { $script:DeckWindow.Close() }; if ($script:StageWindow) { $script:StageWindow.Close() }; $win.Dispatcher.BeginInvokeShutdown([Windows.Threading.DispatcherPriority]::Background) })
+$win.Add_Closed({ $tick.Stop(); $padTimer.Stop(); if ($script:DeckWindow) { $script:DeckWindow.Close() }; if ($script:StageWindow) { $script:StageWindow.Close() }; if ($script:LoaderWindow) { $script:LoaderWindow.Close() }; $win.Dispatcher.BeginInvokeShutdown([Windows.Threading.DispatcherPriority]::Background) })
 if ($Standby) { [void]([Windows.Interop.WindowInteropHelper]::new($win)).EnsureHandle() }
 else { Show-Tracker }
 $padTimer.Start()

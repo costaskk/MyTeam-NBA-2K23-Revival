@@ -1,6 +1,6 @@
 # Windows only. Draws the tracker and the stage for made-up games into PNG files and checks that Windows keeps them out of screen pictures.
 # powershell -NoProfile -STA -ExecutionPolicy Bypass -File tools\verify_overlay.ps1 -Out C:\some\folder
-param([Parameter(Mandatory=$true)][string]$Out, [switch]$Live)
+param([Parameter(Mandatory=$true)][string]$Out, [switch]$Live, [string]$Deck = '')
 $ErrorActionPreference = 'Stop'; $Root = Split-Path -Parent $PSScriptRoot; New-Item -ItemType Directory -Force -Path $Out, (Join-Path $Root 'save') | Out-Null
 . (Join-Path $Root 'overlay.ps1') -Root $Root -Standby -Lib
 Add-Type -AssemblyName System.Drawing
@@ -23,6 +23,24 @@ $me = @{ me='Night Shift'; opp='Lakers All-Time'; star='Klay Thompson   11 PTS  
 foreach ($k in 'toast','theirs','sudden','four','win','loss') {
   switch ($k) { 'toast' { [void](Show-Toast @{ tone='gold'; head='OBJECTIVE COMPLETE'; text='Score 80 points across your games' }); Wait-Ui 700 } 'theirs' { [void](Show-Toast @{ tone='bad'; head='THEY HIT A FOUR'; text='LeBron James from behind the four-point line. It is 14-12.' }); Wait-Ui 700 } 'sudden' { [void](Show-Sudden); Wait-Ui 700 } 'four' { [void](Show-Four @{ kind='four'; name='Klay Thompson'; n=2; line='2 four-pointers this game' }); Wait-Ui 900 } 'win' { [void](Show-Final (@{ win=$true; home=20; away=18; sudden=$true; mode='ct' } + $me)); Wait-Ui 3200 } 'loss' { [void](Show-Final (@{ win=$false; home=15; away=21; sudden=$false; mode='ct' } + $me)); Wait-Ui 3200 } }
   Save-View $rootEl 1920 1080 "stage-$k"; Close-Scene; Wait-Ui 500; "stage $k"
+}
+# One result for every kind of mode, then the loading screen with the lineups of -Deck (a saved presentation file).
+$fins = [ordered]@{
+  star3 = '{"kind":"stars","need":[1,6,12],"max":3,"had":1,"note":"Playing for 3 stars on Superstar"}'; star1 = '{"kind":"stars","need":[1,6,12],"max":3,"had":0,"note":"Playing for 3 stars on Superstar"}'; starless = '{"kind":"stars","need":[1,6,12],"max":2,"had":1,"note":"Playing for 2 stars on All-Star"}'
+  bar = '{"kind":"bar","label":"Season Points","from":620,"floor":400,"goal":900,"goalText":"Sapphire tier","win":{"base":200,"per":3,"cap":60},"loss":{"base":80,"plus":40,"per":-2,"cap":40},"note":"Up to 60 more for your grade"}'
+  pips = '{"kind":"pips","label":"Clutch Time run","size":10,"from":4,"marks":[2,3,5,6,8,10],"note":"5 wins: 1 Ascension pick","bad":"1 more loss in a row ends the run."}'; reset = '{"kind":"pips","label":"Clutch Time run","size":10,"from":4,"marks":[2,3,5,6,8,10],"reset":true,"note":"","bad":"Three losses in a row. The run starts over."}' }
+$ends = @{ star3=@(101,88); star1=@(94,91); starless=@(80,97); bar=@(110,99); pips=@(21,17); reset=@(12,18) }
+$act = [Windows.Threading.DispatcherTimer]::new(); $act.Interval = [TimeSpan]::FromMilliseconds(60); $act.Add_Tick({ Step-Acts }); $act.Start()
+foreach ($k in $fins.Keys) {
+  $e = $ends[$k]; [void](Show-Final (@{ win=$e[0] -gt $e[1]; home=$e[0]; away=$e[1]; title='Domination'; fin=(J $fins[$k]) } + $me)); Wait-Ui 4600; (Get-Part 'KeyA').Text = 'Exit and collect my rewards  (Enter)'; Start-Move (Get-Part 'Keys') $Op 0 1 200; Wait-Ui 500
+  Save-View $rootEl 1920 1080 "end-$k"; Close-Scene; Wait-Ui 500; "end $k"
+}
+$act.Stop()
+if ($Deck) {
+  $dk = J ([IO.File]::ReadAllText($Deck)); $dk.match.logos = @('myteam', 'logo4' | ForEach-Object { [Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $Root "app\art\$_.png"))) }); $script:MatchDeck = $dk.id; $script:LoaderWindow = New-LoaderWindow; $lw = $script:LoaderWindow; $lw.Left = -4000; $lw.Top = 0; $lw.Width = 1920; $lw.Height = 1080; $lw.Show(); Set-Loader $dk; Start-Move (Get-LoaderPart 'Root') $Op 0 1 200
+  foreach ($q in @(@(0, 'menu', 'Setting the difficulty.'), @(3, 'loading', 'Both teams are set. Starting the game.'))) { Set-LoaderStep ([pscustomobject]@{ state=$q[1]; msg=$q[2] }); Show-Pair $dk $q[0]; Wait-Ui 2600; Save-View $lw.FindName('Root') 1920 1080 "load-$($q[1])"; "load $($q[1])" }
+  $now = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds(); foreach ($q in @(@('menu', 0, $true), @('loading', 40, $true), @('loading', 200, $false), @('you', 0, $false), @('playing', 0, $false))) { $r = Test-Loader ([pscustomobject]@{ id=$dk.id; state=$q[0]; at=$now - $q[1]; done=$false }) $dk $now; "loader in $($q[0]), $($q[1]) s old: $r $(if ($r -eq $q[2]) { 'ok' } else { 'WRONG' })" }
+  $lw.Close()
 }
 $st.Hide()
 if ($Live) {

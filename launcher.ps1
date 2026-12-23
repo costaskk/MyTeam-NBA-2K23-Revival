@@ -597,7 +597,7 @@ while ($true) {
       'GET /api/auto' { $f = Join-Path $Save 'auto_status.json'; if (Test-Path $f) { Send-Bytes $ctx ([IO.File]::ReadAllBytes($f)) 'application/json; charset=utf-8' } else { Send-Json $ctx @{ id = ''; state = 'none'; done = $true } } }
       'POST /api/auto' {
         # Opens the matchup in the game and reads the result. Runs beside the launcher so this window stays quick.
-        $b = Read-Body $ctx; Stop-Auto; [IO.File]::WriteAllBytes((Join-Path $Save 'auto_job.json'), $b)
+        $b = Read-Body $ctx; Stop-Auto; [IO.File]::WriteAllBytes((Join-Path $Save 'auto_job.json'), $b); [IO.File]::Delete((Join-Path $Save 'overlay_exit.json'))
         $f = Join-Path $Save 'auto_status.json'; if (Test-Path $f) { Remove-Item $f -Force }
         if (-not $NoBrowser) {
           try { Start-Tracker $true } catch { Write-Warning $_ }
@@ -617,6 +617,10 @@ while ($true) {
           if ($deck.manual -and -not $NoBrowser) { Start-Tracker $true }
         }
         Send-Json $ctx @{ok=$true}
+      }
+      'GET /api/exit' {
+        # How the owner left the result screen over the game. Told once.
+        $f = Join-Path $Save 'overlay_exit.json'; $o = @{}; if ([IO.File]::Exists($f)) { try { $o = [IO.File]::ReadAllText($f) | ConvertFrom-Json } catch {}; [IO.File]::Delete($f) }; Send-Json $ctx $o
       }
       'POST /api/four' {
         # The owner says that a basket of the running game was a four-pointer, or was not. The reader picks it up.

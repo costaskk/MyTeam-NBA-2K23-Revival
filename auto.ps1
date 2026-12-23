@@ -272,7 +272,7 @@ function Open-Match($Job) {
   }
   'lost'
 }
-function Skip-Intro($mode) { $t0 = Get-Ms; Wait-Ms 15000; while ((Get-Ms) - $t0 -lt 150000) { if (-not (Test-Game)) { return }; $b = Look-Bug $mode; if ($b) { return }; $v = Look; if ($v -and (Find-Screen $v.W) -in 'other', 'teams') { Press 'go' }; Wait-Ms 4000 } }
+function Skip-Intro($mode) { $t0 = Get-Ms; Wait-Ms 15000; while ((Get-Ms) - $t0 -lt 150000) { if (-not (Test-Game)) { return }; Save-Status; $b = Look-Bug $mode; if ($b) { return }; $v = Look; if ($v -and (Find-Screen $v.W) -in 'other', 'teams') { Press 'go' }; Wait-Ms 4000 } }
 function Read-Head($W, $E) { $a = $E.Number(.135, .030, .200, .085); $h = $E.Number(.236, .030, .294, .085); $q = Get-Text $W .30 .045 .345 .09; $t = $E.Read(.345, .054, .405, .080, $false); if ($t -notmatch '^\d{1,2}(:\d\d|\.\d)$') { $t = Get-Text $W .345 .045 .42 .09 }; @{ away = $a; home = $h; q = $q; t = $t; qn = $E.Read(.308, .054, .336, .080, $false) } }
 $script:Votes = @()   # final score as read from the FINAL board, the menu header and the box score
 function Set-Score($b, [string]$from = '') { $script:St.away = $b.away; $script:St.home = $b.home; if ($b.per) { $script:St.per = $b.per }; if ($b.clk) { $script:St.clk = $b.clk }; if ($from) { $script:Votes += @{ from = $from; k = "$($b.away)-$($b.home)" } } }
@@ -829,7 +829,9 @@ function Save-Status { if ($script:St.state -in 'playing', 'reading') { Read-Sta
 # A sign of life for the launcher: it starts a fresh reader when this stops.
 $script:Beat = 0; function Save-Beat { $script:Beat++; Save-Status; if ($script:Beat % 20 -eq 0) { [GC]::Collect(); [GC]::WaitForPendingFinalizers() }; if ($script:Beat % 150 -eq 0) { Write-Log "alive, $([int]((Get-Process -Id $PID).PrivateMemorySize64 / 1MB)) MB" } }
 # When the result is in, the launcher comes to the front with it and asks whether to close the game.
-function Show-Launcher { try { $g = Get-Game; $w = [Win]::Launcher(); if ($w -eq [IntPtr]::Zero) { Write-Log 'launcher window not found'; return }; $h = [IntPtr]::Zero; if ($g) { $h = $g.MainWindowHandle }; Write-Log "back to the launcher: $([Win]::Raise($w, $h))" } catch { Write-Log "could not switch: $($_.Exception.Message)" } }
+function Test-Held { try { $f = Join-Path $Save 'overlay_state.json'; if (-not (Test-Path $f)) { return $false }; $o = [IO.File]::ReadAllText($f) | ConvertFrom-Json; [bool]($o.hidden -and $o.hold -and $o.hold -eq $script:St.id -and (Get-Process -Id $o.pid -ErrorAction SilentlyContinue)) } catch { $false } }
+# The result screen over the game leads back by itself when the owner leaves it.
+function Show-Launcher { try { if (Test-Held) { Write-Log 'the result screen is up'; return }; $g = Get-Game; $w = [Win]::Launcher(); if ($w -eq [IntPtr]::Zero) { Write-Log 'launcher window not found'; return }; $h = [IntPtr]::Zero; if ($g) { $h = $g.MainWindowHandle }; Write-Log "back to the launcher: $([Win]::Raise($w, $h))" } catch { Write-Log "could not switch: $($_.Exception.Message)" } }
 function Write-Seen([string]$t) { if ($t -ne $script:LastSeen) { $script:LastSeen = $t; Write-Log $t; if ($t -like 'menu *' -or $t -eq 'screen other') { Save-Picture ($t -split ' ')[0] } } }
 function Write-Log2([string]$t) { Write-Log $t }
 # The closing sequence covers the game. The tracker says whether Windows keeps its windows out of screen pictures. If not, reading waits for the end of it.
