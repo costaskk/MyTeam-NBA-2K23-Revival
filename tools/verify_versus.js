@@ -35,7 +35,8 @@ const OUT=process.argv[2];
   await h.click('[data-a=vsstart]');await h.waitForSelector('#live-game');const job=sent[hk][0];ok('the job for the game',job.left!==job.right&&job.foeName&&job.teamName&&job.guest===(h===p?'player_b':'player_a')&&job.me.length===13&&job.opp.length===13,job);
   auto[hk]={state:'you',guest:true,msg:'Invite them in the Steam overlay.',done:false,home:null,away:null,at:Date.now()/1000};await h.waitForSelector('.vs-in');await pic(h,'invite');ok('no link yet',!(await text(g)).includes('Join the game'));
   auto[hk]={...auto[hk],invite:'https://evil.example/remoteplay/1'};await h.waitForTimeout(2600);ok('another link stays here',await h.evaluate(()=>!Versus.now().match.invite));
-  auto[hk]={...auto[hk],invite:LINK};await has(g,'Join the game');ok('the invitation reaches the guest',await g.getAttribute('#vs a.go','href')===LINK);await pic(g,'join');
+  auto[hk]={...auto[hk],invite:'https://store.steampowered.com/steamlink/about'};await h.waitForTimeout(1200);ok('Steam pages that are no invitation stay here',await h.evaluate(()=>!Versus.now().match.invite));
+  auto[hk]={...auto[hk],invite:LINK.replace('s.team/remoteplay','store.steampowered.com/steamlink')};await has(g,'Join the game');ok('the invitation reaches the guest',await g.getAttribute('#vs a.go','href')===LINK);await pic(g,'join');
   auto[hk]={state:'playing',done:false,home:12,away:9,per:'1st',clk:'8:10',players:{},rivals:{},feed:[],at:Date.now()/1000};await has(g,'Game on');await pic(g,'playing');ok('the guest sees that the game is on',true);
   // a reload in the middle
   const mt=await g.evaluate(()=>[S.mt,S.w,S.l]);

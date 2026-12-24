@@ -32,9 +32,10 @@ NBA 2K23's servers closed on 31 December 2024, which removed MyTEAM. The owner (
 - `Patch.build` takes lists for `look` and `team` now. The spare logo file holds one logo, so an own logo shows only for the host.
 - **Auto-player**: `Wait-Guest` in `auto.ps1`. After both teams are set it presses nothing, says who to invite, hands a copied Steam link to the app (`St.invite`) and goes on when the score board appears. The owner starts the game.
 - **Result**: the host's app sends it after its own result page, again until the server has it. The guest confirms, or it stands after ten minutes. The guest is paid once per match (`mtr.vs.paid`).
+- **Steam's link** (v1.7.1): found in Steam's own files and by asking the address: `https://s.team/remoteplay/connect/X` answers with a redirect to `https://store.steampowered.com/steamlink/connect/X`. `steam()` in `versus.js` turns the second form into the first, the only one the service takes.
 - The website leaves the mode out.
 - **Tests**: `python tools/verify_profile.py` (rules), `node tools/verify_versus.js` (two apps), `tools/simgame.ps1 -Mode guest`, `node tools/verify_twoteams.js <roster>` (a real roster file, in memory).
-- **Not yet tried**: two real PCs, the exact form of Steam's invitation link, and how the team menu shows two controllers.
+- **Not yet tried**: two real PCs and how the team menu shows two controllers.
 
 ## Added 23 December 2026: cursor, sounds, shortcuts (v1.6.1)
 - **Cursor** (`app/gamepad.js`): the board preview on the page is `inert`. A turned card used to leave the list of targets, and the cursor fell back to the first card. Now `.ac.lift` keeps it, and `current()` moves to the nearest card. `data-start` marks where a screen begins.

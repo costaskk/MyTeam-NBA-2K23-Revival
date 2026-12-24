@@ -232,7 +232,7 @@ function Step-Settings($Job, $s, $v) {
 function Test-Lineup($W, $Names, $x0=.60, $x1=.78) { $hit = 0; $seen = @($W | Where-Object { $_.x -gt $x0 -and $_.x -lt $x1 -and $_.y -gt .41 -and $_.y -lt .80 } | ForEach-Object { Get-Plain $_.t }); foreach ($n in @($Names)[0..4]) { $l = Get-Plain ($n -split ' ', 2)[-1]; $f = Get-Plain ($n -split ' ', 2)[0]; foreach ($q in $seen) { if ($q.Length -gt 2 -and ((Get-Edit $q $l) -le [math]::Floor($l.Length * .34) -or $q -eq $f)) { $hit++; break } } }; $hit }
 # Head to Head: both teams are set, now a second person joins over Steam. No key is pressed from here on, because only the
 # owner can see whether the other controller has arrived and sits on the away side. The game starts when the owner presses start.
-$InviteForm = 'https://(?:s\.team|store\.steampowered\.com|steamcommunity\.com)/(?:[a-z]+/){0,2}remoteplay[/?][A-Za-z0-9/?=&%._~:+-]+'
+$InviteForm = 'https://(?:(?:s\.team|store\.steampowered\.com|steamcommunity\.com)/(?:[a-z]+/){0,2}remoteplay[/?]|store\.steampowered\.com/(?:[a-z]+/)?steamlink/connect/)[A-Za-z0-9/?=&%._~:+-]+'
 function Wait-Guest($Job) {
   $t0 = Get-Ms; $old = Get-Clip; $here = 0; $script:St.guest = $true
   try {

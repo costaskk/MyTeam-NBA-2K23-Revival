@@ -8,6 +8,8 @@ const Versus = (() => {
   const get = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, put = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch { } };
   // The forms of Steam's own Remote Play invitations. The server refuses everything else too.
   const LINK = /^https:\/\/(s\.team|store\.steampowered\.com|steamcommunity\.com)\/([a-z]+\/){0,2}remoteplay[\/?][A-Za-z0-9\/?=&%._~:+-]+$/i, isLink = u => typeof u === 'string' && u.length <= 400 && LINK.test(u);
+  // Steam forwards s.team/remoteplay/connect/... to store.steampowered.com/steamlink/connect/... with the same ending. The service knows the first form.
+  const steam = u => String(u || '').trim().replace(/^https:\/\/store\.steampowered\.com\/(?:[a-z]+\/)?steamlink\/connect\//i, 'https://s.team/remoteplay/connect/');
   let X = null, bad = '', busy = '', timer = 0, seenAt = 0, shown = '', board = null, wrote = null, failed = '', sent = '';
 
   // ---------- the two teams, the same on both PCs ----------
@@ -94,10 +96,10 @@ const Versus = (() => {
   // ---------- the running game and its result ----------
   // From the reader of the host's game: the link copied in the Steam overlay, and that the game is on.
   function heard(G, s) {
-    if (!X || !X.match || X.match.id !== G.m.id) return; if (isLink(s.invite) && s.invite !== X.match.invite && s.invite !== sent) { sent = s.invite; act('invite', { url: s.invite }).catch(() => { sent = ''; }); }
+    if (!X || !X.match || X.match.id !== G.m.id) return; const url = steam(s.invite); if (isLink(url) && url !== X.match.invite && url !== sent) { sent = url; act('invite', { url }).catch(() => { sent = ''; }); }
     if (s.state === 'playing' && s.home !== null && s.home !== undefined && X.match.state === 'setup' && sent !== 'on') { sent = 'on'; act('playing').catch(() => { sent = ''; }); }
   }
-  const strip = () => { const M = X && X.match; return M ? `<div class="vs-in"><p>${M.invite ? `<b class="ok">The invitation is with ${esc(M.foe.handle)}.</b>` : `In NBA 2K23 press <kbd>Shift</kbd> + <kbd>Tab</kbd>, open your Steam friends list and copy the link of <b>Remote Play Together</b>, or invite ${esc(M.foe.handle)} there. A copied link is passed on by itself.`}</p><button data-a="vspaste">Paste the link here</button></div>` : ''; };
+  const strip = () => { const M = X && X.match; return M ? `<div class="vs-in"><p>${M.invite ? `<b class="ok">The invitation is with ${esc(M.foe.handle)}.</b>` : `In NBA 2K23 press <kbd>Shift</kbd> + <kbd>Tab</kbd>, open your friends list and find <b>Remote Play Together</b> at the top. Choose <b>Invite a Guest</b>, then <b>Copy Link</b>. The app passes the copied link on by itself. If you are Steam friends, you can also invite ${esc(M.foe.handle)} there.`}</p><button data-a="vspaste">Paste the link here</button></div>` : ''; };
   const num0 = v => Math.max(0, Math.min(250, parseInt(v) || 0)), shot = v => /^\d{1,3}-\d{1,3}$/.test(v) ? v : '0-0';
   const lines = L => (Array.isArray(L) ? L : []).filter(x => x && typeof x === 'object').slice(0, 15).map(x => ({ n: String(x.n || '').slice(0, 30), min: num0(x.min), pts: num0(x.pts), reb: num0(x.reb), ast: num0(x.ast), stl: num0(x.stl), blk: num0(x.blk), fg: shot(x.fg), tp: shot(x.tp) }));
   function finished(G, a, b, real) {
@@ -156,7 +158,7 @@ const Versus = (() => {
   Object.assign(A, {
     vsfind: () => run(() => join()), vsroom: () => run(() => join('new')), vsout: () => run(() => act('unqueue')), vsready: () => run(() => act('ready')), vsswap: () => run(() => act('swap')), vswrite: e => write(e.dataset.k), vsstart: () => start(), vsclose: () => start(1),
     vscopy: () => navigator.clipboard.writeText(X.queue.code).then(() => toast('Code copied.')).catch(() => toast('Copying did not work. The code is ' + X.queue.code + '.')),
-    vspaste: async () => { try { const t = (await navigator.clipboard.readText()).trim(); if (!isLink(t)) throw new Error('versus_link_invalid'); await act('invite', { url: t }); toast('Invitation sent.'); } catch (e) { toast(word(e), 1); } },
+    vspaste: async () => { try { const t = steam(await navigator.clipboard.readText()); if (!isLink(t)) throw new Error('versus_link_invalid'); await act('invite', { url: t }); toast('Invitation sent.'); } catch (e) { toast(word(e), 1); } },
     vsscore: () => manual(game(match()), 'Enter the result of your game.'), vsyes: () => run(() => act('confirm')), vsno: () => { modal('<h2>Report a wrong score?</h2><p>The game then counts for nobody.</p><div class="row mt"><button class="go" data-a="vsno2">Yes, the score is wrong</button><button data-a="close">Back</button></div>'); }, vsno2: () => { $('#modal').hidden = true; run(() => act('dispute')); },
     vsleave: () => { const on = X.match.state === 'playing' && !X.match.friendly; if (X.match.state === 'found') return run(() => act('leave')); modal(`<h2>Leave this match?</h2><p>${on ? 'The game has started. Leaving now is noted on your profile.' : 'Your opponent goes back to the lobby.'}</p><div class="row mt"><button data-a="vsleave2">Leave</button><button class="go" data-a="close">Stay</button></div>`); }, vsleave2: () => { $('#modal').hidden = true; run(() => act('leave')); },
     vsnext: () => run(async () => { board = null; await act('close'); MTCloud.call('versus_board').then(b => { board = b; draw(); }).catch(() => { }); })
