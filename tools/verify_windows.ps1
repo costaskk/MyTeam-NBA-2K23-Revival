@@ -65,6 +65,11 @@ try {
       $r = Ask $port 'api/game' (@{ game = $Temp } | ConvertTo-Json) | ConvertFrom-Json; Ok 'a wrong folder is refused in words' (-not $r.ok -and $r.error)
       $r = Ask $port 'api/game' (@{ game = $lib } | ConvertTo-Json) | ConvertFrom-Json; Ok 'and the right one accepted again' $r.ok
     }
+    if ($c -eq 'de-DE') {
+      try { [void](Ask $port 'api/overlay' '{}') } catch { Ok 'the tracker is asked for' $false $_.Exception.Message }
+      $t = [DateTime]::Now.AddSeconds(25); $o = $null; while (-not $o -and [DateTime]::Now -lt $t) { Start-Sleep -Milliseconds 700; $o = Get-Process -Name powershell -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -eq 'MyTEAM Game Tracker' } | Select-Object -First 1 }
+      Start-Sleep 2; if ($o) { $script:Mine += $o }; $e = "$app\save\overlay-error.log"; Ok 'the tracker window opens without errors' ($o -and -not $o.HasExited -and -not (Test-Path -LiteralPath $e)) "$(if (Test-Path -LiteralPath $e) { [IO.File]::ReadAllText($e) })"
+    }
     try { [void](Ask $port 'api/quit' '{}') } catch {}; Ok "$c`: closes" ($p.WaitForExit(20000))
   }
   # Another program on the port: the app has to take the next one and not hand the owner a stranger's page.
@@ -75,7 +80,7 @@ try {
 
   # ---------- 4. reading the screen: a drawn menu, a pause screen and a scoreboard on many screen shapes ----------
   $src = [IO.File]::ReadAllText("$app\auto.ps1"); $cut = $src.IndexOf("if (`$Role -eq 'stats') {"); if ($cut -lt 0) { throw 'auto.ps1 has changed' }
-  $rig = [IO.Path]::Combine($Temp, 'rig'); [void][IO.Directory]::CreateDirectory("$rig\save"); . ([scriptblock]::Create($src.Substring(0, $cut))) -Root $rig
+  $rig = [IO.Path]::Combine($Temp, 'rig'); [void][IO.Directory]::CreateDirectory("$rig\save"); [IO.File]::WriteAllText("$app\auto-part.ps1", $src.Substring(0, $cut)); . "$app\auto-part.ps1" -Root $rig
   Ok 'Windows reads text here' $Ocr "$(if ($Ocr) { $Ocr.RecognizerLanguage.LanguageTag })"
   function Get-Game { [pscustomobject]@{ Id = 1 } }; function Test-Front($g) { $true }; function Get-Pic($g) { $script:Now.Clone() }
   function New-Pic([int]$W, [int]$H, [string]$What, [string]$Place) {
