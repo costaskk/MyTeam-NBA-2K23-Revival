@@ -915,9 +915,23 @@ function Get-Pic($g) { [Win]::Shot([Win]::Front($g.Id)) }
 function Get-Shot([string]$k = 'menu') { $g = Get-Game; if (-not $g) { return $null }; if (-not (Test-Front $g)) { if ($script:St.state -in 'boot', 'start' -and $script:Nudge++ -in 6, 14, 24) { [void][Win]::SetForegroundWindow($g.MainWindowHandle) }; return $null }; try { $b = Get-Pic $g; if (-not $b) { return $null }; $v = Get-View $k $b.Width $b.Height; if ($v[2] -ge 1 -and $v[3] -ge 1) { return $b }; try { [Win]::Part($b, $v[0], $v[1], ($v[0] + $v[2]), ($v[1] + $v[3]), 1) } finally { $b.Dispose() } } catch { $null } }
 function Look { $b = Get-Shot; if (-not $b) { return $null }; if ($script:Bmp) { $script:Bmp.Dispose() }; $script:Bmp = $b; $e = [Eye]::new([Win]::Raw($b), $b.Width, $b.Height); if ($e.Mean() -lt 2) { $script:Dark++; if ($script:Dark -eq 40) { Write-Log 'only black pictures'; Say $script:St.state 'I only get black pictures of the game. In the video settings of NBA 2K23 set Window Mode to Borderless.' }; return $null }; $script:Dark = 0; try { $w = @(Read-Words $b 0 0 1 1) } catch { Write-Log "reading failed: $($_.Exception.GetBaseException().Message)"; return $null }; if ($script:Views.menu.list.Count -gt 1) { Step-View 'menu' ((Find-Screen $w) -ne 'other' -or [bool](Find-Blacktop $w $e)) }; @{ W = $w; E = $e } }
 function Look-Bug($mode) { $r = Look-Bug2 $mode; if ($script:Views.play.list.Count -gt 1 -and $script:Shot) { Step-View 'play' ($null -ne $r); $script:St.view = Get-View 'play' ([int]($script:Views.play.size -split '/')[0]) ([int]($script:Views.play.size -split '/')[1]) }; $r }
+# Windows can skip a short number that stands alone, depending on its size. When the board is there but a score is not, each row is read by itself, larger and smaller.
+function Read-Rows($b) {
+  $out = @(); foreach ($y in .812, .862) { $n = ''
+    foreach ($tall in 64, 96, 44) {
+      $z = $null; $c = $null; try {
+        $z = [Win]::Part($b, .842, $y, .955, ($y + .046), 1); $w = [int]($z.Width * $tall / $z.Height); $c = New-Object Drawing.Bitmap ($w * 2 + 90), ($tall + 60), ([Drawing.Imaging.PixelFormat]::Format32bppArgb)
+        $g = [Drawing.Graphics]::FromImage($c); $g.Clear($z.GetPixel(1, 1)); $g.InterpolationMode = 'HighQualityBicubic'; $g.DrawImage($z, 30, 30, $w, $tall); $g.DrawImage($z, ($w + 60), 30, $w, $tall); $g.Dispose()
+        $l = (@(Read-Words $c 0 0 1 1 | Sort-Object { $_.x } | ForEach-Object { $_.t }) -join ' ').ToUpperInvariant(); if ($l -match '^\s*([A-Z0-9]{2,4})\s+([0-9OQIL|SBZ]{1,3})\s+\S{2,4}\s+(\S{1,3})\s*$' -and (Get-Fix $Matches[2]) -and (Get-Fix $Matches[2]) -eq (Get-Fix $Matches[3])) { $n = Get-Fix $Matches[2] }
+      } catch {} finally { if ($z) { $z.Dispose() }; if ($c) { $c.Dispose() } }
+      if ($n) { break }
+    }
+    if (-not $n) { return $null }; $out += [int]$n }
+  ,$out
+}
 function Look-Bug2($mode) { $b = Get-Shot 'play'; $script:Shot = [bool]$b; if (-not $b) { return $null }; if ($mode -eq 'tt') { $p = [Win]::Part($b, .70, .78, .98, .96, 3); try { return Read-BtBug @(Read-Words $p .70 .78 .28 .18) } catch { return $null } finally { $p.Dispose(); $b.Dispose() } };
   $p = [Win]::Part($b, .80, .72, .97, .96, 2); $o = $null
-  try { $o = [Win]::Part($b, .80, .72, .97, .96, 1); $e = [Eye]::new([Win]::Raw($o), $o.Width, $o.Height); $e.Full = $b.Height; Read-Bug @(Read-Words $p .80 .72 .17 .24) $e } catch { $null } finally { $p.Dispose(); if ($o) { $o.Dispose() }; $b.Dispose() } }
+  try { $o = [Win]::Part($b, .80, .72, .97, .96, 1); $e = [Eye]::new([Win]::Raw($o), $o.Width, $o.Height); $e.Full = $b.Height; $w = @(Read-Words $p .80 .72 .17 .24); $r = Read-Bug $w $e; if (-not $r -and (Get-Text $w .81 .90 .92 .96) -match '(1ST|2ND|3RD|4TH|\dOT|\bOT\b)\s+(\d{1,2}[:.]\d{1,2})') { $per = $Matches[1]; $clk = $Matches[2] -replace '\.(\d\d)$', ':$1'; $two = Read-Rows $b; if ($two) { $r = @{ away = $two[0]; home = $two[1]; per = $per; clk = $clk } } }; $r } catch { $null } finally { $p.Dispose(); if ($o) { $o.Dispose() }; $b.Dispose() } }
 
 if ($Role -eq 'stats') {
   try { . (Join-Path $Root 'app\live-stats.ps1'); if ((Test-Path -LiteralPath $LogFile) -and (Get-Item -LiteralPath $LogFile).Length -gt 300KB) { Remove-Item -LiteralPath $LogFile -Force }; function Save-Status {}; if ($Ocr) { Start-StatsLoop (Get-Content -LiteralPath (Join-Path $Save 'auto_job.json') -Raw -Encoding UTF8 | ConvertFrom-Json) $Parent } } catch { Write-Log "stopped: $($_.Exception.GetBaseException().Message) at line $($_.InvocationInfo.ScriptLineNumber)" }
