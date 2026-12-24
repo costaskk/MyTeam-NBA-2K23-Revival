@@ -214,7 +214,7 @@ function Get-Slot {
 }
 $Orig = Join-Path $Bak 'roster_original.iff'   # captured from this PC's game on first use; never shipped
 function Get-OriginalRoster {
-  if (Test-Path $Orig) { return [IO.File]::ReadAllBytes($Orig) }
+  if (Test-Path -LiteralPath $Orig) { return [IO.File]::ReadAllBytes($Orig) }
   $s = Get-Slot; if (-not $s) { throw $script:SlotError }
   $b = $s.Read(); [RosterSlot]::Check($b, $s.Length)
   [IO.File]::WriteAllBytes($Orig, $b)
@@ -222,21 +222,21 @@ function Get-OriginalRoster {
 }
 # ---- Extra faces: app\faces\*.iff go into face slots that no roster, coach or card uses. Originals are kept in backup\faces ----
 $FaceDir = Join-Path $App 'faces'; $FaceBak = Join-Path $Bak 'faces'; $script:FaceSlots = @{}
-function Get-Faces { if (Test-Path $FaceDir) { @(Get-ChildItem $FaceDir -Filter '*.iff') } else { @() } }
+function Get-Faces { if (Test-Path -LiteralPath $FaceDir) { @(Get-ChildItem -LiteralPath $FaceDir -Filter '*.iff') } else { @() } }
 function Get-FaceSlot($name) { if (-not $script:FaceSlots[$name]) { $script:FaceSlots[$name] = [RosterSlot]::Locate($Cfg.game, $name) }; $script:FaceSlots[$name] }
 function Test-Faces { $n = 0; $l = Get-Faces; foreach ($f in $l) { if ([RosterSlot]::Same((Get-FaceSlot $f.Name).Read(), [IO.File]::ReadAllBytes($f.FullName))) { $n++ } }; @{ installed = $n; total = @($l).Count } }
 function Set-Faces([bool]$on) {
   if (Test-Running) { throw 'Close NBA 2K23 first.' }
-  if (-not (Test-Path $FaceBak)) { New-Item -ItemType Directory $FaceBak | Out-Null }
+  if (-not (Test-Path -LiteralPath $FaceBak)) { New-Item -ItemType Directory $FaceBak | Out-Null }
   foreach ($f in Get-Faces) {
     $s = Get-FaceSlot $f.Name; $b = Join-Path $FaceBak $f.Name; $new = [IO.File]::ReadAllBytes($f.FullName); $now = $s.Read()
     if ($on) {
       if ([RosterSlot]::Same($now, $new)) { continue }
       if ($new.Length -ne $s.Length) { throw "$($f.Name) does not match this version of the game." }
-      if (-not (Test-Path $b)) { [IO.File]::WriteAllBytes($b, $now); if (-not [RosterSlot]::Same($now, [IO.File]::ReadAllBytes($b))) { throw 'The backup could not be written.' } }
+      if (-not (Test-Path -LiteralPath $b)) { [IO.File]::WriteAllBytes($b, $now); if (-not [RosterSlot]::Same($now, [IO.File]::ReadAllBytes($b))) { throw 'The backup could not be written.' } }
       elseif (-not [RosterSlot]::Same($now, [IO.File]::ReadAllBytes($b))) { throw "$($f.Name) was changed by something else, so it was left alone. Use Remove extra faces in Settings first." }
       $s.Put($new)
-    } elseif (Test-Path $b) { $old = [IO.File]::ReadAllBytes($b); if (-not [RosterSlot]::Same($now, $old)) { $s.Put($old) } }
+    } elseif (Test-Path -LiteralPath $b) { $old = [IO.File]::ReadAllBytes($b); if (-not [RosterSlot]::Same($now, $old)) { $s.Put($old) } }
   }
 }
 # ---- Game ball: another ball of the game is put into the slot of the official one. The original is kept in backup\ball ----
@@ -267,7 +267,7 @@ function Get-Ball($target) {
     $len = Get-ZipEnd $original
     if (-not [RosterSlot]::Same($now,$original)) {
       $cur = ''
-      if ((Test-Path $target.last) -and (Test-Path $target.name) -and [RosterSlot]::Same($now,[IO.File]::ReadAllBytes($target.last))) {
+      if ((Test-Path -LiteralPath $target.last) -and (Test-Path -LiteralPath $target.name) -and [RosterSlot]::Same($now,[IO.File]::ReadAllBytes($target.last))) {
         $cur = [IO.File]::ReadAllText($target.name).Trim()
       }
     }
@@ -282,7 +282,7 @@ function Set-Ball($target, $name, [byte[]]$b) {
   $slot = $target.slot
   if ($b.Length -ne $slot.Length -or (Get-ZipEnd $b) -ne $info.len) { throw "Unexpected $($target.what) length." }
   $before = $slot.Read()
-  if (-not (Test-Path $target.orig)) {
+  if (-not (Test-Path -LiteralPath $target.orig)) {
     New-Item -ItemType Directory -Force -Path $target.dir | Out-Null
     [IO.File]::WriteAllBytes($target.orig,$before)
     if (-not [RosterSlot]::Same($before,[IO.File]::ReadAllBytes($target.orig))) { throw "Backup of the $($target.what) failed." }
@@ -297,7 +297,7 @@ function Reset-Ball {
   if (Test-Running) { throw 'Close NBA 2K23 first.' }
   foreach ($key in $BallTargets) {
     $target = Get-BallTarget $key
-    if (-not (Test-Path $target.orig)) { continue }
+    if (-not (Test-Path -LiteralPath $target.orig)) { continue }
     $info = Get-Ball $target
     if (-not $info.cur) { throw "Another mod changed $key. That file was left alone." }
     $original = [IO.File]::ReadAllBytes($target.orig)
@@ -315,7 +315,7 @@ function Start-Tracker([bool]$standby, [bool]$toggle = $false) {
   if ($standby) { $params += '-Standby' }
   $script:Overlay = Start-Process powershell.exe -WindowStyle Hidden -PassThru -ArgumentList $params
 }
-function Stop-Auto { if ($script:Auto -and -not $script:Auto.HasExited) { $f = Join-Path $Save 'auto_stop'; [IO.File]::WriteAllText($f, 'stop'); if (-not $script:Auto.WaitForExit(6000)) { try { $script:Auto.Kill() } catch {} } ; if (Test-Path $f) { Remove-Item $f -Force } } }
+function Stop-Auto { if ($script:Auto -and -not $script:Auto.HasExited) { $f = Join-Path $Save 'auto_stop'; [IO.File]::WriteAllText($f, 'stop'); if (-not $script:Auto.WaitForExit(6000)) { try { $script:Auto.Kill() } catch {} } ; if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f -Force } } }
 function Test-Running { [bool](Get-Process -Name 'NBA2K23' -ErrorAction SilentlyContinue) }
 
 $types = @{ '.html'='text/html; charset=utf-8'; '.js'='text/javascript; charset=utf-8'; '.css'='text/css; charset=utf-8'; '.png'='image/png'; '.jpg'='image/jpeg'; '.webp'='image/webp'; '.ogg'='audio/ogg'; '.json'='application/json' }
@@ -551,20 +551,20 @@ while ($true) {
       }
       'GET /api/state' {
         $f = Join-Path $Save 'collection.json'
-        if (Test-Path $f) { Send-Bytes $ctx ([IO.File]::ReadAllBytes($f)) 'application/json' } else { Send-Json $ctx @{ empty = $true } }
+        if (Test-Path -LiteralPath $f) { Send-Bytes $ctx ([IO.File]::ReadAllBytes($f)) 'application/json' } else { Send-Json $ctx @{ empty = $true } }
       }
       'POST /api/state' {
         $b = Read-Body $ctx; $f = Join-Path $Save 'collection.json'
         if ($b.Length -lt 10) { throw 'empty save refused' }
         $t = "$f.tmp"; [IO.File]::WriteAllBytes($t, $b)
         $day = Join-Path $Save ('backup_' + (Get-Date -Format 'yyyy-MM-dd') + '.json')
-        if ((Test-Path $f) -and -not (Test-Path $day)) { Copy-Item $f $day }
-        Move-Item -Force $t $f
+        if ((Test-Path -LiteralPath $f) -and -not (Test-Path -LiteralPath $day)) { Copy-Item -LiteralPath $f -Destination $day }
+        Move-Item -Force -LiteralPath $t -Destination $f
         Send-Json $ctx @{ ok = $true }
       }
       'GET /api/cache' {
         $f = Join-Path $Save '2kdb_cache.json'
-        if (Test-Path $f) { Send-Bytes $ctx ([IO.File]::ReadAllBytes($f)) 'application/json' } else { Send-Json $ctx @{ empty = $true } }
+        if (Test-Path -LiteralPath $f) { Send-Bytes $ctx ([IO.File]::ReadAllBytes($f)) 'application/json' } else { Send-Json $ctx @{ empty = $true } }
       }
       'POST /api/cache' {
         $b = Read-Body $ctx; if ($b.Length -lt 10) { throw 'empty cache refused' }
@@ -584,7 +584,7 @@ while ($true) {
         if ($p -notmatch "^/(player/\d{5,9}|collections/23/[A-Za-z0-9_%'.()!*~-]+/[A-Za-z0-9_%'.()!*~-]+)$") { throw 'page not allowed' }
         $wait = 1200 - ((Get-Date) - $script:LastWeb).TotalMilliseconds
         if ($wait -gt 0) { Start-Sleep -Milliseconds ([int]$wait) }
-        if ($readerPython -and (Test-Path $readerPath) -and $p -match '^/player/(23[0-9]{3,7})$') {
+        if ($readerPython -and (Test-Path -LiteralPath $readerPath) -and $p -match '^/player/(23[0-9]{3,7})$') {
           $script:LastWeb = Get-Date
           $page = Read-PublicCard $Matches[1]
           if ($page) { Send-Bytes $ctx $page 'text/plain; charset=utf-8'; continue }
@@ -602,7 +602,7 @@ while ($true) {
           }
         } finally { $script:LastWeb = Get-Date }
         if ($why) {
-          try { Add-Content -Path (Join-Path $Save '2kdb_log.txt') -Value "$(Get-Date -Format s) $p $why" } catch {}
+          try { Add-Content -LiteralPath (Join-Path $Save '2kdb_log.txt') -Value "$(Get-Date -Format s) $p $why" } catch {}
           Send-Json $ctx @{ error = $why } 502; continue
         }
         Send-Bytes $ctx $ms.ToArray() 'text/plain; charset=utf-8'
@@ -653,7 +653,7 @@ while ($true) {
       'GET /api/check' { $s = Get-Slot; Send-Json $ctx @{ port = $Port; checks = (Get-PcCheck $Cfg.game $Root $s $script:SlotError) } }
       'POST /api/game' {
         $p = [Text.Encoding]::UTF8.GetString((Read-Body $ctx)); $p = [string]($p | ConvertFrom-Json).game; $Cfg.game = $(if ($p.Trim()) { Get-GameDir $p } else { Find-Game }); $script:Slot = $null; $script:SlotError = ''; $script:ArtFiles = @{}; $script:FaceSlots = @{}
-        $Cfg | ConvertTo-Json | Set-Content $CfgFile -Encoding UTF8
+        $Cfg | ConvertTo-Json | Set-Content -LiteralPath $CfgFile -Encoding UTF8
         $ok = [bool](Get-Slot); Send-Json $ctx @{ ok = $ok; error = $(if ($ok) { '' } elseif ($Cfg.game) { $script:SlotError } else { 'Steam has no NBA 2K23 on this PC. Choose the folder that contains manifest and 0A.' }); game = $Cfg.game }
       }
       'GET /api/roster' { Send-Bytes $ctx (Get-OriginalRoster) 'application/octet-stream' }
@@ -688,7 +688,7 @@ while ($true) {
         $now = $s.Read(); $mine = Join-Path $Bak 'last_written.iff'
         $original = Get-OriginalRoster
         $known = [RosterSlot]::Same($now, $original)
-        if (-not $known -and (Test-Path $mine)) { $known = [RosterSlot]::Same($now, [IO.File]::ReadAllBytes($mine)) }
+        if (-not $known -and (Test-Path -LiteralPath $mine)) { $known = [RosterSlot]::Same($now, [IO.File]::ReadAllBytes($mine)) }
         if (-not $known) { throw 'The game roster was changed by something else, so it was left alone. Use Restore in Settings first.' }
         [RosterSlot]::Check($b, $s.Length)
         [IO.File]::WriteAllBytes($mine, $b); $s.Write($b)
@@ -699,11 +699,11 @@ while ($true) {
         $s = Get-Slot; if (-not $s) { throw $script:SlotError }
         $s.Write((Get-OriginalRoster)); try { $null = Clear-Portraits @() } catch {}; Send-Json $ctx @{ ok = $true }
       }
-      'GET /api/auto' { $f = Join-Path $Save 'auto_status.json'; if (Test-Path $f) { Send-Bytes $ctx ([IO.File]::ReadAllBytes($f)) 'application/json; charset=utf-8' } else { Send-Json $ctx @{ id = ''; state = 'none'; done = $true } } }
+      'GET /api/auto' { $f = Join-Path $Save 'auto_status.json'; if (Test-Path -LiteralPath $f) { Send-Bytes $ctx ([IO.File]::ReadAllBytes($f)) 'application/json; charset=utf-8' } else { Send-Json $ctx @{ id = ''; state = 'none'; done = $true } } }
       'POST /api/auto' {
         # Opens the matchup in the game and reads the result. Runs beside the launcher so this window stays quick.
         $b = Read-Body $ctx; Stop-Auto; [IO.File]::WriteAllBytes((Join-Path $Save 'auto_job.json'), $b); [IO.File]::Delete((Join-Path $Save 'overlay_exit.json'))
-        $f = Join-Path $Save 'auto_status.json'; if (Test-Path $f) { Remove-Item $f -Force }
+        $f = Join-Path $Save 'auto_status.json'; if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f -Force }
         if (-not $NoBrowser) {
           try { Start-Tracker $true } catch { Write-Warning $_ }
           $script:Auto = Start-Process powershell.exe -WindowStyle Hidden -PassThru -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"' + (Join-Path $Root 'auto.ps1') + '"'), '-Root', ('"' + $Root + '"') }
@@ -758,7 +758,7 @@ while ($true) {
         if ($n -notmatch '^[a-z0-9_]{3,60}$') { throw 'Unknown ball.' }
         $source = Join-Path $BallBak "ball_gameplay_official_$n.iff"
         if ($n -in $BallTargets) { $source = (Get-BallTarget $n).orig }
-        if (Test-Path $source) { $bytes = [IO.File]::ReadAllBytes($source) }
+        if (Test-Path -LiteralPath $source) { $bytes = [IO.File]::ReadAllBytes($source) }
         else { $bytes = [RosterSlot]::Locate($Cfg.game, "ball_gameplay_official_$n.iff").Read() }
         Send-Bytes $ctx $bytes 'application/octet-stream'
       }
@@ -797,7 +797,7 @@ while ($true) {
         if ($path -eq '/') { $path = '/index.html' }
         $f = [IO.Path]::GetFullPath((Join-Path $App ([Uri]::UnescapeDataString($path).TrimStart('/'))))
         $base = [IO.Path]::GetFullPath($App) + [IO.Path]::DirectorySeparatorChar
-        if ($f.StartsWith($base) -and (Test-Path $f -PathType Leaf)) {
+        if ($f.StartsWith($base) -and (Test-Path -LiteralPath $f -PathType Leaf)) {
           $ty = $types[[IO.Path]::GetExtension($f).ToLower()]; if (-not $ty) { $ty = 'application/octet-stream' }
           Send-File $ctx $f $ty
         } else { Send-Json $ctx @{ error = 'not found' } 404 }

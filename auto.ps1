@@ -146,10 +146,10 @@ function Read-Box($W, $E) {
 # The game lists a few players surname first (Yao Ming is "Ming Yao", "M. Yao"), so every name is also tried the other way round.
 function Get-Swap([string]$n) { $i = $n.IndexOf(' '); if ($i -gt 0) { $n.Substring($i + 1) + ' ' + $n.Substring(0, $i) } else { $n } }
 function Find-Name([string]$s, $Names) { $q = Get-Plain $s; $best = ''; $bd = 9; foreach ($turn in 0, 1) { foreach ($n in $Names) { $f = $n; if ($turn) { $f = Get-Swap $n }; $i = $f.IndexOf(' '); $a = $f; if ($i -gt 0) { $a = $f.Substring(0, 1) + $f.Substring($i) }; $a = Get-Plain $a; $d = (Get-Edit $q $a) / [math]::Max(1, $a.Length); if ($d -lt $bd) { $bd = $d; $best = $n } } }; if ($bd -le .4) { $best } else { '' } }
-$Shapes = Join-Path (Split-Path -Parent $MyInvocation.MyCommand.Path) 'app\digits.txt'; if (-not (Test-Path $Shapes)) { $Shapes = $Shapes -replace '\\', '/' }
-if (Test-Path $Shapes) { foreach ($l in [IO.File]::ReadAllLines($Shapes)) { if ($l.Length -gt 4) { [Eye]::Learn($l[0], $l.Substring(2)) } } }
+$Shapes = Join-Path (Split-Path -Parent $MyInvocation.MyCommand.Path) 'app\digits.txt'; if (-not (Test-Path -LiteralPath $Shapes)) { $Shapes = $Shapes -replace '\\', '/' }
+if (Test-Path -LiteralPath $Shapes) { foreach ($l in [IO.File]::ReadAllLines($Shapes)) { if ($l.Length -gt 4) { [Eye]::Learn($l[0], $l.Substring(2)) } } }
 $Shapes = $Shapes -replace 'digits\.txt$', 'board.txt'
-if (Test-Path $Shapes) { foreach ($l in [IO.File]::ReadAllLines($Shapes)) { if ($l.Length -gt 5) { [Eye]::LearnTo($l[0], $l[1], $l.Substring(3)) } } }
+if (Test-Path -LiteralPath $Shapes) { foreach ($l in [IO.File]::ReadAllLines($Shapes)) { if ($l.Length -gt 5) { [Eye]::LearnTo($l[0], $l[1], $l.Substring(3)) } } }
 
 function Save-Beat {}
 function Start-StatsReader {}
@@ -214,7 +214,7 @@ $Levels = 'Rookie', 'Semi-Pro', 'Pro', 'All-Star', 'Superstar', 'Hall of Fame'
 $script:SetDone = $false; $script:SetTry = 0; $script:SetMem = $null
 $GsFile = Join-Path $Save 'game_settings.json'
 # own: what the owner had chosen in the game. last: what this script set. A value that differs from last was changed by the owner.
-function Get-SetMem { if (-not $script:SetMem) { $m = $null; try { if (Test-Path $GsFile) { $m = [IO.File]::ReadAllText($GsFile) | ConvertFrom-Json } } catch {}; $script:SetMem = @{ od = $null; oq = $null; ld = $null; lq = $null }; if ($m) { foreach ($k in 'od', 'oq', 'ld', 'lq') { $script:SetMem[$k] = $m.$k } } }; $script:SetMem }
+function Get-SetMem { if (-not $script:SetMem) { $m = $null; try { if (Test-Path -LiteralPath $GsFile) { $m = [IO.File]::ReadAllText($GsFile) | ConvertFrom-Json } } catch {}; $script:SetMem = @{ od = $null; oq = $null; ld = $null; lq = $null }; if ($m) { foreach ($k in 'od', 'oq', 'ld', 'lq') { $script:SetMem[$k] = $m.$k } } }; $script:SetMem }
 function Save-SetMem { try { [IO.File]::WriteAllText($GsFile, ($script:SetMem | ConvertTo-Json -Compress)) } catch {} }
 function Get-Want($Job) { $m = Get-SetMem; $d = $Job.diff; $q = $Job.qlen; if ($null -eq $d -and $null -ne $m.od -and $m.od -ne $m.ld) { $d = $m.od }; if ($null -eq $q -and $null -ne $m.oq -and $m.oq -ne $m.lq) { $q = $m.oq }; @{ d = $d; q = $q; need = ($null -ne $d -or $null -ne $q) } }
 function Find-Level([string]$s) { $p = Get-Plain $s; if ($p.Length -lt 2) { return -1 }; $b = -1; $bd = .36; for ($i = 0; $i -lt 6; $i++) { $n = Get-Plain $Levels[$i]; $x = (Get-Edit $p $n) / [math]::Max($p.Length, $n.Length); if ($x -lt $bd) { $bd = $x; $b = $i } }; $b }
@@ -862,10 +862,10 @@ public static class Win {
 [Win]::Sharp()
 $Keys = @{ go = @(0x20, 0x39, $false); back = @(0x1B, 0x01, $false); settingsback = @(0x1B, 0x01, $false); up = @(0x26, 0x48, $true); down = @(0x28, 0x50, $true); left = @(0x25, 0x4B, $true); right = @(0x27, 0x4D, $true); prev = @(0xDB, 0x1A, $false); next = @(0xDD, 0x1B, $false); prevcat = @(0xBC, 0x33, $false); start = @(0x0D, 0x1C, $false) }
 $StFile = Join-Path $Save 'auto_status.json'; $StopFile = Join-Path $Save 'auto_stop'; $LogFile = Join-Path $Save $(if ($Role) { 'auto_stats_log.txt' } else { 'auto_log.txt' }); $Watch = [Diagnostics.Stopwatch]::StartNew()
-function Write-Log([string]$t) { try { Add-Content -Path $LogFile -Value "$(Get-Date -Format s) $t" } catch {} }
+function Write-Log([string]$t) { try { Add-Content -LiteralPath $LogFile -Value "$(Get-Date -Format s) $t" } catch {} }
 function Read-Stats { try { $f = Join-Path $Save 'auto_stats.json'; $i = Get-Item -LiteralPath $f -ErrorAction Stop; $s = "$($i.LastWriteTimeUtc.Ticks)/$($i.Length)"; if ($s -ne $script:StatsStamp) { $o = [IO.File]::ReadAllText($f) | ConvertFrom-Json; $script:StatsStamp = $s; Join-Stats $o } } catch {} }
 # The players are read by a second hidden process, so the score never waits for them. It ends by itself with this one.
-function Start-StatsReader { if ($script:Mode -eq 'tt') { return }; try { $f = Join-Path $Save 'auto_stats.json'; if (Test-Path $f) { Remove-Item $f -Force }; $script:StatsProc = Start-Process powershell.exe -WindowStyle Hidden -PassThru -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"' + (Join-Path $Root 'auto.ps1') + '"'), '-Root', ('"' + $Root + '"'), '-Role', 'stats', '-Parent', $PID } catch { Write-Log "stats reader: $($_.Exception.Message)" } }
+function Start-StatsReader { if ($script:Mode -eq 'tt') { return }; try { $f = Join-Path $Save 'auto_stats.json'; if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f -Force }; $script:StatsProc = Start-Process powershell.exe -WindowStyle Hidden -PassThru -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"' + (Join-Path $Root 'auto.ps1') + '"'), '-Root', ('"' + $Root + '"'), '-Role', 'stats', '-Parent', $PID } catch { Write-Log "stats reader: $($_.Exception.Message)" } }
 function Test-Stats { $script:StatsProc -and -not $script:StatsProc.HasExited }
 # Corrections the owner makes during the game, from the tracker's shortcut or the launcher's page.
 function Read-Fix { try { $f = Join-Path $Save 'auto_fix.json'; if (-not [IO.File]::Exists($f)) { return }; $o = [IO.File]::ReadAllText($f) | ConvertFrom-Json; [IO.File]::Delete($f); if ($script:Mode -eq 'ct' -and $o.id -eq $script:St.id -and $script:St.state -eq 'playing') { Switch-Four ([int]$o.n) } } catch {} }
@@ -873,23 +873,23 @@ function Save-Status { if ($script:St.state -in 'playing', 'reading') { Read-Sta
 # A sign of life for the launcher: it starts a fresh reader when this stops.
 $script:Beat = 0; function Save-Beat { $script:Beat++; Save-Status; if ($script:Beat % 20 -eq 0) { [GC]::Collect(); [GC]::WaitForPendingFinalizers() }; if ($script:Beat % 150 -eq 0) { Write-Log "alive, $([int]((Get-Process -Id $PID).PrivateMemorySize64 / 1MB)) MB" } }
 # When the result is in, the launcher comes to the front with it and asks whether to close the game.
-function Test-Held { try { $f = Join-Path $Save 'overlay_state.json'; if (-not (Test-Path $f)) { return $false }; $o = [IO.File]::ReadAllText($f) | ConvertFrom-Json; [bool]($o.hidden -and $o.hold -and $o.hold -eq $script:St.id -and (Get-Process -Id $o.pid -ErrorAction SilentlyContinue)) } catch { $false } }
+function Test-Held { try { $f = Join-Path $Save 'overlay_state.json'; if (-not (Test-Path -LiteralPath $f)) { return $false }; $o = [IO.File]::ReadAllText($f) | ConvertFrom-Json; [bool]($o.hidden -and $o.hold -and $o.hold -eq $script:St.id -and (Get-Process -Id $o.pid -ErrorAction SilentlyContinue)) } catch { $false } }
 # The result screen over the game leads back by itself when the owner leaves it.
 function Show-Launcher { try { if (Test-Held) { Write-Log 'the result screen is up'; return }; $g = Get-Game; $w = [Win]::Launcher(); if ($w -eq [IntPtr]::Zero) { Write-Log 'launcher window not found'; return }; $h = [IntPtr]::Zero; if ($g) { $h = $g.MainWindowHandle }; Write-Log "back to the launcher: $([Win]::Raise($w, $h))" } catch { Write-Log "could not switch: $($_.Exception.Message)" } }
 function Write-Seen([string]$t) { if ($t -ne $script:LastSeen) { $script:LastSeen = $t; Write-Log $t; if ($t -like 'menu *' -or $t -eq 'screen other') { Save-Picture ($t -split ' ')[0] } } }
 function Write-Log2([string]$t) { Write-Log $t }
 # The closing sequence covers the game. The tracker says whether Windows keeps its windows out of screen pictures. If not, reading waits for the end of it.
-function Wait-Show { try { $f = Join-Path $Save 'overlay_state.json'; if (-not $script:St.result -or -not (Test-Path $f)) { return }; $o = [IO.File]::ReadAllText($f) | ConvertFrom-Json; if ($o.hidden -or -not (Get-Process -Id $o.pid -ErrorAction SilentlyContinue)) { return }; Wait-Ms 7500 } catch {} }
+function Wait-Show { try { $f = Join-Path $Save 'overlay_state.json'; if (-not $script:St.result -or -not (Test-Path -LiteralPath $f)) { return }; $o = [IO.File]::ReadAllText($f) | ConvertFrom-Json; if ($o.hidden -or -not (Get-Process -Id $o.pid -ErrorAction SilentlyContinue)) { return }; Wait-Ms 7500 } catch {} }
 function Clear-Item2($o) { if ($null -eq $o) { return }; try { ([IDisposable]$o).Dispose() } catch { try { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($o) } catch {} } }
 function Wait-Ms([int]$ms) { Start-Sleep -Milliseconds $ms }
 function Get-Ms { $Watch.ElapsedMilliseconds }
-function Test-Stop { Test-Path $StopFile }
+function Test-Stop { Test-Path -LiteralPath $StopFile }
 function Get-Clip { try { [string](Get-Clipboard -Raw -ErrorAction Stop) } catch { '' } }
 function Get-Game { Get-Process -Name 'NBA2K23' -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne [IntPtr]::Zero } | Select-Object -First 1 }
 function Test-Game { $null -ne (Get-Process -Name 'NBA2K23' -ErrorAction SilentlyContinue | Select-Object -First 1) }
 function Test-Front($g) { [Win]::Front($g.Id) -ne [IntPtr]::Zero }
 function Press([string]$k) { $g = Get-Game; if (-not $g -or -not (Test-Front $g)) { return }; $q = $Keys[$k]; $ms = 110; if ($k -in 'go', 'back', 'left', 'right', 'next', 'start') { $ms = 180 }; [Win]::Key($q[0], $q[1], $q[2], $ms); if ($script:St.state -ne 'playing') { Write-Log "key $k" } }
-function Save-Picture([string]$n) { try { if (-not $script:Bmp) { return }; New-Item -ItemType Directory -Force -Path $Pics | Out-Null; $old = @(Get-ChildItem $Pics -Filter '??????_*.jpg' | Sort-Object LastWriteTime); if ($old.Count -ge 60) { $old | Select-Object -First ($old.Count - 59) | Remove-Item -Force }; $s = [Win]::Part($script:Bmp, 0, 0, 1, 1, 1); $q = New-Object Drawing.Bitmap $s, 1280, ([int](1280 * $s.Height / $s.Width)); $q.Save((Join-Path $Pics "$(Get-Date -Format HHmmss)_$n.jpg"), [Drawing.Imaging.ImageFormat]::Jpeg); $q.Dispose(); $s.Dispose() } catch {} }
+function Save-Picture([string]$n) { try { if (-not $script:Bmp) { return }; New-Item -ItemType Directory -Force -Path $Pics | Out-Null; $old = @(Get-ChildItem -LiteralPath $Pics -Filter '??????_*.jpg' | Sort-Object LastWriteTime); if ($old.Count -ge 60) { $old | Select-Object -First ($old.Count - 59) | Remove-Item -Force }; $s = [Win]::Part($script:Bmp, 0, 0, 1, 1, 1); $q = New-Object Drawing.Bitmap $s, 1280, ([int](1280 * $s.Height / $s.Width)); $q.Save((Join-Path $Pics "$(Get-Date -Format HHmmss)_$n.jpg"), [Drawing.Imaging.ImageFormat]::Jpeg); $q.Dispose(); $s.Dispose() } catch {} }
 Add-Type -AssemblyName System.Runtime.WindowsRuntime
 [void][Windows.Media.Ocr.OcrEngine, Windows.Foundation, ContentType = WindowsRuntime]; [void][Windows.Graphics.Imaging.BitmapDecoder, Windows.Graphics, ContentType = WindowsRuntime]; [void][Windows.Globalization.Language, Windows.Globalization, ContentType = WindowsRuntime]; [void][Windows.Graphics.Imaging.SoftwareBitmap, Windows.Graphics, ContentType = WindowsRuntime]
 $AsTask = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' })[0]
@@ -920,12 +920,12 @@ function Look-Bug2($mode) { $b = Get-Shot 'play'; $script:Shot = [bool]$b; if (-
   try { $o = [Win]::Part($b, .80, .72, .97, .96, 1); $e = [Eye]::new([Win]::Raw($o), $o.Width, $o.Height); $e.Full = $b.Height; Read-Bug @(Read-Words $p .80 .72 .17 .24) $e } catch { $null } finally { $p.Dispose(); if ($o) { $o.Dispose() }; $b.Dispose() } }
 
 if ($Role -eq 'stats') {
-  try { . (Join-Path $Root 'app\live-stats.ps1'); if ((Test-Path $LogFile) -and (Get-Item $LogFile).Length -gt 300KB) { Remove-Item $LogFile -Force }; function Save-Status {}; if ($Ocr) { Start-StatsLoop (Get-Content (Join-Path $Save 'auto_job.json') -Raw -Encoding UTF8 | ConvertFrom-Json) $Parent } } catch { Write-Log "stopped: $($_.Exception.GetBaseException().Message) at line $($_.InvocationInfo.ScriptLineNumber)" }
+  try { . (Join-Path $Root 'app\live-stats.ps1'); if ((Test-Path -LiteralPath $LogFile) -and (Get-Item -LiteralPath $LogFile).Length -gt 300KB) { Remove-Item -LiteralPath $LogFile -Force }; function Save-Status {}; if ($Ocr) { Start-StatsLoop (Get-Content -LiteralPath (Join-Path $Save 'auto_job.json') -Raw -Encoding UTF8 | ConvertFrom-Json) $Parent } } catch { Write-Log "stopped: $($_.Exception.GetBaseException().Message) at line $($_.InvocationInfo.ScriptLineNumber)" }
   return
 }
 try {
-  if (Test-Path $StopFile) { Remove-Item $StopFile -Force }; if ((Test-Path $LogFile) -and (Get-Item $LogFile).Length -gt 400KB) { Remove-Item $LogFile -Force }
-  $Job = Get-Content (Join-Path $Save 'auto_job.json') -Raw -Encoding UTF8 | ConvertFrom-Json; $script:St.id = $Job.id
+  if (Test-Path -LiteralPath $StopFile) { Remove-Item -LiteralPath $StopFile -Force }; if ((Test-Path -LiteralPath $LogFile) -and (Get-Item -LiteralPath $LogFile).Length -gt 400KB) { Remove-Item -LiteralPath $LogFile -Force }
+  $Job = Get-Content -LiteralPath (Join-Path $Save 'auto_job.json') -Raw -Encoding UTF8 | ConvertFrom-Json; $script:St.id = $Job.id
   if (-not $Ocr) { $script:St.done = $true; Say 'lost' 'Windows text recognition is missing. In Windows Settings, under Time and language, add English with its optional features.'; return }
   Write-Log "job $($Job.id), reading with $($Ocr.RecognizerLanguage.LanguageTag)"; Say 'boot' 'Starting NBA 2K23.'
   $t0 = Get-Ms; while (-not (Test-Game) -and (Get-Ms) - $t0 -lt 180000) { if (Test-Stop) { break }; Wait-Ms 1000 }

@@ -56,7 +56,7 @@ try {
     $port++; $p = Start-App $c $port; $i = Wait-App $port
     Ok "$c`: starts and finds the game" ($i -and $i.found -and $i.game -eq $game) "$($i.error)"
     if (-not $i) { continue }
-    Ok "$c`: shows the page" ((Ask $port '') -match '<title>')
+    try { Ok "$c`: shows the page" ((Ask $port '') -match '<title>') } catch { Ok "$c`: shows the page" $false $_.Exception.Message }
     $k = Ask $port 'api/check' | ConvertFrom-Json; $h = @{}; foreach ($x in $k.checks) { $h[$x.k] = $x }
     Ok "$c`: checks this PC" (@($k.checks).Count -ge 9 -and $h.game.ok -eq 1 -and $h.version.ok -eq 1 -and $h.write.ok -eq 1 -and $h.language.ok -eq 1 -and $h.save.ok -eq 1) (($k.checks | ForEach-Object { "$($_.k)=$($_.ok)" }) -join ' ')
     Ok "$c`: keeps the save" ((Ask $port 'api/state' | ConvertFrom-Json).mt -eq 777)

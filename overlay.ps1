@@ -157,7 +157,7 @@ $win.Add_SourceInitialized({
   Hide-FromCapture $handle
 })
 $win.Add_Closed({ try { $own = (New-Object System.Windows.Interop.WindowInteropHelper($win)).Handle; [void][OverlayNative]::UnregisterHotKey($own, 7742); [void][OverlayNative]::UnregisterHotKey($own, 7743); [IO.File]::Delete($StateFile) } catch {} })
-function Read-Json($path) { try { if (Test-Path $path) { Get-Content -LiteralPath $path -Raw -Encoding UTF8 | ConvertFrom-Json } } catch { $null } }
+function Read-Json($path) { try { if (Test-Path -LiteralPath $path) { Get-Content -LiteralPath $path -Raw -Encoding UTF8 | ConvertFrom-Json } } catch { $null } }
 # The place is kept as a share of the game window, so it fits after a change of resolution.
 function Get-GameArea {
   $b = [OverlayNative]::GameBounds(); if (-not $b) { return $null }

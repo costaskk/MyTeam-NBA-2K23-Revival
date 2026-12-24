@@ -375,7 +375,7 @@ function Read-Tag($Spots, $Foes) {
 function Save-LivePicture([byte[]]$Raw, [int]$W, [int]$H, [string]$Name) {
   try {
     if ($script:LivePics -ge 24) { return }; $script:LivePics++; $dir = Join-Path $Pics 'live'; New-Item -ItemType Directory -Force -Path $dir | Out-Null
-    $old = @(Get-ChildItem $dir -Filter 'live_*.jpg' | Sort-Object LastWriteTime); if ($old.Count -ge 60) { $old | Select-Object -First ($old.Count - 59) | Remove-Item -Force }
+    $old = @(Get-ChildItem -LiteralPath $dir -Filter 'live_*.jpg' | Sort-Object LastWriteTime); if ($old.Count -ge 60) { $old | Select-Object -First ($old.Count - 59) | Remove-Item -Force }
     $b = New-Object Drawing.Bitmap $W, $H, ([Drawing.Imaging.PixelFormat]::Format32bppRgb); $d = $b.LockBits((New-Object Drawing.Rectangle 0, 0, $W, $H), 'WriteOnly', 'Format32bppRgb'); [Runtime.InteropServices.Marshal]::Copy($Raw, 0, $d.Scan0, $Raw.Length); $b.UnlockBits($d)
     $b.Save((Join-Path $dir "live_$(Get-Date -Format HHmmss)_$Name.jpg"), [Drawing.Imaging.ImageFormat]::Jpeg); $b.Dispose()
   } catch {}

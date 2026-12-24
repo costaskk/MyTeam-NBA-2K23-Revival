@@ -181,7 +181,7 @@ table td,.who{white-space:nowrap}
 @media(max-width:760px){.ver{grid-template-columns:1fr}.ver-c{max-width:200px}}
 
 /* ---------- Settings: is this PC ready ---------- */
-.sets>.box.wide{grid-column:1/-1}
+.sets>.box.wide{grid-column:1/-1;column-span:all}
 .pc-top{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:12px 0 16px;padding:14px 18px;border-radius:14px;border:1px solid var(--hair);background:#0a0c1dcc;border-left:5px solid var(--c)}
 .pc-top b{font-size:21px}.pc-top span{color:var(--dim);flex:1}
 .pc-top.good,.pc-list .good{--c:#a6f26a}.pc-top.warn,.pc-list .warn{--c:#ffdf71}.pc-top.bad,.pc-list .bad{--c:#ff7b7b}
