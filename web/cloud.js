@@ -44,7 +44,8 @@
   const SENT=()=>snapKey()+'.sent';
   // A reply that got lost: the profile has the last change already, so it must not be sent twice.
   function settleSent(remote){const sent=read(SENT(),null);if(!sent||!remote?.econId||remote.econId!==sent.id)return;const base=read(snapKey(),null);if(base){base.own=sent.own;base.mt=sent.mt;write(snapKey(),base)}write(SENT(),null)}
-  async function pushSave(importLocal=false,expected=state.revision){
+  // `before` is the profile as it was right before this upload. It differs from the last sync when another device traded in between.
+  async function pushSave(importLocal=false,expected=state.revision,before=null){
     if(!state.session)throw new Error('Sign in first.');
     const base=read(snapKey(),null),local=WEB&&base&&!importLocal?{...base,auctionQueue:S.auctionQueue||[]}:cloneSave();
     if(base&&!importLocal){const id=`${expected}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2,8)}`;local.econ={id,...economyDelta(local,base)};write(SENT(),{id,own:local.own,mt:local.mt})}
@@ -52,11 +53,11 @@
     if(d.save){
       if(importLocal||!base){if(importLocal){S=Object.assign(fresh(),d.save);index()}else applyEconomy(d.save,null)}
       else{
-        const took=d.save.econId===local.econ.id, keep={own:{...S.own},mt:S.mt};
+        const took=d.save.econId===local.econ.id;
         applyEconomy(d.save,took?local:base);
         // Cards the profile does not credit yet (a reward it has not seen the proof of, or more than it takes in a day) stay in this collection.
-        if(took)for(const [id,n] of Object.entries(keep.own))if(n>qty(S.own,id))S.own[id]=n;
-        if(took&&keep.mt>S.mt)S.mt=keep.mt;
+        // What another device spent or sold is not among them, that is gone here too.
+        if(took){const got=economyDelta(d.save,before||base);for(const [id,n] of Object.entries(local.econ.own)){const left=n-(got.own[id]||0);if(n>0&&left>0)S.own[id]=qty(S.own,id)+left}const left=local.econ.mt-got.mt;if(local.econ.mt>0&&left>0)S.mt+=left}
         if(took)S.econId=d.save.econId;
         if(d.save.archive)S.archive=mergeArchive(S.archive,d.save.archive);
       }
@@ -81,7 +82,7 @@
     const local=cloneSave(), previous=read(snapKey(),null), l=stable(local), r=stable(remote.save), p=previous?stable(previous):null;
     if(l===r){snapStore(remote.save,remote.revision);state.ready=true;renderAccount();return remote}
     if(p&&l===p&&r!==p){applyFull(remote.save,remote.revision);toast('Cloud progress loaded on this device.');return remote}
-    if(p&&(r===p&&l!==p||apart(remote.save)===apart(previous)))return pushSave(false,remote.revision);
+    if(p&&(r===p&&l!==p||apart(remote.save)===apart(previous)))return pushSave(false,remote.revision,remote.save);
     conflictPrompt(remote);return remote;
   }
   async function syncNow(){if(!state.session)return toast('Sign in to sync your progress.',1);const p=await getProfile();state.revision=p.revision;return reconcile(p)}
@@ -168,7 +169,7 @@
   const oldQuick=A.quick;A.quick=e=>{if(state.session?.user&&state.ready){quickSell(e);return}oldQuick(e)};
   A.cloudList=listingDialog;A.cloudCreateListing=createListing;A.cloudBid=bidDialog;A.cloudPlaceBid=placeBid;A.cloudBuy=buyListing;A.cloudRefresh=()=>loadAuctions();
   A.cloudUseRemote=()=>{if(!state.conflict)return;const p=state.conflict;state.conflict=null;applyFull(p.save,p.revision);toast('Cloud progress loaded.')};
-  A.cloudUseLocal=async()=>{if(!state.conflict)return;const p=state.conflict;state.conflict=null;try{await pushSave(false,p.revision);toast('This device’s progress synced. Your cards and MT from both are in one collection.')}catch(e){toast(e.message,1)}};
+  A.cloudUseLocal=async()=>{if(!state.conflict)return;const p=state.conflict;state.conflict=null;try{await pushSave(false,p.revision,p.save);toast('This device’s progress synced. Your cards and MT from both are in one collection.')}catch(e){toast(e.message,1)}};
   A.cloudSync=async()=>{try{const p=await getProfile();state.revision=p.revision;await reconcile(p);await syncCardCache();if(!state.conflict)toast('Everything is synced.')}catch(e){toast(e.message,1)}};
   A.cloudStartOffline=()=>{setSession(null);$('#modal').hidden=true;if(!S.started)starter();else{go(view);resume()}};
   A.cloudStartSignout=async()=>{await A.cloudSignout();renderStartGate()};

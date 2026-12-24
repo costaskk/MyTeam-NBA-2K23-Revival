@@ -80,9 +80,9 @@ const Gear=(()=>{
   const lks=(u,b,l)=>'<span class="em lkw"><img alt="" src="'+LIMG.uni(u)+'"></span><span class="em lkw"><img alt="" src="'+LIMG.ball(b)+'"></span><span class="em lkw"><img alt="" src="'+LIMG.logo(l)+'"></span>';
   const WR={
     kit:{n:'Locker starter',top:'Free pack',w:['#7dffa0','#123a4a','tx_gem'],art:()=>sv('shoe','gold')+em(37,2)+em(27,1)},
-    badges:{n:'Badge pack',top:'3 badge cards',w:['#ffc857','#5a2a10','evo_diagonal'],art:()=>em(12,3)+em(27,2)+em(52,1)},
-    elite:{n:'Premium badges',top:'5 badge cards',w:['#a65cff','#1a0650','tx_nerve'],art:()=>em(24,4)+em(48,3)+em(37,3)},
-    shoes:{n:'Shoe Lab pack',top:'1 colorway, 4 boosts',w:['#ff5a4a','#1b2358','arena_lights'],art:()=>sv('shoe','diamond')+sv('boost','gold')+sv('boost','silver')},
+    badges:{n:'Badge pack',pic:'badges',count:3,top:'3 badge cards',w:['#ffc857','#5a2a10','evo_diagonal'],art:()=>em(12,3)+em(27,2)+em(52,1)},
+    elite:{n:'Premium badges',pic:'hofbadge',top:'5 badge cards',w:['#a65cff','#1a0650','tx_nerve'],art:()=>em(24,4)+em(48,3)+em(37,3)},
+    shoes:{n:'Shoe Lab pack',pic:'shoes',top:'1 colorway, 4 boosts',w:['#ff5a4a','#1b2358','arena_lights'],art:()=>sv('shoe','diamond')+sv('boost','gold')+sv('boost','silver')},
     first:{n:'Style starter',top:'Free pack',w:['#35d0a0','#12324a','arena_lights'],art:()=>lks('u000phi_current_home','2k_day','logo013')},
     style:{n:'Style pack',top:'Jerseys, courts, balls',w:['#ff7ad0','#2a1464','arena_lights'],art:()=>lks(HOMES&&ownUni(S.host),'gemball_gem_darkmatter','logo000')}
   };
@@ -99,7 +99,7 @@ const Gear=(()=>{
     arena:['Arena Pack','Courts, jerseys, balls',()=>svgI('arena'),r=>[Looks.draw(LKM[r]),...Array.from({length:4},()=>Looks.draw())]]
   };
   const held=k=>{const [,kind,lv]=k.split(':'),[n,top,art,roll]=GK[kind]||GK.badge,r=Math.min(3,Math.max(1,+lv||1));
-    return {id:'gear',gear:1,kind,lv:r,se:0,c:null,n:tiers[r]+' '+n,short:n,top,w:[['','#b3743c','#aeb6c4','#e3b03a'][r],['','#3a2110','#23262f','#5b3a0c'][r],'planks'+r],art:'<span class="solo">'+art(r)+'</span>',roll:()=>roll(r)};};
+    return {id:'gear',gear:1,kind,lv:r,count:kind==='badge'?3:5,se:0,c:null,n:tiers[r]+' '+n,short:n,top,w:[['','#b3743c','#aeb6c4','#e3b03a'][r],['','#3a2110','#23262f','#5b3a0c'][r],'planks'+r],art:'<span class="solo">'+art(r)+'</span>',roll:()=>roll(r)};};
   const packs=()=>'<div class="row sp mt"><h2>Locker packs</h2><button data-a="go" data-k="gear">My consumables</button></div><div class="pks mt locker">'+
     Object.entries(bundles).filter(([k])=>!free[k]||!bag()[free[k]]).map(([k,[title,cost,desc]])=>'<article class="pk core" style="--a:'+WR[k].w[0]+';--b:'+WR[k].w[1]+'"><div class="pkw">'+wrapArt(wrap(k))+'</div><div class="pkt"><h3>'+title+'</h3><p>'+desc+'</p><button class="go" data-a="gearPack" data-k="'+k+'" '+(cost>S.mt?'disabled':'')+'>'+(cost?fmt(cost)+' MT':'Claim free')+'</button></div></article>').join('')+'</div>';
   A.gearPack=e=>{

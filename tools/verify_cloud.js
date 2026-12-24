@@ -30,6 +30,11 @@
   ok('no question for cards and MT',sy&&await p.evaluate(()=>!document.querySelector('[data-a=cloudUseLocal]')||$('#modal').hidden),sy);
   await p2.evaluate(async()=>{A.cloudSync();});await p2.waitForTimeout(1500);await p2.evaluate(()=>{S.tok+=7;S.mt+=100;save();});await synced(p2);await p.evaluate(()=>{S.tok+=1;S.mt+=200;save();});
   await p.waitForSelector('[data-a=cloudUseLocal]');await p.evaluate(()=>{Show.down();document.querySelector('[data-a=cloudUseLocal]').click();});await synced(p);const n2=await p2.evaluate(()=>nw),n1=await p.evaluate(()=>nw);o=await online(A);ok('two PCs at once lose nothing',o.own[n1]===1&&o.own[n2]===1);
+  // Spent and sold on one PC while the other had progress of its own: it must not come back.
+  await p2.evaluate(()=>A.cloudSync());await p2.waitForFunction(id=>S.own[id]===1,n1);const m0=(await online(A)).mt;
+  await p2.evaluate(id=>{S.mt-=900;delete S.own[id];save();},n1);await synced(p2);await p.evaluate(()=>{S.xp+=5;return A.cloudSync();});await p.waitForTimeout(800);
+  const there=await p.evaluate(id=>[S.mt,S.own[id]||0],n1);await p.evaluate(()=>{S.xp+=5;return A.cloudSync();});await p.waitForTimeout(800);o=await online(A);
+  ok('what another PC spent and sold stays gone',there[0]===m0-900&&!there[1]&&o.mt===m0-900&&!o.own[n1],{m0,there,mt:o.mt,own:o.own[n1]});
  }catch(e){await crash(e);}
  await end();
 })();

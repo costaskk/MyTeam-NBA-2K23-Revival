@@ -68,14 +68,20 @@ function onSale() {
 }
 const dropDay = p => { const P = promos(), i = P.indexOf(p), d = modn(i - modn(dayNo() - CY0, P.length), P.length); return d; };
 const FORM = { one: ['Pack', p => `5 cards, ${Math.round(HIT(p) * 100)}% to hold a ${p.n} card`], dlx: ['Deluxe', p => `5 cards, one ${p.n} card guaranteed`], b10: ['10 packs', p => `10 packs and a guaranteed ${p.n} topper`], b20: ['20 packs', p => `20 packs and a topper from the best half of ${p.n}`], opt: ['Option pack', p => `See three ${p.n} cards, keep one`] };
-const wrapArt = (p, cls = '') => `<div class="wrp ${cls}" style="--a:${p.w[0]};--b:${p.w[1]};--t:url(look/fx/${p.w[2]}.webp)"><i class="wt"></i><i class="seal"></i><i class="cr"></i><i class="cr b"></i><small>${p.se ? `Season ${p.se}` : p.top || 'MyTEAM'}</small>${p.c && p.c[0] ? card(p.c.find(x => DB.art[x.id]) || p.c[0], { sm: 1, a: 'nop' }).replace('<button', '<div').replace(/<\/button>$/, '</div>') : p.art || '<img class="wl" alt="" src="art/myteam.png">'}<b>${esc(p.n)}</b><i class="sh"></i></div>`;
+// A wrapper: the real one where there is a picture of it, else one built the same way with the set's logo, its best player, the number of cards and the MT mark.
+const wrapArt = (p, cls = '') => {
+  const r = Real.pack(p), n = p.k || p.count || 5, no = `<em class="wc"><b>${n}</b>Card${n > 1 ? 's' : ''}</em>`, st = `style="--a:${p.w[0]};--b:${p.w[1]};--t:url(look/fx/${p.w[2]}.webp)"`;
+  if (r) return `<div class="wrp real k-${r.k} ${cls}" ${st}><img class="wp" alt="" src="${r.u}">${r.says === n ? '' : no}<b class="sr">${esc(p.n)}</b><i class="sh"></i></div>`;
+  const u = p.se ? Real.logo(p.n, 'Season ' + p.se) : '', c = p.c && p.c[0] && (p.c.find(x => window.cardThumbnails?.[x.id] || DB.art[x.id]) || p.c[0]), band = u ? `<span class="wband">${Real.pic(u, p.n)}</span>` : p.se && p.n !== 'Topper' ? Real.edge(p.c || pk(p.id)?.c || []) : '';
+  return `<div class="wrp dw ${u ? 'lgo' : ''} ${cls}" ${st}><i class="wt"></i><i class="seal"></i><i class="cr"></i><i class="cr b"></i><small>${p.se ? `Season ${p.se}` : p.top || 'MyTEAM'}</small>${c ? card(c, { sm: 1, a: 'nop' }).replace('<button', '<div').replace(/<\/button>$/, '</div>') : p.art || '<img class="wl" alt="" src="art/myteam.png">'}<i class="wd"></i>${band}<b>${esc(p.n)}</b>${no}<i class="wm">MT</i><i class="sh"></i></div>`;
+};
 // Chances: per pack, in a Deluxe pack, and to see at least one in a box with its topper.
 function oddsTable(p) {
   const T = tiers(p), half = p.c.slice(0, Math.ceil(p.c.length / 2)), h = HIT(p), pc = v => v > 99.4 ? '99%+' : v >= 10 ? `${Math.round(v)}%` : v >= 1 ? `${v.toFixed(1)}%` : `${v.toFixed(2)}%`, box = (w, n, t) => (1 - Math.pow(1 - h * w, n) * (1 - t)) * 100;
   return `<table class="odt"><thead><tr><th>${esc(p.n)} card</th><th>Pack</th><th>Deluxe</th><th>10 packs</th>${p.theme ? '' : '<th>20 packs</th>'}</tr></thead><tbody><tr><td>Any</td><td>${pc(h * 100)}</td><td>100%</td><td>100%</td>${p.theme ? '' : '<td>100%</td>'}</tr>${T.map(([g, w]) => { w /= 100; return `<tr><td><i style="background:${GEMS[g][1]}"></i>${GEMS[g][0]}</td><td>${pc(h * w * 100)}</td><td>${pc(w * 100)}</td><td>${pc(box(w, 10, w))}</td>${p.theme ? '' : `<td>${pc(box(w, 20, half.filter(c => c.g === g).length / half.length))}</td>`}</tr>`; }).join('')}</tbody></table>`;
 }
 const COREW = { base: ['#b49cff', '#3a1e8a', 'purple_x'], deluxe: ['#7dffa0', '#0f4a2a', 'tx_gem'], diamond: ['#a8ecff', '#145a7a', 'tx_diamond'], end: ['#c47aff', '#0a0314', 'tx_nerve'], free: ['#ffd24a', '#5b3fc4', 'tx_holo'] };
-const coreP = p => ({ id: p.id, n: p.n, w: COREW[p.id] || COREW.free, se: 0, c: null });
+const coreP = p => ({ id: p.id, n: p.n, k: p.k, w: COREW[p.id] || COREW.free, se: 0, c: null });
 
 // Players that only come from locking in the pack's whole set.
 const packPrize = p => (Binder.prizes(p.c[0].s) || []).map(id => `<button class="pkz" data-a="view" data-id="${id}">${Studio.flat(card(BY[id], { cls: 'mini', a: 'nop' }))}<span>Lock in all ${p.c.length} for <b>${BY[id].o} ${esc(BY[id].n)}</b></span></button>`).join('');
@@ -143,7 +149,7 @@ const Show = {
 
   // A sealed pack: tilts with the pointer, one click tears it.
   async pack(p) {
-    const w = p.w ? p : coreP(p); this.theme(w); this.st.innerHTML = `<div class="spk"><div class="lite"></div><div class="p3"><div class="half t">${wrapArt(w, 'xl')}</div><div class="half b">${wrapArt(w, 'xl')}</div></div></div>`; this.sealed('Tear the pack open'); Snd.warm(p.se ? 'open-special-pack' : 'open-pack', 'pack-flip-card-generic', 'level-up-overlay'); this.play('pack-open-cards-animate-on', { v: .7 });
+    const w = p.w ? p : coreP(p); this.theme(w); this.st.innerHTML = `<div class="spk" style="--a:${w.w[0]}"><i class="rays"></i><div class="lite"></div><i class="shock"></i><div class="p3"><div class="half t">${wrapArt(w, 'xl')}</div><div class="half b">${wrapArt(w, 'xl')}</div><i class="seam"></i></div></div>`; this.sealed('Tear the pack open'); Snd.warm(p.se ? 'open-special-pack' : 'open-pack', 'pack-flip-card-generic', 'level-up-overlay'); this.play('pack-open-cards-animate-on', { v: .7 });
     await this.wait(); this.ui.innerHTML = ''; if (this.quick) return; const k = this.st.querySelector('.spk'); this.play(p.se ? 'open-special-pack' : 'open-pack'); k.classList.add('rip'); await nap(calm() ? 60 : 420); const c = pal('gold').concat(w.w[0]); Fx.burst(innerWidth / 2, innerHeight * .3, c, 60, { up: 1, w: 2.2, v: 700, sx: 260 });
     await nap(calm() ? 60 : 900); this.flash(w.w[0]); Fx.burst(innerWidth / 2, innerHeight / 2, c, 90, { v: 900, k: 1, s: 11 }); await nap(160);
   },

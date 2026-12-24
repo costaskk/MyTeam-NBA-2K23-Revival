@@ -6,7 +6,7 @@ from pathlib import Path
 WEB = Path(__file__).resolve().parent
 APP = WEB.parent / "app"
 LEAVE = {"patch.js", "ball.js", "desktop.js", "versus.js", "versus.css"}   # they write to the game or belong to the app's window
-PICTURES = ["art", "look/fx", "look/a", "look/b", "look/l", "look/u"]
+PICTURES = ["art", "look/fx", "look/real", "look/a", "look/b", "look/l", "look/u"]
 OLD = ["app.js", "style.css", "cards.json", "card-meta.json", "sw.js", "index.html"]
 
 page = (APP / "index.html").read_text(encoding="utf-8")

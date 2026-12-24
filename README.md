@@ -187,7 +187,7 @@ The Halloween, Thanksgiving, holiday, Lunar New Year, Out of Orbit, All-Star and
 
 **Domination** is split into divisions and conferences as in NBA 2K23. Each team you beat gives its reward player. Clearing a division, a conference and all 30 teams gives a better one each time.
 
-**Collection** opens by season, then by set. Missing cards are grey; select one to see every way to get it. Once you own a whole set you can lock it in for its collection reward. Locked cards can no longer be sold.
+**Collection** opens by season, then by set, with their original logos. Cards you don't own are grey; select one to see every way to get it. Complete sets and seasons turn gold. Once you own a whole set you can lock it in for its collection reward. Locked cards can no longer be sold.
 
 You can own **one of each** player, jersey, court, ball and logo. A second one opens a comparison of both, with ratings, badges, shoes and boosts, and you choose which goes to quick sale or auction. Badges, shoes and boosts may repeat.
 
@@ -308,6 +308,7 @@ On Windows, `packaging/Build-Release.ps1` builds the installer ZIP and `tools/ve
 
 - Revival is a fan project. It is not affiliated with 2K, the NBA or 2KDB, and it does not connect to 2K's servers.
 - It writes rosters, balls and pictures into your own copy of the game, after backing up the originals. It never changes the game program and never reads its memory.
+- Logos and pack pictures belong to 2K. [Where they come from](docs/ART_SOURCES.md).
 - The auction house uses MT only. No real-money sales.
 - Pack odds, prices and some rewards are Revival's own, because 2K never published all of them.
 

@@ -106,8 +106,8 @@ const Fest = (() => {
   // ---------- exchange ----------
   const packOf = id => id && pk(id);
   const SHELF = e => [
-    { id: 'tok', c: 8, m: 3, n: '24 tokens', pic: '<img alt="" src="look/fx/token.webp">', f: () => { S.tok += 24; } },
-    { id: 'mt', c: 6, m: 5, n: '4,000 MT', pic: '<img alt="" src="look/fx/coins_m.webp">', f: () => { S.mt += 4000; } },
+    { id: 'tok', c: 8, m: 3, n: '24 tokens', pic: `<img alt="" src="${Real.icon('tokens')}">`, f: () => { S.tok += 24; } },
+    { id: 'mt', c: 6, m: 5, n: '4,000 MT', pic: `<img alt="" src="${Real.icon('mt')}">`, f: () => { S.mt += 4000; } },
     { id: 'pack', c: 14, m: 5, n: `${packOf(e.sets[0]).n} pack`, pic: wrapArt(packOf(e.sets[0]), 'sm'), f: () => hold(e.sets[0]) },
     ...(e.sets[1] ? [{ id: 'pack2', c: 10, m: 5, n: `${packOf(e.sets[1]).n} pack`, pic: wrapArt(packOf(e.sets[1]), 'sm'), f: () => hold(e.sets[1]) }] : []),
     { id: 'badge', c: 16, m: 2, n: 'Hall of Fame badge', pic: `<span class="em">${CardView.emblem(24, 4)}</span>`, f: () => { const it = Gear.item('badge:4:' + rnd(64)); Gear.collect(it); return it; } },
@@ -163,12 +163,14 @@ const Fest = (() => {
   let open = '', tab = 'tasks';
   const shown = () => by(open) || live()[0] || E.slice().sort((a, b) => when(a).from - when(b).from)[0];
   const status = e => { const w = run(e); return w.live ? `<span class="live">${w.ticket ? 'Replay' : 'Live'}</span>${clock(w.end)}` : `<span class="fsoon">${day(w.from)}</span>${clock(w.from, 'Starts in')}`; };
+  // The event's own logo from NBA 2K23, else the logos of the sets it brings back.
+  const sign = (e, small) => { const r = Real.event(e.k); return r ? `<span class="fsign">${Real.pic(r, e.n)}</span>` : small ? '' : `<span class="fsets">${e.sets.map(packOf).filter(Boolean).map(p => Real.logo(p.n)).filter(Boolean).slice(0, 3).map(u => `<span class="fsign s">${Real.pic(u)}</span>`).join('')}</span>`; };
   function banner(e, o = {}) {
     const w = run(e), n = due(e).length;
-    return `<section class="fban ${o.big ? 'big' : ''} ${w.live ? '' : 'off'}" ${look(e)}><div class="fb-t"><div class="row">${status(e)}</div><h2>${esc(e.n)}</h2><p>${esc(e.d)}</p>${w.live ? `<div class="fb-n"><span><b>${claimed(e)} of ${e.t.length}</b>agendas</span><span>${chip(e, st(e).cur)}${esc(e.cur[1].toLowerCase())}</span></div>` : ''}${o.big ? '' : `<div class="row"><button class="go" data-a="fest" data-k="${e.k}">${n ? `Claim ${n} piece${n > 1 ? 's' : ''}` : w.live ? 'Open event' : 'Look inside'}</button></div>`}</div></section>`;
+    return `<section class="fban ${o.big ? 'big' : ''} ${w.live ? '' : 'off'}" ${look(e)}><div class="fb-t"><div class="row">${status(e)}</div>${sign(e)}<h2>${esc(e.n)}</h2><p>${esc(e.d)}</p>${w.live ? `<div class="fb-n"><span><b>${claimed(e)} of ${e.t.length}</b>agendas</span><span>${chip(e, st(e).cur)}${esc(e.cur[1].toLowerCase())}</span></div>` : ''}${o.big ? '' : `<div class="row"><button class="go" data-a="fest" data-k="${e.k}">${n ? `Claim ${n} piece${n > 1 ? 's' : ''}` : w.live ? 'Open event' : 'Look inside'}</button></div>`}</div></section>`;
   }
   // The year at a glance, next event first.
-  const year = () => `<div class="fyear">${E.slice().sort((a, b) => run(b).live - run(a).live || when(a).from - when(b).from).map(e => { const w = run(e); return `<button class="fy ${w.live ? 'on' : ''}" data-a="fest" data-k="${e.k}" ${look(e)}><small>${w.live ? 'Live now' : span(e)}</small><b>${esc(e.n)}</b><span>${w.live ? left(w.end) + ' left' : `in ${Math.ceil((w.from - Date.now()) / DAY)} days`}</span></button>`; }).join('')}</div>`;
+  const year = () => `<div class="fyear">${E.slice().sort((a, b) => run(b).live - run(a).live || when(a).from - when(b).from).map(e => { const w = run(e); return `<button class="fy ${w.live ? 'on' : ''}" data-a="fest" data-k="${e.k}" ${look(e)}><small>${w.live ? 'Live now' : span(e)}</small>${sign(e, 1)}<b>${esc(e.n)}</b><span>${w.live ? left(w.end) + ' left' : `in ${Math.ceil((w.from - Date.now()) / DAY)} days`}</span></button>`; }).join('')}</div>`;
   const cardsOf = e => Object.keys(RewardCards).filter(i => RewardCards[i].event === e.k && i !== e.grand);
   const TABS = {
     tasks: ['Agendas', e => {

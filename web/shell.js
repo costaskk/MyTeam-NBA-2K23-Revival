@@ -12,7 +12,7 @@ const Shell = (() => {
     agenda: 'M12 3a9 9 0 1 0 9 9M12 7.500a4.5 4.5 0 1 0 4.5 4.500M12 12l8-8M17 4v3h3', set: 'M12 8.500a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.600l2.2 2.200M16.2 16.200l2.2 2.200M18.4 5.600l-2.2 2.200M7.8 16.200l-2.2 2.2'
   };
   const GROUP = { home: '', events: 0, lineup: 'Team', packs: 'Store', agenda: 'Progress' };
-  const icon = k => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${P[k] || P.sets}"/></svg>`;
+  const icon = k => `<svg viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="${P[k] || P.sets}"/></svg>`;
   const nav = badge => NAV.map(([k, n]) => `${GROUP[k] ? `<h6>${GROUP[k]}</h6>` : ''}<button data-a="go" data-k="${k}" title="${n}" ${(SUB[view] || view) === k ? 'aria-current="page"' : ''}>${icon(k)}<span>${n}</span>${badge(k) ? `<em class="dot">${badge(k)}</em>` : ''}</button>`).join('');
   const NAMES = { coll: window.MTWeb ? 'All cards' : 'All my cards', duos: 'Dynamic duos', look: 'Jersey, court and ball', team: 'Team name and logo', club: 'Club profile', coach: 'Head coach', gear: 'Consumables', rebuild: 'Add cards I had', evo: 'Evolutions', tt: 'Triple Threat', lim: 'Limited', unl: 'Unlimited', missions: 'Missions', fest: 'Seasonal event' };
   const title = () => { const p = SUB[view], n = k => (NAV.find(x => x[0] === k) || [])[1]; return p && NAMES[view] ? `<button class="crumb" data-a="go" data-k="${p}">${n(p)}</button><i>/</i><b>${NAMES[view]}</b>` : `<b>${n(view) || 'MyTEAM'}</b>`; };

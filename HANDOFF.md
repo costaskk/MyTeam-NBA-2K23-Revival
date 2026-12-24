@@ -45,6 +45,15 @@ NBA 2K23's servers closed on 31 December 2024, which removed MyTEAM. The owner (
 - **Box names** are measured (`fit` in `app/studio.js`), not guessed from their length.
 - **`tools/verify_controller.js`** checks all of this with animations on.
 
+## Added 24 December 2026: real logos, collection states, animations (v1.9.0)
+- **`app/real-art.js`** (`Real`): which set, pack, event and prize ball has a real picture in `app/look/real/` (`l_` logos, `p_` wrappers, `i_` icons). A set without a logo gets `Real.edge`: the strip with the wordmark from the right edge of its own card picture, turned upright, only once that picture has loaded. Sources are in `docs/ART_SOURCES.md`.
+- **`wrapArt`** (`app/packs.js`): the real wrapper if there is one, else a built one. `SAYS` holds the number of cards printed on a picture; a different number is laid over it.
+- **Collection states** (`app/binder.js`): `st-none`, `st-some`, `st-full`. `Binder.cheer()` shows the celebration after a page change. What was celebrated is in `localStorage` `mt.cheer`, per device and profile. It must stay out of `S`: any extra field there looks like new progress to the cloud sync.
+- **`app/finish.js`, `app/finish.css`** load last: page build-up (`#main.deal`), moving icons, counting MT, tiles that lean, opening effects. `html.away` pauses all of it in the background; `calm()` and `prefers-reduced-motion` switch it off.
+- **Cloud sync** (`pushSave`): after an upload, only what the server did not credit stays on this device (`economyDelta(d.save, before)`). Before, a lower balance from another device was overwritten with the old one. Test in `tools/verify_cloud.js`: "what another PC spent and sold stays gone".
+- Not seen here: the wordmark strips with real 2KDB pictures. They were tested with a stand-in picture.
+- `tools/verify_matchups.py` needs `backup/roster_original.iff`; `tools/old/roster_original.iff` works. It takes several minutes.
+
 ## Added 24 December 2026: any Windows PC (v1.8.0)
 - `app/pc.ps1` holds everything that differs between PCs: Steam libraries (`libraryfolders.vdf`, `appmanifest_1919590.acf`), the game's language and build, browsers, text recognition, write access and the list behind `GET /api/check` (Settings, This PC). Loaded by `launcher.ps1` and by the installer. It only looks.
 - `POST /api/game` accepts a file in the folder, a Steam library, or an empty text (search again).
