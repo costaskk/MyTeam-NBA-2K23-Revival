@@ -45,6 +45,16 @@ NBA 2K23's servers closed on 31 December 2024, which removed MyTEAM. The owner (
 - **Box names** are measured (`fit` in `app/studio.js`), not guessed from their length.
 - **`tools/verify_controller.js`** checks all of this with animations on.
 
+## Added 24 December 2026: any Windows PC (v1.8.0)
+- `app/pc.ps1` holds everything that differs between PCs: Steam libraries (`libraryfolders.vdf`, `appmanifest_1919590.acf`), the game's language and build, browsers, text recognition, write access and the list behind `GET /api/check` (Settings, This PC). Loaded by `launcher.ps1` and by the installer. It only looks.
+- `POST /api/game` accepts a file in the folder, a Steam library, or an empty text (search again).
+- Port: 2323, then up to 2335 if something else answers there. Supabase redirects and browser storage are tied to 2323, so another port means a new sign-in.
+- All path commands use `-LiteralPath`: square brackets are allowed in folder names.
+- Reader: positions are fractions of a 16:9 picture. `Get-Views` lists where that picture can sit in another shape (middle, whole window, end) and `Step-View` keeps the one that is recognised, separately for menus and play. `auto_status.json` passes the view on to `live-stats.ps1` (`[Win]::View`, `[Cam]::View`). On 16:9 there is one view and nothing changes.
+- `Read-Rows`: second attempt when the board is there but text recognition dropped a score. A row counts only if it is read the same twice.
+- Tests: `tools/verify_windows.ps1` (installer, launcher in five regional settings, taken port, tracker, twelve screen sizes; runs on windows-2022 and windows-2025 through `check-windows.yml`) and `tools/verify_screens.ps1` (saved pictures of the real game at other sizes). 14 real pictures read the same at 1600x900, 1920x1080, 2560x1440, 3840x2160, 3440x1440 and 1920x1200, bars added for the last two.
+- Not tried: NBA 2K23 itself on an ultrawide or 16:10 screen.
+
 ## Added 23 December 2026: Ascension boards, PS5 buttons (v1.6.0)
 - **What is known of the original** comes from public still pictures of videos the owner named and of about 150 others: boards of 3x3, 6x6 and 9x9 cards, six foul cells, picks puck, multiplier slot, opened cards leave gaps, the purple +1 corner, card kinds and their wording, the grand prize card. The videos themselves were not watched. **Not known**: how many cards of each kind a board had, and what six fouls did.
 - **`app/ascension.js`**: `ascBoard(level)` holds the mix (own choice; 3 ways up on level 1, 6 on level 2, one grand prize on level 3). `S.asc` = v 2, p picks, lv level 0-2, b board, op opened, x waiting multiplier, f fouls, n finished towers, won prizes. `ascMove` turns saves of the five-floor version into this. `Asc.pay` pays and saves before anything moves on screen. MT amounts are five times the original's, to fit this app's prices. Turning cards at random takes about 35 picks to the grand prize.

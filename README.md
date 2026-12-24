@@ -70,7 +70,7 @@
 
 <img src="docs/images/this-pc.jpg" width="100%" alt="The This PC page with ten checks">
 
-The app finds the game in any Steam library on any drive, copes with accents and other alphabets in folder names, opens in Edge, Chrome, Brave or Vivaldi, and takes the next free port when its own is in use. Each change is tried on [clean Windows machines](https://github.com/costaskk/MyTeam-NBA-2K23-Revival/actions/workflows/check-windows.yml), with regional settings from five languages and drawn game screens from 1280×720 to 3840×2160, including 16:10, 5:4, 21:9 and 32:9.
+The app finds the game in any Steam library on any drive, copes with accents and other alphabets in folder names, opens in Edge, Chrome, Brave or Vivaldi, and takes the next free port when its own is in use. Each change is tried on [clean Windows machines](https://github.com/costaskk/MyTeam-NBA-2K23-Revival/actions/workflows/check-windows.yml), with regional settings from five languages and drawn game screens from 1280×720 to 3840×2160, including 16:10, 5:4, 21:9 and 32:9. Pictures of the real game were read the same at six of those sizes.
 
 NBA 2K23 itself can't run on those test machines, so ultrawide and 16:10 screens have not been tried with the real game. If the app loses its way in the menus there, choose a 16:9 resolution such as 1920×1080 in the video settings of NBA 2K23.
 
@@ -300,7 +300,7 @@ Run `node tools/verify_app.js` and `node tools/verify_events.js` for a whole Clu
 
 Run `python tools/verify_matchups.py` with Playwright, Chromium and the launcher's original roster backup to exercise all modes offline.
 
-On Windows, `packaging/Build-Release.ps1` builds the installer ZIP and `tools/verify_windows.ps1` tries it with a stand-in for the game. The same test runs on GitHub for every change to the Windows parts.
+On Windows, `packaging/Build-Release.ps1` builds the installer ZIP and `tools/verify_windows.ps1` tries it with a stand-in for the game. The same test runs on GitHub for every change to the Windows parts. `tools/verify_screens.ps1 -Pictures <folder>` reads saved pictures of the game at other screen sizes.
 
 </details>
 
