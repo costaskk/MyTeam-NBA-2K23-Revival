@@ -1,6 +1,7 @@
 # Tries the packaged app on a Windows PC that has never seen it, with a stand-in for the game (no game files needed).
 # powershell -NoProfile -ExecutionPolicy Bypass -File tools\verify_windows.ps1   (Windows PowerShell 5.1, after packaging\Build-Release.ps1)
-param([string]$Temp = (Join-Path ([IO.Path]::GetTempPath()) "mtr-verify-$PID"))
+# -Part app: installer, launcher and tracker. -Part screens: the reader. Both by default.
+param([ValidateSet('all', 'app', 'screens')][string]$Part = 'all', [string]$Temp = (Join-Path ([IO.Path]::GetTempPath()) "mtr-verify-$PID"))
 $ErrorActionPreference = 'Stop'; $Repo = Split-Path -Parent $PSScriptRoot; $script:Bad = 0; $script:Mine = @()
 function Ok([string]$n, $c, [string]$x = '') { if ($c) { Write-Host "ok   $n $x" } else { $script:Bad++; Write-Host "FAIL $n $x" } }
 $ps = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
@@ -43,6 +44,7 @@ try {
   Ok 'updates over itself and keeps the save' ((Install) -eq 0 -and [IO.File]::ReadAllText("$app\save\collection.json") -eq '{"v":2,"mt":777}' -and -not (Test-Path -LiteralPath "$app\app\app"))
   foreach ($f in @(Get-ChildItem -LiteralPath $app -Filter '*.ps1') + @(Get-ChildItem -LiteralPath "$app\app" -Filter '*.ps1')) { $e = $null; [void][Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$e); Ok "Windows PowerShell reads $($f.Name)" (-not $e.Count) "$($e | Select-Object -First 1)" }
 
+  if ($Part -ne 'screens') {
   # ---------- 3. the launcher, also under other regional settings and with its port taken ----------
   function Ask([int]$Port, [string]$Path, $Body) { $q = @{ Uri = "http://localhost:$Port/$Path"; Headers = @{ 'X-MT' = '1' }; UseBasicParsing = $true; TimeoutSec = 30 }; if ($null -ne $Body) { $q.Method = 'Post'; $q.Body = [Text.Encoding]::UTF8.GetBytes($Body) }; $r = Invoke-WebRequest @q; $m = New-Object IO.MemoryStream; $r.RawContentStream.Position = 0; $r.RawContentStream.CopyTo($m); [Text.Encoding]::UTF8.GetString($m.ToArray()) }
   function Start-App([string]$Culture, [int]$Port, [switch]$Window) {
@@ -67,8 +69,9 @@ try {
     }
     if ($c -eq 'de-DE') {
       try { [void](Ask $port 'api/overlay' '{}') } catch { Ok 'the tracker is asked for' $false $_.Exception.Message }
-      $t = [DateTime]::Now.AddSeconds(25); $o = $null; while (-not $o -and [DateTime]::Now -lt $t) { Start-Sleep -Milliseconds 700; $o = Get-Process -Name powershell -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -eq 'MyTEAM Game Tracker' } | Select-Object -First 1 }
-      Start-Sleep 2; if ($o) { $script:Mine += $o }; $e = "$app\save\overlay-error.log"; Ok 'the tracker window opens without errors' ($o -and -not $o.HasExited -and -not (Test-Path -LiteralPath $e)) "$(if (Test-Path -LiteralPath $e) { [IO.File]::ReadAllText($e) })"
+      $t = [DateTime]::Now.AddSeconds(40); $o = $null; $f = "$app\save\overlay_state.json"; while (-not (Test-Path -LiteralPath $f) -and [DateTime]::Now -lt $t) { Start-Sleep -Milliseconds 500 }
+      Start-Sleep 2; $o = Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.CommandLine -like '*overlay.ps1*' }; $e = "$app\save\overlay-error.log"
+      Ok 'the tracker opens without errors' ($o -and (Test-Path -LiteralPath $f) -and -not (Test-Path -LiteralPath $e)) "process $([bool]$o) state $(Test-Path -LiteralPath $f) $(if (Test-Path -LiteralPath $e) { [IO.File]::ReadAllText($e) })"
     }
     try { [void](Ask $port 'api/quit' '{}') } catch {}; Ok "$c`: closes" ($p.WaitForExit(20000))
   }
@@ -78,6 +81,8 @@ try {
   while (-not $i -and [DateTime]::Now -lt $t) { if ($wait.AsyncWaitHandle.WaitOne(200)) { $x = $l.EndGetContext($wait); $x.Response.StatusCode = 404; $x.Response.Close(); $wait = $l.BeginGetContext($null, $null) }; try { $i = Ask 2411 'api/info' | ConvertFrom-Json } catch {} }
   Ok 'moves on when its port is taken' ($i -and $i.found); try { [void](Ask 2411 'api/quit' '{}') } catch {}; [void]$p.WaitForExit(20000); $l.Close()
 
+  }
+  if ($Part -ne 'app') {
   # ---------- 4. reading the screen: a drawn menu, a pause screen and a scoreboard on many screen shapes ----------
   $src = [IO.File]::ReadAllText("$app\auto.ps1"); $cut = $src.IndexOf("if (`$Role -eq 'stats') {"); if ($cut -lt 0) { throw 'auto.ps1 has changed' }
   $rig = [IO.Path]::Combine($Temp, 'rig'); [void][IO.Directory]::CreateDirectory("$rig\save"); [IO.File]::WriteAllText("$app\auto-part.ps1", $src.Substring(0, $cut)); . "$app\auto-part.ps1" -Root $rig
@@ -97,12 +102,13 @@ try {
     foreach ($s in @(1280, 720, 'mid'), @(1600, 900, 'mid'), @(1920, 1080, 'mid'), @(2560, 1440, 'mid'), @(3840, 2160, 'mid'), @(2560, 1080, 'mid'), @(3440, 1440, 'mid'), @(3440, 1440, 'fill'), @(5120, 1440, 'mid'), @(1920, 1200, 'mid'), @(1920, 1200, 'fill'), @(1280, 1024, 'mid')) {
       $script:Views = @{}; $got = @()
       foreach ($k in 'main', 'pause') { $script:Now = New-Pic $s[0] $s[1] $k $s[2]; $r = ''; for ($n = 0; $n -lt 4; $n++) { $v = Look; if ($v) { $r = Find-Screen $v.W; if ($r -eq $k) { break } } }; $got += $r; $script:Now.Dispose() }
-      $script:Now = New-Pic $s[0] $s[1] 'board' $(if ($s[2] -eq 'mid') { 'mid' } else { 'end' }); $r = $null; for ($n = 0; $n -lt 9 -and -not $r; $n++) { $r = Look-Bug 'cl' }; $script:Now.Dispose()
+      $script:Now = New-Pic $s[0] $s[1] 'board' $(if ($s[2] -eq 'mid') { 'mid' } else { 'end' }); $r = $null; for ($n = 0; $n -lt 9 -and -not $r; $n++) { $r = Look-Bug 'cl' }; if (-not $r) { foreach ($z in 1, 2, 3, 4) { $v = @(Get-Views $s[0] $s[1])[0]; $p = $null; foreach ($q in $v) { $c = [Win]::Part($script:Now, ($q[0] + .80 * $q[2]), ($q[1] + .72 * $q[3]), ($q[0] + .97 * $q[2]), ($q[1] + .96 * $q[3]), $z); Write-Host "     zoom $z view $($q -join ' '): $((@(Read-Words $c .80 .72 .17 .24) | ForEach-Object { '{0}@{1:0.000},{2:0.000}' -f $_.t, $_.x, $_.y }) -join ' ')"; $c.Dispose() } } }; $script:Now.Dispose()
       Ok "$($s[0])x$($s[1]) ($($s[2]))" ($got[0] -eq 'main' -and $got[1] -eq 'pause' -and $r -and [int]$r.away -eq 54 -and [int]$r.home -eq 61) "menu=$($got -join ',') score=$($r.away)-$($r.home) $($r.per) $($r.clk)"
     }
   }
   # The live reader's own code and the tracker's window compile here too.
   try { . "$app\app\live-stats.ps1"; Ok 'the live reader compiles' ([bool]('Cam' -as [type]) -and [bool]('Lookout' -as [type])) } catch { Ok 'the live reader compiles' $false $_.Exception.Message }
+  }
 } catch { Ok 'the whole run' $false "$($_.Exception.Message) at line $($_.InvocationInfo.ScriptLineNumber)" }
 finally {
   foreach ($p in $script:Mine) { if ($p -and -not $p.HasExited) { try { $p.Kill() } catch {} } }

@@ -17,13 +17,14 @@ permissions:
 
 jobs:
   check:
-    name: ${{ matrix.os }}
+    name: ${{ matrix.os }} ${{ matrix.part }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         os: [windows-2022, windows-2025]
+        part: [app, screens]
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -34,4 +35,4 @@ jobs:
 
       - name: Install, start and read screens with Windows PowerShell 5.1
         shell: powershell
-        run: powershell -NoProfile -ExecutionPolicy Bypass -File tools\verify_windows.ps1
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tools\verify_windows.ps1 -Part ${{ matrix.part }}
