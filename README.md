@@ -163,7 +163,7 @@ The tracker reads the scoreboard and visible player totals. Leave the box score 
 
 The companion shows acquisition hints. Play and claim on Windows. The roster and any existing collections stay intact. The board distinguishes documented goals from offline adaptations. **Revival rules** include custom team challenges, alternate stat goals and substitutes for retired online requirements. Opponents and secondary prizes can differ even when a classic target matches. A manually entered final score cannot supply player stats.
 
-The catalog reserves 972 edition IDs, including Series 1, for reward or token paths. A mixed-source reward reserves just one copy. Before hosting your own auction service, apply the [auction restriction](supabase/migrations/20261222_reward_cards.sql), [cloud claim migration](supabase/migrations/20261222_reward_claims.sql) and [profile migration](supabase/migrations/20261223_v14_profile.sql) after the other market migrations. Run `python tools/build_rewards.py` and `python web/build_assets.py` together when the catalog changes.
+The catalog reserves 1,010 edition IDs, including Series 1, for reward or token paths. A mixed-source reward reserves just one copy. Before hosting your own auction service, apply the [auction restriction](supabase/migrations/20261222_reward_cards.sql), [cloud claim migration](supabase/migrations/20261222_reward_claims.sql) and [profile migration](supabase/migrations/20261223_v14_profile.sql) and [collection rewards](supabase/migrations/20261224_collection_rewards.sql) after the other market migrations. Run `python tools/build_rewards.py` and `python web/build_assets.py` together when the catalog changes.
 
 Historical references include the [Crossover](https://www.gamepur.com/guides/nba-2k23-how-to-unlock-j-cole-jack-harlow-in-myteam), [Galactic waves](https://www.gamepur.com/guides/nba-2k23-how-to-complete-galactic-conquerors-spotlight-challenges-and-get-98-ovr-kevin-garnett-in-myteam), [college challenges](https://www.gamepur.com/guides/nba-2k23-how-to-complete-bracket-busters-skill-challenges-and-get-98-ovr-pete-maravich), [holiday collection](https://www.gamepur.com/guides/nba-2k23-how-to-complete-happy-holidays-agenda-challenges-and-get-all-rewards-in-myteam), [Embiid objectives](https://www.gamepur.com/guides/nba-2k23-how-to-get-96-ovr-moments-joel-embiid-in-myteam), [Trophy Case](https://www.planetsport.com/basketball/news/nba-2k23-myteam-guide-every-trophy-case-agenda-30-teams), [Bird upgrade](https://www.reddit.com/r/MyTeam/comments/144jjz6) and [collector milestones](https://www.gamepur.com/guides/nba-2k23-all-collector-rewards-in-myteam).
 
@@ -198,9 +198,17 @@ You can own **one of each** player, jersey, court, ball and logo. A second one o
 </details>
 
 <details>
-<summary><b>Token market and collection rewards</b></summary>
+<summary><b>Collection rewards, Takeover, the Vault and tokens</b></summary>
 
-**Tokens** sells the Series 1 rewards by team for 5 to 30 tokens. **Rewards** shows the Trophy Case, collector levels, Series 2 team cards, All-Time rewards and set rewards with what each one still needs. A few 2022 prices are documented; the others follow the same steps by overall.
+**Rewards → Collection rewards** lists every set that ends in a player no pack holds. Collect the other cards, choose **Lock in and claim**, and the player joins you. Locked cards can still play, but not be sold.
+
+**Rewards → Takeover** has a new captain every week. Finish the agenda for the captain; every goal also pays a prize of its own. An older agenda costs 15 tokens and runs for seven days.
+
+**The Vault** is on the Triple Threat and Unlimited pages. Every win is a try, two during Double Vault (Wednesday and Saturday from 18:00). A try starts at 30%, each miss adds 5, and after four misses in a row the Vault opens. The six prizes change every week. NBA 2K23 never published its odds; these follow what players counted.
+
+Reward cards never come out of normal packs. Only the Vault, the Limited Option Pack and the Takeover option pack of the Tip-Off and Thanksgiving events hold them.
+
+**Tokens** sells the Series 1 rewards by team for 5 to 30 tokens. **Rewards** also shows the Trophy Case, collector levels, Series 2 team cards and All-Time rewards with what each one still needs. A few 2022 prices are documented; the others follow the same steps by overall.
 
 </details>
 
@@ -296,7 +304,7 @@ Before a game starts, Revival reopens its prepared roster and checks players, ra
 
 Run `node tools/update-card-library.js` from the project root after new scans. It exports the shared card fields to the app's catalog. The companion runs the app's own pages: `python web/build_assets.py` copies scripts, styles, pictures and catalogs from `app/` to `web/` and writes `web/index.html` and `web/sw.js`. Run it after every change in `app/`. Only `web.js`, `web.css`, `sw.in.js`, `badge-links.js`, the manifest and the icon are written by hand in `web/`. Run `node tools/verify_web.js` and `node tools/verify_cloud.js` with Playwright and PostgreSQL 16 to check companion, app and database together. Run `python tools/verify_collection.py` with Python Playwright and Chromium for the offline UI and inventory checks. Write the player-facing changes in `packaging/notes/vX.Y.Z.md`. The workflow also includes the commit history since the preceding version. Review and commit both catalogs with the new `packaging/VERSION` on main. The release workflow builds the Windows installer and attaches it to the new tag. Local scans are private until the maintainer publishes a catalog update.
 
-Run `node tools/verify_app.js` and `node tools/verify_events.js` for a whole Clutch Time game and for the events, token market and rewards. `tools/simstats.ps1` checks the live stats reader.
+Run `node tools/verify_app.js` and `node tools/verify_events.js` and `node tools/verify_rewards.js` for a whole Clutch Time game and for the events, token market and rewards. `tools/simstats.ps1` checks the live stats reader.
 
 Run `python tools/verify_matchups.py` with Playwright, Chromium and the launcher's original roster backup to exercise all modes offline.
 

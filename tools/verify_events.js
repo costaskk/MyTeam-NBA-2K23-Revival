@@ -60,8 +60,8 @@ let fail=0;const ok=(n,c,x='')=>{if(!c)fail++;console.log(c?'ok  ':'FAIL',n,x);}
  const before=await p.evaluate(()=>S.tok);await p.evaluate(()=>document.querySelector('.trade-review .go').click());
  ok('token market sells Series 1',await p.evaluate(b=>S.tok===b-30&&S.own[ALL.find(c=>c.s<30&&c.n==='Luka Doncic').id]===1&&view==='tokens',before));
  await p.evaluate(()=>{$('#show')&&($('#show').hidden=true);});
- const z=await p.evaluate(()=>{const r={};for(const k of ['trophy','collector','series2','alltime','sets']){A.prizetab({dataset:{k}});r[k]=document.querySelectorAll('#main .pz,#main .levels article,#main .mission-tile').length;}A.prize({dataset:{id:ALL.find(c=>SN(c)==='Rewards / Trophy Case Reward'&&c.o===96).id}});r.modal=!$('#modal').hidden;return r;});
- ok('collection rewards',z.trophy===36&&z.collector===12&&z.series2===30&&z.alltime===30&&z.sets>=4&&z.modal,JSON.stringify(z));
+ const z=await p.evaluate(()=>{const r={};for(const k of ['trophy','collector','series2','alltime','collections','takeover']){A.prizetab({dataset:{k}});r[k]=document.querySelectorAll('#main .pz,#main .levels article,#main .crw,#main .tk-g article').length;}A.prize({dataset:{id:ALL.find(c=>SN(c)==='Rewards / Trophy Case Reward'&&c.o===96).id}});r.modal=!$('#modal').hidden;return r;});
+ ok('collection rewards',z.trophy===36&&z.collector===12&&z.series2===30&&z.alltime===30&&z.collections>=25&&z.takeover===6&&z.modal,JSON.stringify(z));
  // An old save without any of this
  const old=await p.evaluate(()=>{for(const k in S.per)if(k[0]==='f')delete S.per[k];delete S.replay;delete S.archive;go('events');return Fest.st(Fest.by('orbit')).cur===0;});ok('older saves',old);
  // paging with the triggers of a controller

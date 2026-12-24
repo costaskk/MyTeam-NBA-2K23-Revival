@@ -3,7 +3,7 @@
 const Missions = (() => {
   const ids = Object.keys(RewardCards);
   const groups = ['Crossover','Season XP','Season wins','Galactic','Bracket Busters','Happy Holidays',
-    'Moments','Trophy Case','Vault','Ascension','Takeover','All-Time','Domination','Team collections','Collector','Starter','Events'];
+    'Moments','Collection rewards','Trophy Case','Vault','Ascension','Takeover','All-Time','Domination','Team collections','Collector','Starter','Events'];
   const crew = ['K2361493','K2361494'];
   const agendas = [
     ['K2361225','ast',10,4,500], ['K2361223','pts',30,6,1000], ['K2361179','reb',6,10,1500],
@@ -20,8 +20,6 @@ const Missions = (() => {
     const a=book(), s=a.season;
     a.xp[s]=Math.min(150000,(a.xp[s]||0)+n);
   };
-  const vault = ids.filter(id=>RewardCards[id].kind==='vault');
-  const featuredVault = () => vault[book().season===6?1:book().season===5?0:modn(MON(),vault.length)];
   const momentIds=ids.filter(id=>RewardCards[id].kind==='moments');
   // The PC box score can use a first initial. Never guess between two editions.
   function matchPlayer(cards,row){
@@ -148,9 +146,11 @@ const Missions = (() => {
         value=Object.keys(r.stats).filter(k=>p[id+k]).length;
         details=Object.entries(r.stats).map(([k,n])=>(p[id+k]?'✓ ':'')+n+' '+k.toUpperCase()).join(' · ');
         break;
-      case 'takeover':if(r.task){value=Math.max((p[id]||0)*r.task[1],Fest.count(r.event,r.task[0]));goal=r.task[1];break;}playable=true;break;
+      case 'takeover':if(r.task){value=Math.max((p[id]||0)*r.task[1],Fest.count(r.event,r.task[0]));goal=r.task[1];break;}
+        if(r.club!==undefined){const t=Take.status(id);goal=t.n;value=p[id]?goal:t.v;details=t.live?'Its agenda is running now':'Agenda over for now. Pick it up again, or watch the Vault';break;}
+        playable=true;break;
       case 'cross':case 'bracket':case 'wave':playable=true;break;
-      case 'vault':details=featuredVault()===id?'Featured now':'Activate Season '+(id===vault[0]?5:6);break;
+      case 'vault':{const k=Vault.when(id);details=Vault.has(id)?'In the Vault this week':k===1?'In the Vault next week':'In the Vault in '+k+' weeks';break;}
       case 'asc':details=ascGrand()?.id===id?'Current board prize':'Rotating board prize';break;
       default:value=p[r.kind]||S.n?.[r.kind]||0;
     }
@@ -173,6 +173,7 @@ const Missions = (() => {
     const action=shut?`<span class="shut">${esc(shut)}</span><button data-a="fest" data-k="${r.event}">See the event</button>`:ready?button('missionClaim',r.kind==='tokens'?'Redeem · '+goal+' tokens':'Claim player',id,'go'):
       playable?button('missionGame',r.kind==='wave'?'Play wave '+(value+1):'Play challenge',id,'go'):
       !done&&locks.length?`<button data-a="lockin" data-id="${locks.join(',')}">Lock in ${locks.length} card${locks.length>1?'s':''}</button>`:
+      r.club!==undefined&&!done?`<button data-a="take" data-id="${id}">See its goals</button>`:
       r.kind==='vault'||r.kind==='asc'?`<button data-a="go" data-k="${r.kind==='vault'?'tt':'asc'}">Open mode</button>`:'';
     return `<article class="mission-tile${ready?' ready':''}" style="--gem:${GEMS[c.g][1]}">
       <div>${card(c,{sm:1})}</div><div><small>${esc(r.group)} · ${r.adapted?'Revival rules':'Classic goal'}</small>
@@ -285,11 +286,14 @@ const Missions = (() => {
     });
     grant(id);
   };
+  // For Collect: takes a reward whose goal is met, without its own show.
+  function take(id){if(!status(id,counts()).ready)return false;book().claimed[id]=1;add(BY[id]);return true;}
   function grant(id){
     const t=status(id,counts());
-    if(t.r.task)progress()[id]=1;
+    if(t.r.kind==='takeover')progress()[id]=1;
     book().claimed[id]=1;add(BY[id]);save();go(view);
+    if(t.r.kind==='collect'&&t.r.ids.length>1)return Collect.show([id],t.r.ids);
     Rw.show([{k:'card',n:1,c:BY[id],nw:true}],{title:BY[id].n,sub:t.r.group+' · Added to collection'});
   };
-  return {tile:id=>tile(status(id,counts())),all:()=>{const n=counts();return ids.map(i=>status(i,n));},progress,xpOf:s=>book().xp[s]||0,earned:id=>{book().claimed[id]=1;},xp,finish,box,matchPlayer,opponent,challenge,featuredVault,note,link,status:id=>status(id,counts())};
+  return {tile:id=>tile(status(id,counts())),all:()=>{const n=counts();return ids.map(i=>status(i,n));},progress,xpOf:s=>book().xp[s]||0,earned:id=>{book().claimed[id]=1;if(RewardCards[id].kind==='takeover')progress()[id]=1;},xp,finish,box,matchPlayer,opponent,challenge,note,link,take,status:id=>status(id,counts())};
 })();

@@ -25,6 +25,16 @@ NBA 2K23's servers closed on 31 December 2024, which removed MyTEAM. The owner (
 | Head coaches | 103 coaches, eight systems, bonuses by gem. Applied in the launcher and written into the ratings |
 | Batch add | Rebuild page: filter, then "Add all matching cards" |
 
+## Added 24 December 2026: collection rewards, Takeover, the Vault (v1.10.0)
+Tested in a browser with a pretend launcher and on a local Postgres. Not yet seen after a real game.
+- **`tools/build_rewards.py`**: `later` holds the rules added in v1.10.0 and goes only into `20261224_collection_rewards.sql`; the older SQL files are written from `base` and must stay byte for byte. `club` (franchise of a Takeover captain) is for the app only.
+- **`app/collect.js`** (`Collect`): the Collection rewards tab, one entry per source set with steps where a set has several rewards. `Collect.can` = all cards owned; `claim` locks in and takes every reward that is due; `show` is the ceremony, also used by `Missions.grant` for Trophy Case and Series 2.
+- **`app/takeover.js`** (`Take`): `Take.of(week)` rotates over the 35 captains without an event, anchored at `LS0`. Goals are functions over one finished game, fed by `record()` (`Take.box`) and `finish()` (`Take.finish`). `S.take` is written only when something happens. A finished agenda sets `Missions.progress()[id] = 1`, which is also what the server's `takeover` rule asks for. NBA 2K23's box score has no dunks or fast breaks: two-pointers and points stand in.
+- **`app/vault.js`** (`Vault`): `S.vault` = wait (tries), q (mode of each), m (misses), n (opened), sure (Vaults won before v1.10.0), v 2. `Vault.row(mode, week)` is the row of six, weights add up to 100. `Vault.roll()` decides and saves before the animation starts. The door is drawn (SVG), no picture of the game.
+- **Sources**: the odds are counts by players, not official. The Takeover agendas on record are in `REAL`, with lighter numbers.
+- **Reward cards** may only come from `Vault`, `takeSet()` (Limited) and the `take` shelf in `seasons.js`. `tools/verify_rewards.js` draws from every pack and pool and fails on any other.
+- Profiles on a server without the new SQL keep these cards on the device, the sync tries them again each time.
+
 ## Added 23 December 2026: Head to Head (v1.7.0)
 - **Why this way**: two copies of NBA 2K23 only ever met through 2K's servers, closed since 31 December 2024, and the game has no LAN mode. Steam lists it with Remote Play Together and same-screen versus. So the app pairs two players and prepares both games; the game runs on one PC and the other player joins over Steam.
 - **Server** (`supabase/migrations/20261223_versus.sql`): `versus_poll`, `versus_join(team, code, tz)`, `versus_act(action, match, data)`, `versus_board`. States: found, setup, playing, review, done, void. Tables are closed; every step runs under one advisory lock. Lineups are checked against the online collection. Only Steam Remote Play links pass.
@@ -130,7 +140,7 @@ Finished and tested in a browser with a fake game. Not yet seen with the real ga
 - **After a game (`ended`)**: `follow()` gets `final` from `auto.ps1`, stores the result in `S.pend.r` (a reload brings the page back) and opens a page with the score, the box score and "Close NBA 2K23 now?". Same page for five-on-five, Triple Threat and Clutch Time. Both buttons call `finish(..., { asked, closing })`. `S.exit`: `ask`, `close` (closes by itself), `stay`. Clutch Time keeps its four-pointer correction on that page.
 - **Reward screen (`Rw.show`)**: `snap()` before, `gained(b)` after, one animated tile per thing added. Wrapped around `finish`, agendas, season levels, login, sets. `Rw.extra` takes extra tiles. New ways to pay need no extra work as long as they change `S` between the two calls.
 - **Triple Threat page (`V.tt`)**: `TTL` = ladder by season wins (`since('s','tt')`, restarts monthly, paid flags `S.per.s.got['t'+n]`). `TTD` = six difficulty levels: wins needed, opponent overall against the trio, points added to every rating (`lifted`, at most 4), pay. The names are the game's own difficulty levels and are set in the game. `S.ttd` = a lower level chosen by hand.
-- **Vault (`Vault`, `S.vault` = m misses, wait, box)**: 12% plus 4% per miss, sure on the ninth win. Vault Rush (event `vault`, Wednesday and Saturday from 18:00): 50%, sure on the third. Five boxes, one pick. Star card per month from `vltStars()`.
+- **Vault**: replaced in v1.10.0, see `app/vault.js` above.
 - **Ascension** moved to `app/ascension.js` in v1.6.0, see above.
 - The Clutch Time run prizes are in `CTP` (`modes.js`), opponents get 2 rating points per 3 wins in the run.
 - The game's own difficulty is set by `auto.ps1`, see the next section.

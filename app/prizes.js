@@ -1,8 +1,8 @@
 'use strict';
-// What a collection earns: the Trophy Case, collector levels, Series 2 teams, the All-Time class and completed sets. And the shelves of
+// What a collection earns: the collection rewards, Takeover, the Trophy Case, collector levels, Series 2 teams and the All-Time class. And the shelves of
 // the token market, where every Series 1 player is on sale all year.
 const Prizes = (() => {
-  let tab = 'trophy', team = 0;
+  let tab = 'collections', team = 0;
   const DIV = { 'Patrick Ewing': ['Atlantic', [0, 4, 12, 16, 21]], 'Jimmy Butler': ['Central', [1, 2, 3, 18, 20]], 'Gilbert Arenas': ['Southeast', [7, 8, 9, 14, 29]], 'Chris Paul': ['Southwest', [6, 15, 19, 22, 23]], 'Anthony Davis': ['Pacific', [5, 11, 13, 24, 28]], 'Clyde Drexler': ['Northwest', [10, 17, 25, 26, 27]] };
   const inGroup = (T, g) => T.filter(x => x.r.group === g), nameOf = x => BY[x.id].n;
   // One prize as a button: its team or card, how far it is and whether it waits.
@@ -10,6 +10,8 @@ const Prizes = (() => {
   const wide = (x, t) => { const c = BY[x.id]; return `<button class="pz-top ${x.ready ? 'due' : ''} ${x.done ? 'got' : ''}" data-a="prize" data-id="${x.id}">${card(c, { sm: 1, a: 'nop' }).replace('<button', '<div').replace(/<\/button>$/, '</div>')}<span><small>${t}</small><b>${c.o} ${esc(c.n)}</b><em>${x.done ? 'Owned' : x.ready ? 'Ready to claim' : `${x.value} of ${x.goal}`}</em></span></button>`; };
   const teamOf = x => x.r.team !== undefined ? x.r.team : TEAMS.findIndex(t => SN(BY[x.r.ids[0]]).endsWith(t));
   const PAGES = {
+    collections: ['Collection rewards', T => Collect.page(T)],
+    takeover: ['Takeover', () => Take.page()],
     trophy: ['Trophy Case', T => {
       const L = inGroup(T, 'Trophy Case'), at = n => L.find(x => nameOf(x) === n), side = (name, boss, D) => `<section class="conf"><header><h2>${name}</h2>${wide(at(boss), 'Three divisions')}</header>${D.map(d => `<div class="divi"><h3>${DIV[d][0]}</h3><div class="pzs">${DIV[d][1].map(t => chip(L.find(x => x.r.team === t), t)).join('')}${chip(at(d))}</div></div>`).join('')}</section>`, K = Object.keys(DIV);
       return `<div class="row sp"><p>Lock in a team's Series 1 and beat it in Domination for its Pink Diamond. Five teams of a division bring a Galaxy Opal, three divisions a Dark Matter, both conferences Larry Bird.</p>${wide(at('Larry Bird'), 'Both conferences')}</div><div class="confs">${side('Eastern Conference', 'Julius Erving', K.slice(0, 3))}${side('Western Conference', 'Tim Duncan', K.slice(3))}</div>`;
@@ -17,11 +19,10 @@ const Prizes = (() => {
     collector: ['Collector levels', T => { const L = inGroup(T, 'Collector').sort((a, b) => a.r.goal - b.r.goal), n = owned().length, i = L.findIndex(x => x.r.goal > n), next = L[i < 0 ? L.length - 1 : i], prev = i > 0 ? L[i - 1].r.goal : 0;
       return `<div class="coll-top"><b>${fmt(n)}</b><span>different cards collected${i < 0 ? '' : `, ${fmt(next.r.goal - n)} more for ${esc(nameOf(next))}`}</span><div class="bar big"><i style="width:${i < 0 ? 100 : (n - prev) / (next.r.goal - prev) * 100}%"></i></div></div><div class="levels">${L.map((x, i) => `<article class="${x.done ? 'got' : x.ready ? 'due' : ''}"><em>Level ${i + 1}</em>${card(BY[x.id], { sm: 1, a: 'prize', cls: x.done ? '' : 'no' })}<b>${fmt(x.r.goal)} cards</b>${x.done ? '<small class="ok">Owned</small>' : x.ready ? `<button class="go" data-a="missionClaim" data-id="${x.id}">Claim</button>` : `<small>${Math.round(x.value / x.goal * 100)}%</small>`}</article>`).join('')}</div>`; }],
     series2: ['Series 2 teams', T => { const L = inGroup(T, 'Team collections').filter(x => /Series 2/.test(x.r.text)); return `<p>Lock in a team's whole Series 2 set and its Collection Complete Pink Diamond is yours.</p><div class="pzs thirty">${L.map(x => [x, teamOf(x)]).sort((a, b) => a[1] - b[1]).map(([x, t]) => chip(x, t)).join('')}</div>`; }],
-    alltime: ['All-Time', T => { const L = inGroup(T, 'All-Time'); return `<p>Win five challenges against a franchise's greats for its 99 overall reward. All thirty open a choice of an End Game player.</p><div class="pzs thirty">${L.slice().sort((a, b) => a.r.team - b.r.team).map(x => chip(x, x.r.team)).join('')}</div>${allT(L)}`; }],
-    sets: ['Set rewards', T => { const L = T.filter(x => x.r.kind === 'collect' && !['Trophy Case', 'Galactic'].includes(x.r.group) && !/Series 2/.test(x.r.text)); return `<p>Players that came with a finished set or event.</p><div class="mission-grid">${L.map(x => Missions.tile(x.id)).join('')}</div>`; }]
+    alltime: ['All-Time', T => { const L = inGroup(T, 'All-Time'); return `<p>Win five challenges against a franchise's greats for its 99 overall reward. All thirty open a choice of an End Game player.</p><div class="pzs thirty">${L.slice().sort((a, b) => a.r.team - b.r.team).map(x => chip(x, x.r.team)).join('')}</div>${allT(L)}`; }]
   };
   const allT = L => `<p class="mt"><button data-a="missionGroup" data-k="All-Time">${L.filter(x => x.done).length} of 30 owned. Open the End Game choice</button></p>`;
-  const count = (T, k) => T.filter(x => x.ready && ({ trophy: x.r.group === 'Trophy Case', collector: x.r.group === 'Collector', series2: x.r.group === 'Team collections' && /Series 2/.test(x.r.text), alltime: x.r.group === 'All-Time' }[k])).length;
+  const count = (T, k) => k === 'collections' ? Collect.count(T) : k === 'takeover' ? Take.count() : T.filter(x => x.ready && ({ trophy: x.r.group === 'Trophy Case', collector: x.r.group === 'Collector', series2: x.r.group === 'Team collections' && /Series 2/.test(x.r.text), alltime: x.r.group === 'All-Time' }[k])).length;
   V.prizes = () => { const T = Missions.all(); return `<div class="prizes"><div class="row sp"><div class="row tabs" role="tablist">${Object.entries(PAGES).map(([k, [n]]) => { const d = count(T, k); return `<button role="tab" aria-selected="${tab === k}" data-a="prizetab" data-k="${k}">${n}${d ? `<em class="dot">${d}</em>` : ''}</button>`; }).join('')}</div>${Missions.link()}</div>${PAGES[tab][1](T)}</div>`; };
   function look(id) {
     const x = Missions.status(id), c = BY[id], r = x.r, L = (r.ids || []).map(i => BY[i]).sort((a, b) => !!S.own[a.id] - !!S.own[b.id] || b.o - a.o), t = r.team, need = L.filter(y => !S.own[y.id]);
@@ -40,5 +41,5 @@ const Prizes = (() => {
   Object.assign(A, {
     prizetab: e => { tab = e.dataset.k; go('prizes'); }, prize: e => look(e.dataset.id), seriesteam: e => { team = +e.dataset.i; tokTab = 'series'; $('#modal').hidden = true; go('tokens'); }
   });
-  return { series, showTeam: t => { team = t; }, due: () => { const T = Missions.all(); return ['trophy', 'collector', 'series2', 'alltime'].reduce((n, k) => n + count(T, k), 0); } };
+  return { series, open: k => { tab = k; go('prizes'); }, showTeam: t => { team = t; }, due: () => { const T = Missions.all(); return ['collections', 'takeover', 'trophy', 'collector', 'series2', 'alltime'].reduce((n, k) => n + count(T, k), 0); } };
 })();

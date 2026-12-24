@@ -23,6 +23,7 @@
 - 24 Dec 2026 (v1.7.1): Head to Head takes both forms of Steam's invitation link.
 - 24 Dec 2026 (v1.8.0): works on any Windows PC. Finds the game through Steam, free port, other browsers, other screen shapes, a This PC page, double-click installer, tests on clean Windows machines. Details in HANDOFF.md.
 - 24 Dec 2026 (v1.9.0): real set, pack and event logos, clear collection states with a celebration, new animations (`app/real-art.js`, `app/finish.js`). Cloud sync no longer brings back MT spent on another device.
+- 24 Dec 2026 (v1.10.0): collection rewards page with lock-in claim (`app/collect.js`), weekly Takeover captains (`app/takeover.js`), Vault rebuilt after the original with weekly prizes (`app/vault.js`), reward cards out of all normal packs. Optional SQL `20261224_collection_rewards.sql`.
 - 23 Dec 2026 (v1.5.1): 2KDB card pictures are the default again, painted cards only stand in. `app/versions.js` decides which roster version of a player a card means (chosen by the owner, then known pictures, then the set's team). Not yet proven in a real game.
 - Old collection: stored on 2K's servers, not recoverable from this PC. Rebuild page covers it.
 - Rules: no changes to the game executable, no server emulation, art and stats from 2KDB are read per card, not copied in bulk.

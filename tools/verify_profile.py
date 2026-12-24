@@ -7,7 +7,7 @@ BIN = Path(os.environ.get('PGBIN', '/usr/lib/postgresql/16/bin'))
 ORDER = '''profiles_auction private_rpc auction_bidding auction_settlement_permissions auction_tie_break auction_public_columns
 auction_unlimited_bids auction_limits_and_private_policy auction_buyout_escrow auction_claim_queue auction_starting_bid_cap
 auction_live_bid_refunds auction_legacy_rpc_compat'''.split()
-FILES = ['20261219_%s.sql' % n for n in ORDER] + ['20261222_reward_cards.sql', '20261222_reward_claims.sql', '20261223_v14_profile.sql', '20261223_versus.sql']
+FILES = ['20261219_%s.sql' % n for n in ORDER] + ['20261222_reward_cards.sql', '20261222_reward_claims.sql', '20261223_v14_profile.sql', '20261223_versus.sql', '20261224_collection_rewards.sql']
 missing = {p.name for p in (root / 'supabase/migrations').glob('*.sql')} ^ set(FILES)
 assert not missing, missing
 tmp = Path(tempfile.mkdtemp(prefix='mtpg')); port = '54399'
@@ -101,6 +101,15 @@ grant usage on schema auth to public;''')
     join(A); join(D); m = poll(A)['match']['id']; [act(u, 'ready', m) for u in (A, D)]; act(A, 'score', m, {'me': 9, 'foe': 8}); r = act(D, 'dispute', m); ok('vs: a wrong score counts for nobody', r['match']['why'] == 'dispute' and r['record']['l'] == 0)
     sql("update mtr_private.versus_matches set changed_at=now()-interval '9 minutes'"); join(A); join(D); m = poll(A)['match']['id']; [act(u, 'ready', m) for u in (A, D)]; act(A, 'score', m, {'me': 9, 'foe': 8}); sql(f"update mtr_private.versus_matches set changed_at=now()-interval '11 minutes' where id='{m}'"); ok('vs: silence accepts the score', poll(A)['match']['state'] == 'done')
     ok('vs: tables are closed', all('permission denied' in sql(f"set test.uid='{A}'; set role authenticated; select * from mtr_private.versus_{t}", True) for t in ('queue', 'matches', 'records')) and all('permission denied' in sql(f"set test.uid='{A}'; set role authenticated; select mtr_private.{f}", True) for f in (f"versus_view('{B}')", f"versus_settle('{m}')", f"versus_pair('{B}')")) and 'permission denied' in sql('set role anon; select public.versus_poll()', True))
+    # v1.10.0: collection rewards, the Vault's four players and Takeover captains won in a new way
+    cr = lambda own, arch, **k: json.loads(sql("select mtr_private.credit_archive('{\"mt\":0,\"own\":{},\"started\":true}'::jsonb,'%s'::jsonb)->'own'" % json.dumps({'mt': 0, 'own': own, 'archive': arch, **k})))
+    ids = json.loads(sql("select rule->'ids' from mtr_private.archive_rules where card_id='K2361324'"))
+    full = {i: 1 for i in ids + ['K2361324']}
+    ok('collection reward with the whole set', 'K2361324' in cr(full, {'claimed': {'K2361324': 1}}))
+    ok('not with one card missing', 'K2361324' not in cr({k: 1 for k in full if k != ids[0]}, {'claimed': {'K2361324': 1}}))
+    ok('Vault player after an opened Vault', 'K2362824' in cr({'K2362824': 1}, {'claimed': {'K2362824': 1}}, vault={'n': 1}))
+    ok('not without one', 'K2362824' not in cr({'K2362824': 1}, {'claimed': {'K2362824': 1}}, vault={'n': 0}))
+    ok('Takeover captain', 'K2361268' in cr({'K2361268': 1}, {'claimed': {'K2361268': 1}, 'progress': {'K2361268': 1}}))
 finally:
     subprocess.run([*user, str(BIN / 'pg_ctl'), '-D', str(tmp / 'd'), '-m', 'immediate', 'stop'], capture_output=True, cwd='/'); shutil.rmtree(tmp, ignore_errors=True)
 print('all good' if not fails else f'{fails} failed'); sys.exit(bool(fails))

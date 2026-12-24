@@ -25,7 +25,7 @@ const PadIcon = k => {
   // Each screen says with data-pad which button presses what. The rest is found here: the green button of a window (triangle),
   // the other buttons of an opening, and the main action of a page (right stick pressed). Nothing that spends without asking.
   const KEY = {x:0,o:1,s:2,t:3,l1:4,r1:5,l2:6,r2:7,l3:10,r3:11};
-  const ASKS = 'quick,cloudQuickSell,bid,cloudBuy,buy,buyreal,dupes'.split(','), MAIN = 'agall,domclaim,doors,vault,asc,free,freeD,opt,heldopen,login,setclaim,missionClaim,fest,agc,readnow,ingame,mode,go'.split(',');
+  const ASKS = 'quick,cloudQuickSell,bid,cloudBuy,buy,buyreal,dupes'.split(','), MAIN = 'agall,domclaim,doors,vault,asc,free,freeD,opt,heldopen,login,setclaim,collclaim,missionClaim,takegoal,fest,agc,readnow,ingame,mode,go'.split(',');
   const label = e => Array.from(e.childNodes).filter(n => !(n.nodeType===1 && n.matches('.ps,small'))).map(n => n.nodeType===1 && n.querySelector('b') ? n.querySelector('b').textContent : n.textContent).join(' ').replace(/\s+/g,' ').trim();
   // These change or give away something for good, so they stay without a shortcut.
   const HEAVY = 'close,cloudUseRemote,cloudCreateListing,cloudPlaceBid,cloudStageAuction,evolve'.split(',');

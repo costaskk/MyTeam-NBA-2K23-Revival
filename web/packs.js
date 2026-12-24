@@ -84,7 +84,7 @@ const COREW = { base: ['#b49cff', '#3a1e8a', 'purple_x'], deluxe: ['#7dffa0', '#
 const coreP = p => ({ id: p.id, n: p.n, k: p.k, w: COREW[p.id] || COREW.free, se: 0, c: null });
 
 // Players that only come from locking in the pack's whole set.
-const packPrize = p => (Binder.prizes(p.c[0].s) || []).map(id => `<button class="pkz" data-a="view" data-id="${id}">${Studio.flat(card(BY[id], { cls: 'mini', a: 'nop' }))}<span>Lock in all ${p.c.length} for <b>${BY[id].o} ${esc(BY[id].n)}</b></span></button>`).join('');
+const packPrize = p => (Binder.prizes(p.c[0].s) || []).map(id => `<button class="pkz" data-a="view" data-id="${id}">${Studio.flat(card(BY[id], { cls: 'mini', a: 'nop' }))}<span>Collection reward, never in a pack: lock in ${RewardCards[id].ids.length} cards for <b>${BY[id].o} ${esc(BY[id].n)}</b></span></button>`).join('');
 const pk = id => realPacks().find(p => p.id === id);
 function packCard(x) {
   const p = x.p, c = costs(p), own = p.c.filter(y => S.own[y.id]).length;

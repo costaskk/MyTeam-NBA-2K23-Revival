@@ -16,7 +16,7 @@ const Binder = (() => {
   const logo = (x, big) => { const t = team(x.n); if (t >= 0) return `<span class="sl team ${big ? 'big' : ''}" style="--a:${LOOK[x.grp][0]};--b:${LOOK[x.grp][1]};--t:url(look/fx/arena_lights.webp)"><img alt="" src="art/logo${t}.png"></span>`; const u = Real.logo(x.n, x.grp); if (u) return real(u, x.grp, big); const w = wrap(x.n) || LOOK[x.grp]; return `<span class="sl set ${big ? 'big' : ''} ${x.n.length > 13 ? 'long' : ''}" style="--a:${w[0]};--b:${w[1]};--t:url(look/fx/${w[2]}.webp)"><small>${esc(x.grp)}</small><b>${esc(x.n.replace(/^S\d:? /, ''))}</b>${Real.edge(x.c)}</span>`; };
   const locked = x => x.c.filter(c => Keep.locked(c.id)).length, cards = L => L.reduce((a, x) => a + x.c.length, 0), got = L => L.reduce((a, x) => a + have(x), 0);
   let prizeC; const prizes = x => { if (!prizeC) { prizeC = {}; for (const [id, r] of Object.entries(RewardCards)) if (r.kind === 'collect' && r.ids.length > 1) { const S0 = new Set(r.ids.map(i => BY[i]?.s)); if (S0.size === 1) (prizeC[[...S0][0]] ||= []).push(id); } } return (prizeC[x.i] || []).filter(id => BY[id]); };
-  const due = x => !S.sets[x.k] && have(x) === x.c.length || prizes(x).some(id => { const s = Missions.status(id); return s.ready || !s.done && s.locks?.length && have(x) === x.c.length; });
+  const due = x => !S.sets[x.k] && have(x) === x.c.length || prizes(x).some(id => { const s = Missions.status(id); return s.ready || !s.done && s.locks?.length && Collect.can(s); });
   // How far a season or a set is: nothing yet (grey), partly (colour up to the share that is owned), all of it (gold).
   const stage = (a, b) => !a ? 'none' : a >= b ? 'full' : 'some', veil = (a, b) => a >= b ? '' : `<i class="veil" style="--p:${a ? Math.max(6, a / b * 100) : 0}%"></i>`;
   const MEDAL = '<i class="medal" aria-hidden="true"><svg viewBox="0 0 48 56"><path class="rib" d="M13 30 7 54l9-5 6 7 4-22zM35 30l6 24-9-5-6 7-4-22z"/><path class="sun" d="M24 1l5 4 6-1 3 6 6 2v6l4 5-4 5v6l-6 2-3 6-6-1-5 4-5-4-6 1-3-6-6-2v-6l-4-5 4-5v-6l6-2 3-6 6 1z"/><circle cx="24" cy="23" r="13.5"/><path class="tick" pathLength="1" d="M17 23.500l5 5 9.500-10.500"/></svg></i>';
@@ -33,7 +33,7 @@ const Binder = (() => {
   function set(x) {
     const h = have(x), n = x.c.length, l = locked(x), full = h === n, P = prizes(x), free = Keep.lockable(x.c.map(c => c.id)), on = onSale().find(y => y.p.c.some(c => c.s === x.i) && y.p.n === x.n), L = x.c.filter(c => !show || !!S.own[c.id] === (show === 'own'));
     return `<div class="bn-hd ${full ? 'won' : ''}"><button data-a="bnseason" data-k="${esc(x.grp)}">‹ ${esc(x.grp)}</button><span class="slw">${logo(x, 1)}${full ? MEDAL : ''}</span><div><h2>${esc(x.n)}${full ? ' complete' : ''}</h2><div class="bar big two"><i style="width:${h / n * 100}%"></i><u style="width:${l / n * 100}%"></u></div><p>${h} of ${n} collected${full ? '' : `, ${left(n - h)}`}, ${l} locked in.</p></div>
-    <div class="bn-w">${P.map(id => { const s = Missions.status(id); return `<div class="bn-p">${card(BY[id], { sm: 1, cls: s.done ? '' : 'no' })}<div><small>Collection reward</small><b>${BY[id].o} ${esc(BY[id].n)}</b>${s.done ? '<span class="ok">Yours</span>' : s.ready ? `<button class="go" data-a="missionClaim" data-id="${id}">Claim</button>` : `<span class="dim">${esc(BY[id].n.split(' ').pop())} needs all ${n} cards locked in${s.r.team !== undefined && !S.dom[s.r.team] ? ' and a Domination win' : ''}.</span>`}</div></div>`; }).join('')}
+    <div class="bn-w">${P.map(id => { const s = Missions.status(id); return `<div class="bn-p">${card(BY[id], { sm: 1, cls: s.done ? '' : 'no' })}<div><small>Collection reward</small><b>${BY[id].o} ${esc(BY[id].n)}</b>${s.done ? '<span class="ok">Yours</span>' : s.ready ? `<button class="go" data-a="missionClaim" data-id="${id}">Claim</button>` : Collect.can(s) ? `<button class="go" data-a="collclaim" data-k="${BY[s.r.ids[0]].s}">Lock in and claim</button>` : `<span class="dim">${s.r.ids.length < n - P.length ? `${s.r.ids.filter(i => S.own[i]).length} of ${s.r.ids.length} cards of this step` : `Needs the ${P.some(i => BY[i].s === x.i) ? 'other ' : ''}${s.r.ids.length} cards locked in`}${s.r.team !== undefined && !S.dom[s.r.team] ? ' and a Domination win' : ''}.</span>`}</div></div>`; }).join('')}
     <div class="bn-p"><img alt="" src="look/fx/prize.webp"><div><small>Set bonus</small><b>${fmt(x.mt)} MT, ${x.tok} tokens, Diamond Pack</b>${S.sets[x.k] ? '<span class="ok">Claimed</span>' : `<button class="go" data-a="setclaim" data-k="${x.k}" ${full ? '' : 'disabled'}>${full ? 'Claim' : `${n - h} to go`}</button>`}</div></div></div></div>
     <div class="row sp"><div class="seg" role="tablist" aria-label="Show">${[['', `All ${n}`], ['own', `Mine ${h}`], ['miss', `Missing ${n - h}`]].map(([k, t]) => `<button role="tab" aria-selected="${show === k}" data-a="bnshow" data-k="${k}">${t}</button>`).join('')}</div><span class="row">${on ? `<button data-a="go" data-k="packs">${esc(x.n)} packs are on sale</button>` : ''}${free.length ? `<button data-a="lockin" data-id="${free.join(',')}">Lock in ${free.length} card${free.length > 1 ? 's' : ''}</button>` : ''}</span></div>
     <div class="cards mt bn-c">${L.map(face).join('') || '<p>Nothing here.</p>'}</div>`;
@@ -74,6 +74,10 @@ const Binder = (() => {
     if (r) {
       out.push(`<div class="wide">${Missions.tile(c.id)}</div>`);
       if (r.kind === 'collect') { const L = r.ids.map(i => BY[i]).filter(y => y && !S.own[y.id]); if (L.length) out.push(`<div class="wide"><b>Still missing</b><span class="row">${L.slice(0, 10).map(y => card(y, { cls: 'mini no', a: 'view' })).join('')}${L.length > 10 ? `and ${L.length - 10} more` : ''}</span></div>`); }
+      if (r.club !== undefined) {
+        if (Take.run(c.id)) out.push(way('Takeover Agenda', `${Take.done(c.id)} of ${Take.jobs(c).length} goals done.`, '<button class="go" data-a="take">See the goals</button>'));
+        const m = Vault.has(c.id); out.push(way('The Vault', m ? `One of this week's prizes in ${m === 'tt' ? 'Triple Threat' : 'Unlimited'}.` : 'Captains you miss take turns there, one each week.', `<button data-a="go" data-k="${m || 'tt'}">Look there</button>`), way('Limited', 'Six rings open an option pack with captains to choose from.', '<button data-a="go" data-k="lim">Look there</button>'));
+      }
       return out.join('');
     }
     const p = realPacks().find(q => q.c.includes(c)), now = p && onSale().filter(x => x.p === p || x.p.id === p.id);
@@ -93,5 +97,5 @@ const Binder = (() => {
     else if (Keep.locked(c.id)) { f.insertAdjacentHTML('beforeend', '<li class="lkd">Locked in</li>'); t?.querySelector('[data-a=cloudStage]')?.remove(); if (S.own[c.id] < 2) { t?.querySelector('[data-a=quick]')?.remove(); t?.querySelector('#lf')?.remove(); } }
     else if (t && c.id[0] === 'K') t.insertAdjacentHTML('beforeend', `<button data-a="set" data-k="s${c.s}">Open its set</button>`);
   };
-  return { ways, logo, mark, home, cheer, news, prizes: s => prizes({ i: s }) };
+  return { ways, logo, mark, look: g => LOOK[g], home, cheer, news, prizes: s => prizes({ i: s }) };
 })();

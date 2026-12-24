@@ -17,9 +17,11 @@ const takeSet = (s = limWk().s) => ALL.filter(c => SN(c) === TAKE[modn(s, TAKE.l
 const optS = () => S.opts = S.opts || [], cupS = () => S.cups = S.cups || { ring: 0, six: 0, unl: 0 };
 function payMore(r) {
   if (r.promo) { const p = promoNow(); S.held = S.held || {}; S.held[p.id] = (S.held[p.id] || 0) + r.promo; }
-  if (r.ball) { const L = poolOf(r.ball); add(L[rnd(L.length)]); } if (r.opt) optS().push({ t: 'Limited Option Pack', ids: takeSet().map(c => c.id) });
+  if (r.ball) { const L = poolOf(r.ball); add(L[rnd(L.length)]); } if (r.gear) { S.held = S.held || {}; S.held[r.gear] = (S.held[r.gear] || 0) + 1; }
+  if (r.take) { const c = Take.spare(); if (c) add(c); else S.tok += 60; }
+  if (r.opt) optS().push({ t: 'Limited Option Pack', ids: takeSet().map(c => c.id) });
 }
-const moreText = r => [r.promo && `${r.promo > 1 ? r.promo + ' ' : ''}${promoNow().n} Pack${r.promo > 1 ? 's' : ''}`, r.ball && `${GEMS[r.ball][0]} Prize Ball`, r.opt && 'Limited Option Pack'];
+const moreText = r => [r.gear && Gear.held(r.gear).n, r.promo && `${r.promo > 1 ? r.promo + ' ' : ''}${promoNow().n} Pack${r.promo > 1 ? 's' : ''}`, r.ball && `${GEMS[r.ball][0]} Prize Ball`, r.opt && 'Limited Option Pack', r.take && 'a Takeover captain'];
 const prizeIcon = r => r.c || r.card ? card(r.c ? BY[r.c.id || r.c] : setCard(...r.card), { sm: 1 }) : r.opt ? `<div class="opf">${takeSet().slice(0, 3).map(c => card(c, { sm: 1, a: 'nop' })).join('')}</div>` : r.ball ? ballB(r.ball) : r.promo ? wrapArt(promoNow(), 'xs') : rtPic(asTile(r));
 
 // Choose one of up to twelve cards. The pack waits until a card is chosen.
@@ -148,23 +150,24 @@ const limLineup = top => {
 const UT = [['Gold', 0, 'gold', 1], ['Emerald', 400, 'emerald', 1, { mt: 3000, tok: 5 }], ['Sapphire', 900, 'sapphire', 2, { pack: 1 }], ['Ruby', 1500, 'ruby', 2, { tok: 20, pick: 1 }], ['Amethyst', 2200, 'amethyst', 3, { promo: 1 }], ['Diamond', 3000, 'diamond', 3, { ball: 'diamond' }], ['Pink Diamond', 3900, 'pink', 4, { tok: 40, pick: 3 }], ['Galaxy Opal', 4900, 'opal', 4, { pack: 3 }], ['Dark Matter', 6000, 'dark', 5, { star: 0, mt: 25000 }], ['Prestige 1', 7500, 'dark', 5, { mt: 10000, tok: 30 }], ['Prestige 2', 9000, 'dark', 5, { promo: 1, pick: 3 }], ['Prestige 3', 10500, 'dark', 5, { pack: 3 }], ['Prestige 4', 12000, 'dark', 5, { mt: 20000, tok: 60 }], ['Prestige 5', 13500, 'dark', 5, { star: 1, tok: 150 }]];
 const GEMF = { gold: 'gold', emerald: 'emerald', sapphire: 'sapphire', ruby: 'ruby', amethyst: 'amethyst', diamond: 'diamond', pink: 'pink_diamond', opal: 'galaxy_opal', dark: 'darkmatter' };
 const unlS = () => { const id = monthKey(); if (!S.unl || S.unl.id !== id) S.unl = { id, p: 0, w: 0, l: 0, st: 0, best: 0, h: [], m: 0 }; return S.unl; }, unlT = () => { const p = unlS().p; let t = 0; UT.forEach((x, i) => { if (p >= x[1]) t = i; }); return t; };
-const unlStar = k => { const L = [setCard('Alex English','Season 5 Rewards'),setCard('Shaun Livingston','Season 6 Rewards')]; return L[modn(MON()+k,L.length)]; }, utPrize = r => r && (r.star !== undefined ? Object.assign({}, r, { c: unlStar(r.star) }) : r), unlOdds = () => { const m = unlS().m; return m >= 5 ? 1 : rushOn().on ? .6 : .25 + .12 * m; };
+const unlStar = k => { const L = [setCard('Alex English','Season 5 Rewards'),setCard('Shaun Livingston','Season 6 Rewards')]; return L[modn(MON()+k,L.length)]; }, utPrize = r => r && (r.star !== undefined ? Object.assign({}, r, { c: unlStar(r.star) }) : r);
 const UNLN = ['Rim Runners', 'Paint Patrol', 'Full Court Press', 'Midnight Run', 'Iso Kings', 'Baseline Bandits', 'Heat Check', 'Downtown Dozen', 'Glass Cleaners', 'Fast Break Five', 'Ankle Breakers', 'Sixth Men', 'Pick and Roll Society', 'Backdoor Cuts'];
 function unlRivals() { const t = unlT(), o = Math.max(70, Math.min(99, Math.round(lineOvr(mine(13)) - 5 + Math.min(8, t) * .7))), P = rivals(o - 1, o + 1, 13); if (t > 5) { const b = rivals(o - 1, 99, 40).sort(better); return { name: UNLN[(unlS().w + unlS().l) % UNLN.length], cards: bestFive(b, 13) }; } return { name: UNLN[(unlS().w + unlS().l) % UNLN.length], cards: P }; }
 function unlEnd(win, d, pf) {
   const u = unlS(), t0 = unlT(), g = pf ? { S: 60, A: 40, B: 20 }[pf.grade] || 0 : 0, pts = win ? 200 + Math.min(60, 3 * d) + g : 80 + Math.max(0, 40 + 2 * d); u.p += pts; win ? u.w++ : u.l++; u.st = win ? u.st + 1 : 0; u.best = Math.max(u.best, u.st); u.h = [win ? 1 : 0].concat(u.h).slice(0, 10); if (win) num('unlw');
   Rw.extra.push({ k: 'sp', n: pts, t: 'Season Points' }); const say = [`${pts} Season Points, ${fmt(u.p)} in all.`], t1 = unlT();
   for (let i = t0 + 1; i <= t1; i++) { const r = utPrize(UT[i][4]); payPrize(r); say.push(`${UT[i][0]} tier reached: ${prizeText(r)}.`); Rw.extra.push({ k: 'gem', n: 1, g: UT[i][2], pr: prst(UT[i][0]), t: `${UT[i][0]} tier` }); if (i === 8) cupS().unl++; }
-  if (win) { if (Math.random() < unlOdds()) { u.m = 0; vltS().wait++; vltS().n++; say.push('The Vault has opened.'); } else u.m++; } return say.join(' ');
+  if (win) say.push(Vault.win('unl')); return say.join(' ');
 }
 const gemPic = g => `look/fx/gem_${GEMF[g]}.webp`, gemB = (g, n = '') => `<i class="gmb" style="--c:${GEMS[g][1]};--t:url(${gemPic(g)})"><img alt="" src="art/myteam.png">${n ? `<b>${n}</b>` : ''}</i>`, ballB = g => Real.ball(g) ? `<img class="pball" alt="${GEMS[g][0]} Prize Ball" src="${Real.ball(g)}">` : `<i class="pbl" style="--t:url(${gemPic(g)})"><img alt="" src="art/myteam.png"></i>`, prst = n => /Prestige (\d)/.test(n) ? RegExp.$1 : '';
 V.unl = () => {
   const u = unlS(), t = unlT(), c = UT[t], n = UT[t + 1], v = vltS().wait;
-  return `<section class="unh" style="--c:${GEMS[c[2]][1]}"><div><img class="ml" src="look/fx/m_unlimited.webp" alt="Unlimited"><p>Five on five with your best lineup and no card limits. Every game pays Season Points, win or lose. The better you play, the more you get.</p><div class="row"><button class="go" data-a="mode" data-k="unl">Play Unlimited</button>${v ? '<button data-a="vault">Open the Vault</button>' : ''}<button data-a="lnt" data-k="main">Change lineup</button></div></div>
+  return `<section class="unh" style="--c:${GEMS[c[2]][1]}"><div><img class="ml" src="look/fx/m_unlimited.webp" alt="Unlimited"><p>Five on five with your best lineup and no card limits. Every game pays Season Points, win or lose. The better you play, the more you get.</p><div class="row"><button class="go" data-a="mode" data-k="unl">Play Unlimited</button>${v ? '<button data-a="vault">Go to the Vault</button>' : ''}<button data-a="lnt" data-k="main">Change lineup</button></div></div>
   <div class="unt">${gemB(c[2], prst(c[0]))}<b>${c[0]}</b><span>${fmt(u.p)} Season Points</span></div></section>
   <div class="row sp mt"><h2>${n ? `${fmt(n[1] - u.p)} points to ${n[0]}` : 'Every tier finished'}</h2>${clock(nextMonth(), 'Season ends in')}</div><div class="bar big"><i style="width:${n ? (u.p - c[1]) / (n[1] - c[1]) * 100 : 100}%"></i></div>
   <div class="lad">${UT.slice(1).map((x, i) => { const r = utPrize(x[4]); return `<div class="ld ${i + 1 <= t ? 'got' : i === t ? 'nx' : ''}"><small>${gemB(x[2])}${x[0]}</small><div class="ldi">${prizeIcon(r)}</div><b>${esc(prizeText(r))}</b><span class="dim">${fmt(x[1])} points</span></div>`; }).join('')}</div>
-  <div class="grid g3 mt"><div class="box"><h3>Your season</h3><p>${wl(u)}. Best streak ${u.best}.</p><div class="frm" role="img" aria-label="Last games">${u.h.map(x => `<i class="${x ? 'w' : 'l'}">${x ? 'W' : 'L'}</i>`).join('') || '<span class="dim">No games yet</span>'}</div></div><div class="box"><h3>Season Points</h3><p>A win pays 200, plus 3 per point of margin and up to 60 for your performance grade. A loss pays 80, and up to 120 if it was close.</p></div><div class="box"><h3>The Vault</h3><p>Every win can open it, ${Math.round(unlOdds() * 100)}% with your next one. Now on ${TTD[c[3]][0]} difficulty, five-minute quarters.</p></div></div>`;
+  <div class="grid g3 mt"><div class="box"><h3>Your season</h3><p>${wl(u)}. Best streak ${u.best}.</p><div class="frm" role="img" aria-label="Last games">${u.h.map(x => `<i class="${x ? 'w' : 'l'}">${x ? 'W' : 'L'}</i>`).join('') || '<span class="dim">No games yet</span>'}</div></div><div class="box"><h3>Season Points</h3><p>A win pays 200, plus 3 per point of margin and up to 60 for your performance grade. A loss pays 80, and up to 120 if it was close.</p></div><div class="box"><h3>The game</h3><p>${TTD[c[3]][0]} difficulty, five-minute quarters. Opponents get stronger with every tier.</p></div></div>
+  ${Vault.box('unl')}`;
 };
 After.unl = After.tt;
 
@@ -174,12 +177,12 @@ function ruleStrip(G) {
   put(`<b>${TTD[G.lv][0]}</b> difficulty`); put(k === 'tt' ? '<b>First to 21</b>' : k === 'ct' ? '<b>One quarter</b> of five minutes' : `<b>${ql}-minute</b> quarters`);
   if (k === 'ct') { put('<b>Four-point line</b>'); put('Overtime: <b>first bucket wins</b>'); const p = CTP.find(x => x[0] > (S.ct.run || 0)); if (p) put(`${p[0]} wins in the run: <b>${esc(prizeText(p[1]))}</b>`, 'pz'); }
   if (k === 'lim') { const s = limS(); put(`Win: <b>choose a door</b>${s.ring ? '' : `, ${Math.round(ringOdds() * 100)}% for the ring`}`, 'pz'); put(`Rules: <b>${esc(limRule().n)}</b>`); }
-  if (k === 'unl') { const n = UT[unlT() + 1]; put('Win: <b>200 or more</b> Season Points', 'pz'); put('Loss: <b>80 or more</b>'); put(`<b>${Math.round(unlOdds() * 100)}%</b> Vault chance`); if (n) put(`Next: <b>${n[0]}</b>, ${fmt(n[1] - unlS().p)} points`); }
+  if (k === 'unl') { const n = UT[unlT() + 1]; put('Win: <b>200 or more</b> Season Points', 'pz'); put('Loss: <b>80 or more</b>'); put(`Win: <b>${Vault.double().on ? 'two tries' : 'a try'} at the Vault</b>`); if (n) put(`Next: <b>${n[0]}</b>, ${fmt(n[1] - unlS().p)} points`); }
   if (k === 'boss') { put(`Entry: <b>${BOSS[m.t][1]} tokens</b>, taken after the game`); put(`Win: <b>${fmt(G.base)} MT</b> and performance points${(S.boss || {})[m.t] ? '' : ', <b>trophy and End Game Pack</b>'}`, 'pz'); }
   if (k === 'spot') put(`Win ${e.w + 1} of 3: <b>${esc(e.steps[Math.min(2, e.w)])}</b>`, 'pz'); if (k === 'flash') { put(`Rule: <b>${esc(e.rule[0])}</b>`); put(`Win: <b>${esc(e.steps[0])}</b>`, 'pz'); }
   if (k === 'wk') { const i = e.at.findIndex(n => e.w < n); if (i >= 0) put(`<b>${esc(e.steps[i])}</b>`, 'pz'); put(`Game <b>${e.w + e.l + 1} of 10</b>`); }
   if (k === 'on') { put('Cards play <b>as printed</b>'); put(`Win: <b>${fmt(G.base)} MT</b> and more for the margin`, 'pz'); }
-  if (k === 'tt') { const n = TTL.find(([x]) => x > ttW()); if (n) put(`${n[0]} wins: <b>${esc(prizeText(n[1]))}</b>`, 'pz'); put(`<b>${Math.round(vltOdds() * 100)}%</b> Vault chance`); }
+  if (k === 'tt') { const n = TTL.find(([x]) => x > ttW()); if (n) put(`${n[0]} wins: <b>${esc(prizeText(n[1]))}</b>`, 'pz'); put(`Win: <b>${Vault.double().on ? 'two tries' : 'a try'} at the Vault</b>`); }
   return `<div class="rst">${o.join('')}</div>`;
 }
 const cupRow = () => { const c = cupS(); return [c.ring && `<span class="rw tk"><img alt="" src="look/fx/ring.webp"><b>${c.ring} championship ring${c.ring > 1 ? 's' : ''}</b></span>`, c.six && `<span class="rw tk"><b>\u2605 Six-ring season${c.six > 1 ? `, ${c.six} times` : ''}</b></span>`, c.unl && `<span class="rw tk"><img alt="" src="look/fx/trophy.webp"><b>Unlimited Dark Matter${c.unl > 1 ? `, ${c.unl} seasons` : ''}</b></span>`].filter(Boolean).join(''); };

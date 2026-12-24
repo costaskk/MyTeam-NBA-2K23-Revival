@@ -144,7 +144,7 @@ with sync_playwright() as pw:
  check(Object.keys(S.own).filter(i=>RewardCards[i]).length===1,'starter extras');
  S.tt=S.line.slice(0,3);
  go('missions');
- check(list.length===972 && !RewardCards.K2362883 && RewardCards.K2362828,'edition flags');
+ check(list.length===1010 && !RewardCards.K2362883 && RewardCards.K2362828,'edition flags');
  check(list.every(i=>BY[i] && (RewardCards[i].ids||[]).every(k=>BY[k]&&k!==i)),'dependencies');
  check(realPacks().every(p=>p.c.every(c=>!RewardCards[c.id])),'pack leak');
  check(market().every(l=>!RewardCards[l.id]),'local listing');
@@ -190,8 +190,8 @@ with sync_playwright() as pw:
  check(pete().value===35&&pete().goal===35&&(pete().ready||pete().shut),'bracket collection');
  S.archive.season=5;Missions.xp(150000);
  check(Missions.status(id('Tyler Herro',164)).ready&&!Missions.status(id('Hakeem Olajuwon',173)).ready,'season isolation');
- check(vltStar().n==='Billy Knight','season 5 vault');
- S.archive.season=6;check(vltStar().n==='Malik Sealy','season 6 vault');
+ check(['Billy Knight','Malik Sealy','Danny Ferry'].every(n=>Vault.stars().some(c=>c.n===n)),'vault stars');
+ S.archive.season=6;
  for(const i of list)if(RewardCards[i].kind==='domTeam')S.dom[RewardCards[i].team]=3;
  for(const i of list)if(RewardCards[i].kind==='tokens')add(BY[i]);
  const trophy=list.filter(i=>RewardCards[i].group==='Trophy Case'),lock=()=>Keep.lockIn(trophy.flatMap(i=>RewardCards[i].ids||[]));lock();

@@ -135,7 +135,7 @@ body.using-pad #main{padding-bottom:40px}body.using-pad #goes-on{bottom:calc(var
 body.using-pad #top :focus{z-index:2;outline-offset:0;box-shadow:0 0 0 6px #7e55ea,0 6px 22px #ae82ff66!important}
 body.using-pad #main :is(button,a,input,select,summary,[tabindex]){scroll-margin:14px}
 :is(.tth,.hero2) .fan{overflow:visible}.lad{margin-inline:-10px;padding-inline:10px}.ldi{overflow:visible}.ldi .card{width:88px}
-body.using-pad :is(.ldi,.vpan) .card:focus{transform:none}body.using-pad .vpan .card:focus{outline-offset:-3px;box-shadow:0 0 0 4px #7e55ea!important}
+body.using-pad :is(.ldi,.vp-a) .card:focus{transform:none}body.using-pad .vp-a .card:focus{outline-offset:-3px;box-shadow:0 0 0 4px #7e55ea!important}
 .app-fold{color:#b3b1d6}
 /* Long names shrink instead of ending in dots. */
 .card .nm b[style]{zoom:var(--s)}
