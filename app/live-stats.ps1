@@ -277,6 +277,7 @@ public class Trail {
 public static class Cam {
   [StructLayout(LayoutKind.Sequential)] struct RC { public int L, T, R, B; }
   [StructLayout(LayoutKind.Sequential)] struct PT { public int X, Y; }
+  public static double[] View = { 0, 0, 1, 1 };   // the 16:9 part of the window, like in auto.ps1
   [StructLayout(LayoutKind.Sequential)] struct BI { public int Size, W, H; public short Planes, Bits; public int Comp, Img, XP, YP, Used, Imp, C0; }
   [DllImport("user32.dll")] static extern IntPtr GetDC(IntPtr h);
   [DllImport("user32.dll")] static extern int ReleaseDC(IntPtr h, IntPtr dc);
@@ -294,9 +295,10 @@ public static class Cam {
   [DllImport("gdi32.dll")] static extern bool StretchBlt(IntPtr d, int x, int y, int w, int h, IntPtr s, int sx, int sy, int sw, int sh, uint rop);
   public static IntPtr Front(int pid) { IntPtr h = GetForegroundWindow(); uint p; GetWindowThreadProcessId(h, out p); return p == (uint)pid ? h : IntPtr.Zero; }
   public static int[] Size(IntPtr h) { RC r; if (h == IntPtr.Zero || IsIconic(h) || !GetClientRect(h, out r)) return null; int w = r.R - r.L, t = r.B - r.T; return w < 640 || t < 360 ? null : new int[] { w, t }; }
+  public static int Tall(IntPtr h) { int[] z = Size(h); return z == null ? 0 : (int)(z[1] * View[3]); }
   // w = 0 keeps the size on the screen. The size that came out is in got.
   public static byte[] Grab(IntPtr h, double x0, double y0, double x1, double y1, int w, int t, out int[] got) {
-    got = null; int[] z = Size(h); PT p = new PT(); if (z == null || !ClientToScreen(h, ref p)) return null; int sx = p.X + (int)(x0 * z[0]), sy = p.Y + (int)(y0 * z[1]), sw = (int)((x1 - x0) * z[0]), sh = (int)((y1 - y0) * z[1]); if (w < 1) { w = sw; t = sh; }
+    got = null; int[] z = Size(h); PT p = new PT(); if (z == null || !ClientToScreen(h, ref p)) return null; p.X += (int)(View[0] * z[0]); p.Y += (int)(View[1] * z[1]); z[0] = (int)(View[2] * z[0]); z[1] = (int)(View[3] * z[1]); int sx = p.X + (int)(x0 * z[0]), sy = p.Y + (int)(y0 * z[1]), sw = (int)((x1 - x0) * z[0]), sh = (int)((y1 - y0) * z[1]); if (w < 1) { w = sw; t = sh; }
     IntPtr scr = GetDC(IntPtr.Zero), dc = CreateCompatibleDC(scr), bits, bmp, old; BI i = new BI(); i.Size = 40; i.W = w; i.H = -t; i.Planes = 1; i.Bits = 32; bmp = CreateDIBSection(scr, ref i, 0, out bits, IntPtr.Zero, 0);
     try { if (bmp == IntPtr.Zero) return null; old = SelectObject(dc, bmp); SetStretchBltMode(dc, 3); bool ok = StretchBlt(dc, 0, 0, w, t, scr, sx, sy, sw, sh, 0x00CC0020); byte[] o = new byte[w * t * 4]; if (ok) Marshal.Copy(bits, o, 0, o.Length); SelectObject(dc, old); got = new int[] { w, t }; return ok ? o : null; }
     finally { if (bmp != IntPtr.Zero) DeleteObject(bmp); DeleteDC(dc); ReleaseDC(IntPtr.Zero, scr); }
@@ -397,10 +399,10 @@ function Start-StatsLoop($Job, [int]$Parent) {
   Write-Log "stats reader started, $($mine.n.Count) names, shot tracking $([bool]$eye)"; Save-Stats $eye
   while ($true) {
     if ((Test-Stop) -or -not (Get-Process -Id $Parent -ErrorAction SilentlyContinue)) { break }
-    try { $i = Get-Item -LiteralPath $f -ErrorAction Stop; $s2 = "$($i.LastWriteTimeUtc.Ticks)/$($i.Length)"; if ($s2 -ne $stamp) { $j = [IO.File]::ReadAllText($f) | ConvertFrom-Json; $stamp = $s2; if ($j.id -and $j.id -ne $Job.id) { break }; $state = $j.state; $script:St.home = $j.home; $script:St.away = $j.away; Update-Plays $j.feed; if ($j.done) { break } } } catch {}
+    try { $i = Get-Item -LiteralPath $f -ErrorAction Stop; $s2 = "$($i.LastWriteTimeUtc.Ticks)/$($i.Length)"; if ($s2 -ne $stamp) { $j = [IO.File]::ReadAllText($f) | ConvertFrom-Json; $stamp = $s2; if ($j.id -and $j.id -ne $Job.id) { break }; $state = $j.state; if (@($j.view).Count -eq 4) { $box = [double[]]@($j.view); [Cam]::View = $box; [Win]::View = $box }; $script:St.home = $j.home; $script:St.away = $j.away; Update-Plays $j.feed; if ($j.done) { break } } } catch {}
     if ($state -ne 'playing') { Wait-Ms 700; continue }
     if (-not (Test-Game)) { break }; if (-not $g -or $g.HasExited) { $g = Get-Game; if (-not $g) { Wait-Ms 900; continue } }
-    $h = [Cam]::Front($g.Id); if ($h -eq [IntPtr]::Zero) { Wait-Ms 700; continue }; $new = $false; $now = [Lookout]::Now(); $size = [Cam]::Size($h); if (-not $size) { Wait-Ms 700; continue }
+    $h = [Cam]::Front($g.Id); if ($h -eq [IntPtr]::Zero) { Wait-Ms 700; continue }; $new = $false; $now = [Lookout]::Now(); $size = [Cam]::Size($h); if (-not $size) { Wait-Ms 700; continue }; $size[1] = [Cam]::Tall($h)
     # 1. the scoring strip, the surest source: who scored, points, field goals
     $b = $null; $z = $null
     try {
@@ -417,7 +419,7 @@ function Start-StatsLoop($Job, [int]$Parent) {
           if ($rows.Count -ge 2 -and $shownWall -lt 6 -and $now - $wallAt -gt 40000) { $shownWall++; $wallAt = $now; Save-LivePicture $raw $d[0] $d[1] 'wall' } } }
     } catch { if (-not $told.wall) { $told.wall = 1; Write-Log "wall: $($_.Exception.Message)" } }
     # 3. the player panel at the top right
-    if ($now -gt $bannerAt) { $bannerAt = $now + 1100; $b = $null; try { $b = [Win]::Shot($h); if ($b) { $k = $script:St.players | ConvertTo-Json -Depth 4 -Compress; Read-LiveBanner $b; if (($script:St.players | ConvertTo-Json -Depth 4 -Compress) -ne $k) { $new = $true } } } catch { if (-not $told.panel) { $told.panel = 1; Write-Log "panel: $($_.Exception.Message)" } } finally { if ($b) { $b.Dispose() } } }
+    if ($now -gt $bannerAt) { $bannerAt = $now + 1100; $b = $null; try { $b = [Win]::Area($h, 0, 0, 1, 1); if ($b) { $k = $script:St.players | ConvertTo-Json -Depth 4 -Compress; Read-LiveBanner $b; if (($script:St.players | ConvertTo-Json -Depth 4 -Compress) -ne $k) { $new = $true } } } catch { if (-not $told.panel) { $told.panel = 1; Write-Log "panel: $($_.Exception.Message)" } } finally { if ($b) { $b.Dispose() } } }
     # 4. threes of both sides: where did the shooter stand? The game never puts four on the board at once, so a jump of four is two baskets.
     if ($eye) { foreach ($p in $script:Plays) { $n = [int]$p.n; if ($p.pts -notin 3, 4 -or $script:Judged.ContainsKey($n)) { continue }
         if ($p.side -ne 'home') {

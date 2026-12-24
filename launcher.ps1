@@ -6,6 +6,7 @@ $App  = Join-Path $Root 'app'
 $Save = Join-Path $Root 'save'
 $Bak  = Join-Path $Root 'backup'
 $CardFile = Join-Path $Save "presentation-$PID.json"
+. (Join-Path $App 'pc.ps1')
 New-Item -ItemType Directory -Force -Path $Save, $Bak | Out-Null
 $Url = "http://localhost:$Port/"
 
@@ -65,7 +66,7 @@ function Test-AppWindow {
 }
 function Open-App {
   if ($NoBrowser) { return }
-  $edge = @("${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe", "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+  $edge = Find-AppBrowser
   if (!$edge) { Start-Process $Url; return }
   $screen = [Windows.Forms.Screen]::PrimaryScreen.WorkingArea
   $w = [Math]::Min(1440,$screen.Width)
@@ -198,8 +199,11 @@ public class RosterSlot {
 # ---- Settings ----
 $CfgFile = Join-Path $Root 'settings.json'
 $Cfg = @{ game = '' }
-if (Test-Path $CfgFile) { try { $Cfg.game = (Get-Content $CfgFile -Raw | ConvertFrom-Json).game } catch {} }
+# UTF-8 by name: Windows PowerShell would read a folder with accents in the PC's own code page and miss it.
+if (Test-Path -LiteralPath $CfgFile) { try { $Cfg.game = [string]([IO.File]::ReadAllText($CfgFile) | ConvertFrom-Json).game } catch {} }
 if ($Game) { $Cfg.game = $Game }
+# First start, or the game moved to another drive: look where Steam keeps it.
+elseif (-not (Test-GameDir $Cfg.game)) { $seen = Find-Game; if ($seen) { $Cfg.game = $seen; try { [IO.File]::WriteAllText($CfgFile, ($Cfg | ConvertTo-Json)) } catch {} } }
 $script:Slot = $null; $script:SlotError = ''; $script:LastWeb = [DateTime]::MinValue
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 function Get-Slot {
@@ -476,18 +480,22 @@ function Get-ArtSlot([string]$file) {
 function Read-Art([string]$file, [string]$name) { $s = Get-ArtSlot $file; if (-not $s) { return ,([byte[]]@()) }; Initialize-Art; ,([IffArt]::Read($s.Archive, $s.Offset, $s.Length, $name)) }
 function Read-Body($ctx) { $m = New-Object IO.MemoryStream; $ctx.Request.InputStream.CopyTo($m); ,$m.ToArray() }
 
-$listener = New-Object System.Net.HttpListener
-$listener.Prefixes.Add($Url)
-try { $listener.Start() } catch {
-  if (-not $NoBrowser) {
-    try {
-      $reply = Invoke-RestMethod -Uri "$($Url)api/activate" -Headers @{'X-MT'='1'} -Method Post -TimeoutSec 6
-      if ($reply.ok) { exit }
-    } catch {}
-    Open-App
-  }
-  exit
+$listener = $null
+foreach ($try in 0..12) {
+  $l = New-Object System.Net.HttpListener; $l.Prefixes.Add($Url)
+  try { $l.Start(); $listener = $l; break } catch { try { $l.Close() } catch {} }
+  if ($NoBrowser) { exit }
+  # Another start of this app answers here. Anything else on this port is a different program, or a range Windows keeps for itself: take the next one.
+  $ours = $false
+  try {
+    $reply = Invoke-RestMethod -Uri "$($Url)api/activate" -Headers @{'X-MT'='1'} -Method Post -TimeoutSec 6
+    if ($reply.ok -eq $true) { exit }
+  } catch {}
+  try { $ours = $null -ne (Invoke-RestMethod -Uri "$($Url)api/info" -Headers @{'X-MT'='1'} -TimeoutSec 8).found } catch {}
+  if ($ours) { Open-App; exit }
+  $Port++; $Url = "http://localhost:$Port/"
 }
+if (-not $listener) { [void][Windows.Forms.MessageBox]::Show('MyTEAM Revival found no free port between 2323 and 2335. Close programs that use them, or restart Windows, and try again.', 'MyTEAM Revival 2K23'); exit }
 Open-App
 $last = Get-Date
 $pending = $listener.GetContextAsync()
@@ -521,7 +529,7 @@ while ($true) {
           $hwnd = [RevivalDesktop]::Find($windowId)
           if ($hwnd -ne [IntPtr]::Zero) {
             $owner = [RevivalDesktop]::Owner($hwnd)
-            if ((Get-Process -Id $owner -ErrorAction SilentlyContinue).ProcessName -eq 'msedge') {
+            if ((Get-Process -Id $owner -ErrorAction SilentlyContinue).ProcessName -in 'msedge', 'chrome', 'brave', 'vivaldi') {
               $windowProcess = $owner
               $windowHandle = $hwnd
               $screen = [Windows.Forms.Screen]::PrimaryScreen.WorkingArea
@@ -642,10 +650,11 @@ while ($true) {
         if ($s -and (Test-Path -LiteralPath $Orig)) { $patched = -not [RosterSlot]::Same($s.Read(), [IO.File]::ReadAllBytes($Orig)) }
         Send-Json $ctx @{ game = $Cfg.game; found = [bool]$s; error = $script:SlotError; patched = $patched; running = (Test-Running) }
       }
+      'GET /api/check' { $s = Get-Slot; Send-Json $ctx @{ port = $Port; checks = (Get-PcCheck $Cfg.game $Root $s $script:SlotError) } }
       'POST /api/game' {
-        $p = [Text.Encoding]::UTF8.GetString((Read-Body $ctx)); $Cfg.game = ($p | ConvertFrom-Json).game; $script:Slot = $null; $script:ArtFiles = @{}; $script:FaceSlots = @{}
+        $p = [Text.Encoding]::UTF8.GetString((Read-Body $ctx)); $p = [string]($p | ConvertFrom-Json).game; $Cfg.game = $(if ($p.Trim()) { Get-GameDir $p } else { Find-Game }); $script:Slot = $null; $script:SlotError = ''; $script:ArtFiles = @{}; $script:FaceSlots = @{}
         $Cfg | ConvertTo-Json | Set-Content $CfgFile -Encoding UTF8
-        Send-Json $ctx @{ ok = [bool](Get-Slot); error = $script:SlotError }
+        $ok = [bool](Get-Slot); Send-Json $ctx @{ ok = $ok; error = $(if ($ok) { '' } elseif ($Cfg.game) { $script:SlotError } else { 'Steam has no NBA 2K23 on this PC. Choose the folder that contains manifest and 0A.' }); game = $Cfg.game }
       }
       'GET /api/roster' { Send-Bytes $ctx (Get-OriginalRoster) 'application/octet-stream' }
       'GET /api/portraits' {

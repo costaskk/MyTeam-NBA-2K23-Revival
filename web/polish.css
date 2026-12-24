@@ -179,3 +179,13 @@ table td,.who{white-space:nowrap}
 .ver-p canvas.g:not(:only-child){inset:auto 0 0 auto;width:44%;height:44%;background:#0b0c1ecc;border-radius:8px 0 0}
 .ver-p.none::after{content:'No picture in the game';position:absolute;inset:0;display:grid;place-items:center;padding:10px;text-align:center;font-size:13px;opacity:.7}
 @media(max-width:760px){.ver{grid-template-columns:1fr}.ver-c{max-width:200px}}
+
+/* ---------- Settings: is this PC ready ---------- */
+.sets>.box.wide{grid-column:1/-1}
+.pc-top{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:12px 0 16px;padding:14px 18px;border-radius:14px;border:1px solid var(--hair);background:#0a0c1dcc;border-left:5px solid var(--c)}
+.pc-top b{font-size:21px}.pc-top span{color:var(--dim);flex:1}
+.pc-top.good,.pc-list .good{--c:#a6f26a}.pc-top.warn,.pc-list .warn{--c:#ffdf71}.pc-top.bad,.pc-list .bad{--c:#ff7b7b}
+.pc-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:10px}
+.pc-list li{display:flex;gap:13px;align-items:flex-start;padding:12px 14px;border-radius:12px;background:var(--panel2);border:1px solid var(--hair)}
+.pc-list i{flex:none;min-width:44px;text-align:center;font-style:normal;font-weight:700;font-size:13px;padding:3px 8px;border-radius:99px;color:var(--c);border:1px solid var(--c)}
+.pc-list .sets p,.sets .pc-list p{margin:3px 0 0;font-size:14px;color:var(--dim)}

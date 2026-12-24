@@ -159,6 +159,23 @@ function Write-Seen([string]$t) {}
 function Write-Log2([string]$t) {}
 function Test-Stats { $false }
 function Write-Log([string]$t) {}
+# ---------- other screens: every position here was measured on a 16:9 picture. On a wider or taller window the 16:9 part can sit in the
+# middle or at an edge, or the menus fill the window. The reader goes through these views until it knows a screen, and stays there. ----------
+$script:Views = @{}
+function Get-Views([int]$W, [int]$H) {
+  $q = $W / [math]::Max(1, $H); $n = 16 / 9; $all = @(0.0, 0.0, 1.0, 1.0); if ([math]::Abs($q - $n) -lt .02) { return ,@(,$all) }
+  if ($q -gt $n) { $f = $n / $q; return ,@(@(((1 - $f) / 2), 0.0, $f, 1.0), $all, @((1 - $f), 0.0, $f, 1.0)) }
+  $f = $q / $n; ,@(@(0.0, ((1 - $f) / 2), 1.0, $f), $all, @(0.0, (1 - $f), 1.0, $f))
+}
+# $k: 'menu' or 'play', because a game can draw its menus and its scoreboard differently.
+function Get-View([string]$k, [int]$W, [int]$H) {
+  $o = $script:Views[$k]; if (-not $o -or $o.size -ne "$W/$H") { $o = @{ size = "$W/$H"; list = (Get-Views $W $H); i = 0; hits = 0; miss = 0 }; $script:Views[$k] = $o }; ,$o.list[$o.i]
+}
+function Step-View([string]$k, [bool]$hit) {
+  $o = $script:Views[$k]; if (-not $o -or $o.list.Count -lt 2) { return }
+  if ($hit) { $o.miss = 0; $o.hits++; if ($o.hits -eq 3) { Write-Log "$k on a $($o.size) picture: view $($o.i + 1) of $($o.list.Count)" }; return }
+  $o.miss++; if ($o.miss -ge $(if ($o.hits -ge 3) { 40 } elseif ($k -eq 'play') { 3 } else { 1 })) { $o.i = ($o.i + 1) % $o.list.Count; $o.miss = 0; $o.hits = 0 }
+}
 # ---------- steps: they only use Look, Press, Wait-Ms and Say, so they can be tested without the game ----------
 $script:Over = $false
 $script:St = [ordered]@{ id = ''; state = 'start'; msg = ''; away = $null; home = $null; per = ''; clk = ''; box = $null; done = $false; warn = ''; mode = ''; guest = $false; invite = ''; ct = $null; feed = @(); run = $null; result = $null }
@@ -803,7 +820,12 @@ using System.Runtime.InteropServices;
 public static class Win {
   [StructLayout(LayoutKind.Sequential)] public struct RC { public int L, T, R, B; }
   [StructLayout(LayoutKind.Sequential)] public struct PT { public int X, Y; }
-  [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+  [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
+  [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr c);
+  // Real pixels on every monitor, whatever its scaling. The older call knows only the main monitor's.
+  public static void Sharp() { try { if (SetProcessDpiAwarenessContext(new IntPtr(-4))) return; } catch (EntryPointNotFoundException) { } SetProcessDPIAware(); }
+  // The 16:9 part of the window for the live reader, as x, y, width and height from 0 to 1.
+  public static double[] View = { 0, 0, 1, 1 };
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
   [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
@@ -830,14 +852,14 @@ public static class Win {
     using (Graphics g = Graphics.FromImage(o)) { g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic; g.DrawImage(b, new Rectangle(0, 0, o.Width, o.Height), s, GraphicsUnit.Pixel); } return o;
   }
   public static Bitmap Area(IntPtr h, double x0, double y0, double x1, double y1) {
-    RC r; PT p = new PT(); if (IsIconic(h) || !GetClientRect(h, out r) || !ClientToScreen(h, ref p)) return null; int w = r.R - r.L, t = r.B - r.T; if (w < 640 || t < 360) return null; int aw = (int)((x1 - x0) * w), ah = (int)((y1 - y0) * t);
+    RC r; PT p = new PT(); if (IsIconic(h) || !GetClientRect(h, out r) || !ClientToScreen(h, ref p)) return null; int w = r.R - r.L, t = r.B - r.T; if (w < 640 || t < 360) return null; p.X += (int)(View[0] * w); p.Y += (int)(View[1] * t); w = (int)(View[2] * w); t = (int)(View[3] * t); int aw = (int)((x1 - x0) * w), ah = (int)((y1 - y0) * t);
     Bitmap b = new Bitmap(aw, ah, PixelFormat.Format32bppArgb); using (Graphics g = Graphics.FromImage(b)) g.CopyFromScreen(p.X + (int)(x0 * w), p.Y + (int)(y0 * t), 0, 0, new Size(aw, ah)); return b;
   }
   public static byte[] Raw(Bitmap b) { BitmapData d = b.LockBits(new Rectangle(0, 0, b.Width, b.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb); byte[] o = new byte[b.Width * b.Height * 4]; for (int y = 0; y < b.Height; y++) Marshal.Copy(new IntPtr(d.Scan0.ToInt64() + (long)y * d.Stride), o, y * b.Width * 4, b.Width * 4); b.UnlockBits(d); return o; }
   public static void Key(byte vk, byte scan, bool ext, int ms) { uint f = ext ? 1u : 0u; keybd_event(vk, scan, f, UIntPtr.Zero); System.Threading.Thread.Sleep(ms); keybd_event(vk, scan, f | 2u, UIntPtr.Zero); }
 }
 "@
-[void][Win]::SetProcessDPIAware()
+[Win]::Sharp()
 $Keys = @{ go = @(0x20, 0x39, $false); back = @(0x1B, 0x01, $false); settingsback = @(0x1B, 0x01, $false); up = @(0x26, 0x48, $true); down = @(0x28, 0x50, $true); left = @(0x25, 0x4B, $true); right = @(0x27, 0x4D, $true); prev = @(0xDB, 0x1A, $false); next = @(0xDD, 0x1B, $false); prevcat = @(0xBC, 0x33, $false); start = @(0x0D, 0x1C, $false) }
 $StFile = Join-Path $Save 'auto_status.json'; $StopFile = Join-Path $Save 'auto_stop'; $LogFile = Join-Path $Save $(if ($Role) { 'auto_stats_log.txt' } else { 'auto_log.txt' }); $Watch = [Diagnostics.Stopwatch]::StartNew()
 function Write-Log([string]$t) { try { Add-Content -Path $LogFile -Value "$(Get-Date -Format s) $t" } catch {} }
@@ -879,6 +901,8 @@ function Get-Engine {
 }
 $Ocr = Get-Engine
 function Read-Words($bmp, $x0, $y0, $fx, $fy) {
+  # Some builds of Windows read pictures of up to 2600 pixels only. A 4K screen is larger.
+  $max = [int][Windows.Media.Ocr.OcrEngine]::MaxImageDimension; $big = [math]::Max($bmp.Width, $bmp.Height); if ($big -gt $max) { $s = New-Object Drawing.Bitmap $bmp, ([int]($bmp.Width * $max / $big)), ([int]($bmp.Height * $max / $big)); try { return Read-Words $s $x0 $y0 $fx $fy } finally { $s.Dispose() } }
   $sb = $null; $ras = $null; $ms = New-Object IO.MemoryStream ([int]($bmp.Width * $bmp.Height * 4 + 200)); $bmp.Save($ms, [Drawing.Imaging.ImageFormat]::Bmp); $ms.Position = 0
   try {
     $ras = [System.IO.WindowsRuntimeStreamExtensions]::AsRandomAccessStream($ms); $dec = Await ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($ras)) ([Windows.Graphics.Imaging.BitmapDecoder])
@@ -887,9 +911,11 @@ function Read-Words($bmp, $x0, $y0, $fx, $fy) {
   } finally { Clear-Item2 $sb; Clear-Item2 $ras; $ms.Dispose() }
 }
 $script:Bmp = $null; $script:Nudge = 0
-function Get-Shot { $g = Get-Game; if (-not $g) { return $null }; if (-not (Test-Front $g)) { if ($script:St.state -in 'boot', 'start' -and $script:Nudge++ -in 6, 14, 24) { [void][Win]::SetForegroundWindow($g.MainWindowHandle) }; return $null }; try { [Win]::Shot([Win]::Front($g.Id)) } catch { $null } }
-function Look { $b = Get-Shot; if (-not $b) { return $null }; if ($script:Bmp) { $script:Bmp.Dispose() }; $script:Bmp = $b; $e = [Eye]::new([Win]::Raw($b), $b.Width, $b.Height); if ($e.Mean() -lt 2) { $script:Dark++; if ($script:Dark -eq 40) { Write-Log 'only black pictures' }; return $null }; $script:Dark = 0; try { $w = @(Read-Words $b 0 0 1 1) } catch { Write-Log "reading failed: $($_.Exception.GetBaseException().Message)"; return $null }; @{ W = $w; E = $e } }
-function Look-Bug($mode) { $b = Get-Shot; if (-not $b) { return $null }; if ($mode -eq 'tt') { $p = [Win]::Part($b, .70, .78, .98, .96, 3); try { return Read-BtBug @(Read-Words $p .70 .78 .28 .18) } catch { return $null } finally { $p.Dispose(); $b.Dispose() } };
+function Get-Pic($g) { [Win]::Shot([Win]::Front($g.Id)) }
+function Get-Shot([string]$k = 'menu') { $g = Get-Game; if (-not $g) { return $null }; if (-not (Test-Front $g)) { if ($script:St.state -in 'boot', 'start' -and $script:Nudge++ -in 6, 14, 24) { [void][Win]::SetForegroundWindow($g.MainWindowHandle) }; return $null }; try { $b = Get-Pic $g; if (-not $b) { return $null }; $v = Get-View $k $b.Width $b.Height; if ($v[2] -ge 1 -and $v[3] -ge 1) { return $b }; try { [Win]::Part($b, $v[0], $v[1], ($v[0] + $v[2]), ($v[1] + $v[3]), 1) } finally { $b.Dispose() } } catch { $null } }
+function Look { $b = Get-Shot; if (-not $b) { return $null }; if ($script:Bmp) { $script:Bmp.Dispose() }; $script:Bmp = $b; $e = [Eye]::new([Win]::Raw($b), $b.Width, $b.Height); if ($e.Mean() -lt 2) { $script:Dark++; if ($script:Dark -eq 40) { Write-Log 'only black pictures'; Say $script:St.state 'I only get black pictures of the game. In the video settings of NBA 2K23 set Window Mode to Borderless.' }; return $null }; $script:Dark = 0; try { $w = @(Read-Words $b 0 0 1 1) } catch { Write-Log "reading failed: $($_.Exception.GetBaseException().Message)"; return $null }; if ($script:Views.menu.list.Count -gt 1) { Step-View 'menu' ((Find-Screen $w) -ne 'other' -or [bool](Find-Blacktop $w $e)) }; @{ W = $w; E = $e } }
+function Look-Bug($mode) { $r = Look-Bug2 $mode; if ($script:Views.play.list.Count -gt 1 -and $script:Shot) { Step-View 'play' ($null -ne $r); $script:St.view = Get-View 'play' ([int]($script:Views.play.size -split '/')[0]) ([int]($script:Views.play.size -split '/')[1]) }; $r }
+function Look-Bug2($mode) { $b = Get-Shot 'play'; $script:Shot = [bool]$b; if (-not $b) { return $null }; if ($mode -eq 'tt') { $p = [Win]::Part($b, .70, .78, .98, .96, 3); try { return Read-BtBug @(Read-Words $p .70 .78 .28 .18) } catch { return $null } finally { $p.Dispose(); $b.Dispose() } };
   $p = [Win]::Part($b, .80, .72, .97, .96, 2); $o = $null
   try { $o = [Win]::Part($b, .80, .72, .97, .96, 1); $e = [Eye]::new([Win]::Raw($o), $o.Width, $o.Height); $e.Full = $b.Height; Read-Bug @(Read-Words $p .80 .72 .17 .24) $e } catch { $null } finally { $p.Dispose(); if ($o) { $o.Dispose() }; $b.Dispose() } }
 
