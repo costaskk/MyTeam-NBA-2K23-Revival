@@ -182,4 +182,4 @@ V.tt = () => {
 After.tt = () => { const e = document.querySelector('.ld.nx'), l = document.querySelector('.lad'); if (e) l.scrollLeft = e.offsetLeft - l.offsetLeft - 160; };
 
 NAV.splice(3, 0, ['asc', 'Ascension']); SUB.tt = 'play';
-const navDot = k => k === 'asc' ? ascS().p : k === 'play' ? vltS().wait + limS().doors + Wheel.n() + Roof.balls() : 0;
+const navDot = k => k === 'asc' ? ascS().p : k === 'play' ? vltS().wait + limS().doors + Wheel.n() + Roof.balls() + Exhib.ready() : 0;

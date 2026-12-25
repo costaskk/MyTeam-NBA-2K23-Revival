@@ -13,7 +13,7 @@ const Grade = (() => {
   const of = id => S.own[id] > 0 && S.grade?.[id] || 0, bonusFor = (c, g) => { const L = BONUS[c.g]; return g && L ? L[GR.indexOf(g)] : 0; }, bonusOf = c => bonusFor(c, of(c.id)), bonus = L => L.reduce((a, c) => a + bonusOf(c), 0), pct = v => (v * 100).toFixed(v < .01 ? 1 : 0).replace(/\.0$/, '') + '%';
   // Orders: { ids, at, end }. Up to v1.11 they counted games ("left").
   const Q = () => { const L = S.gradeq || []; for (const o of L) if (o.end === undefined) { o.at = Date.now(); o.end = o.at + Math.max(0, o.left || 0) * GAME * MINUTE; delete o.left; } return L; };
-  const sent = id => Q().some(o => o.ids.includes(id)), ready = () => Q().filter(o => o.end <= Date.now()), can = c => !isFA(c) && c.g !== 'fa' && !of(c.id) && !sent(c.id) && S.own[c.id] > 0;
+  const sent = id => Q().some(o => o.ids.includes(id)), ready = () => Q().filter(o => o.end <= Date.now()), can = c => !isFA(c) && c.g !== 'fa' && !of(c.id) && !sent(c.id) && S.own[c.id] > 0 && !Exhib.away(c.id);
   let size = 1, sel = [], show = 24; const cost = L => Math.round(L.reduce((a, i) => a + fee(BY[i]), 0) * (OFF[L.length] || 1) / 10) * 10, time = L => Math.round(Math.max(0, ...L.map(i => scale(BY[i].o, 2))) * (SLOW[L.length] || 1) / 5) * 5;
   const span = m => m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}` : `${m} min`;
   // Every finished game takes some of the wait off. Returns what to say.

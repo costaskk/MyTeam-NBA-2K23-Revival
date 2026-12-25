@@ -55,5 +55,5 @@ const Rot = (() => {
   const wheel = () => { const w = wk(); return [[2, { take: 1 }], [16, { mt: 1000 }], [9, { tok: 5 }], [6, { item: 'boost' }], [12, { mt: 2000 }], [6, cyc(w, { pick: 1 }, { dt: 1 })], [5, cyc(w, { pack: 1 }, { promo: 1 }, { pack: 2 })], [15, { mt: 1500 }], [8, { tok: 10 }], [7, { item: 'badge' }], [10, { mt: 3000 }], [4, cyc(w, { tok: 25 }, { mt: 10000 }, { pick: 3 })]]; };
   const weekend = () => cyc(wk(), [{ pack: 1 }, { pack: 2 }, { pack: 3, tok: 60 }], [{ tok: 20 }, { promo: 1 }, { ball: 'diamond', pick: 4 }], [{ item: badge(2, wk()) }, { pack: 2, tok: 10 }, { promo: 2, tok: 50 }]);
   const flash = n => cyc(n, { mt: 3000, tok: 15, pick: 1 }, { pack: 1, tok: 10 }, { mt: 2000, spin: 1 }, { tok: 12, dt: 1 });
-  return { se, ladder, last, note, ct, rings, unl, draft, boards, pach, layout, wheel, weekend, flash, badge, boost, packs, AT };
+  return { se, wk, ladder, last, note, ct, rings, unl, draft, boards, pach, layout, wheel, weekend, flash, badge, boost, packs, AT };
 })();

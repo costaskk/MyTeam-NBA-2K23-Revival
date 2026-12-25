@@ -22,7 +22,7 @@ const Real = (() => {
   const edge = c => { const b = best(c); return b ? `<span class="edge" aria-hidden="true">${plain(card(b, { sm: 1, a: 'nop' }))}</span>` : ''; };
   // A pack's own wrapper: {file, cards the picture says}.
   function pack(p) {
-    let k = p.gear ? { badge: p.lv > 1 ? 'hofbadge' : 'badges', shoe: 'shoes', boost: 'shoeboost' }[p.kind] : p.pic || (p.id === 'end' ? 'endgame' : P.has(name(p.n)) && !/Reward/.test(p.n) ? name(p.n) : '');
+    let k = p.gear ? { badge: p.lv > 1 ? 'hofbadge' : 'badges', shoe: 'shoes', boost: 'shoeboost', five: 'shoeboost' }[p.kind] : p.pic || (p.id === 'end' ? 'endgame' : P.has(name(p.n)) && !/Reward/.test(p.n) ? name(p.n) : '');
     return k ? { u: `${D}p_${k}.webp`, k, says: SAYS[k] || 5 } : null;
   }
   const BALL = { gold: 'gold', emerald: 'emerald', sapphire: 'sapphire', ruby: 'ruby', amethyst: 'amethyst', diamond: 'diamond', pink: 'pinkdiamond' }, ball = g => BALL[g] ? `${D}i_ball_${BALL[g]}.webp` : '';

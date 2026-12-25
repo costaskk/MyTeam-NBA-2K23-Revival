@@ -212,6 +212,7 @@ Revival sets difficulty and quarter length in NBA 2K23 before every game.
 | Draft | 5-minute quarters, run of twelve wins or three losses | Semi-Pro, harder every three wins |
 | Domination, Legends | 5-minute quarters | One, two or three stars |
 | Challenges | Shown on each challenge | Shown on each challenge |
+| Exhibitions | No game: cards go away for 4 hours to 4 days and bring a reward | None |
 
 2K published only some of these: the Clutch Time format, Limited's lineup rules, and Semi-Pro for Pick-Up games. The 25 wins per Triple Threat level come from people who played it. The rest are Revival settings.
 
@@ -240,6 +241,15 @@ Revival sets difficulty and quarter length in NBA 2K23 before every game.
 | Slab | A graded card with its grade on the label. |
 | Original Owner sticker | You were the first to own it. Cards you had before v1.12.0 count as well. |
 | Crossed out gavel | From a reward, tokens or a free pack. It cannot be auctioned. |
+
+**Exhibitions** (Play → Exhibitions): send cards that are in none of your lineups on missions around the world. Every mission asks for a number of players, a tier, a position, a team or Original Owner cards. The time runs in the real world, several missions can run at once, and each one can be done once. A card that is away cannot be used, sold, graded or upgraded.
+
+| | From the original | Revival's own |
+| --- | --- | --- |
+| Rules | Only cards outside the lineup, locked until they are back, tiers by color, several at once, new missions each season, the kinds of requirements | "Or better" for tiers, three extra missions every Monday |
+| Missions | Three Kings to training camp, any three players to Beverly Hills, San Francisco, Honolulu, Rio de Janeiro, Paris, the North Pole | All other places and what each tier asks for |
+| Time | Four hours for the shortest, four days for the top one | The steps in between |
+| Rewards | A promo pack for the four days with one player, a pack of five Gold shoe boosts | All other rewards |
 
 **The ball drop.** Every Rooftop win gives a ball. Aim the chute, let go, and the ball finds its own way through pins, bars, crosses and wheels. Every touch lights a window of a wheel, and a wheel with all windows lit pays the prize in its middle. The gold cup pays and sends the ball back to the top. The first layout, the look and the sounds follow the original. The prize lists, the later layouts and what wheels and cup do are Revival's own. `node tools/pachinko.js` measures the chances the page shows.
 

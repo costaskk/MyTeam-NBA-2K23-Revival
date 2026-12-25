@@ -142,7 +142,7 @@ const Doors = {
 };
 A.doors = () => Doors.open();
 Object.assign(A, {
-  limbuild: () => { const L = limBuild(limRule(), owned(), 1); if (!L) return limRule().need?.[3] && owned().filter(limRule().need[2]).length < 5 ? (toast('This week asks for five graded cards. Send some to be graded first.', 1), go('grade')) : toast('You do not own 13 cards that fit this week\'s rules.', 1); S.ll = L.map(c => c.id); save(); lnTab = 'lim'; go(view === 'lim' ? 'lim' : 'lineup'); toast('Limited lineup built. It follows every rule.'); },
+  limbuild: () => { const L = limBuild(limRule(), atHome(), 1); if (!L) return limRule().need?.[3] && owned().filter(limRule().need[2]).length < 5 ? (toast('This week asks for five graded cards. Send some to be graded first.', 1), go('grade')) : toast('You do not own 13 cards that fit this week\'s rules.', 1); S.ll = L.map(c => c.id); save(); lnTab = 'lim'; go(view === 'lim' ? 'lim' : 'lineup'); toast('Limited lineup built. It follows every rule.'); },
   limclear: () => { S.ll = Array(13).fill(null); save(); go('lineup'); }, limedit: () => { lnTab = 'lim'; go('lineup'); }
 });
 const checkBox = (r, ids) => { const L = limCheck(r, ids), ok = L.every(x => x.ok); return `<div class="lch ${ok ? 'ok' : ''}"><h3>${ok ? 'Your lineup follows every rule' : 'What your lineup still needs'}</h3><ul>${L.map(x => `<li class="${x.ok ? 'ok' : ''}" ${x.g ? `style="--c:${GEMS[x.g][1]}"` : ''}><span>${x.g ? '<i></i>' : ''}${esc(x.t)}</span><b>${esc(String(x.v))}</b></li>`).join('')}</ul></div>`; };

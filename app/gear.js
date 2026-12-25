@@ -96,6 +96,7 @@ const Gear=(()=>{
     badge:['Badge Pack','3 badge cards',()=>svgI('badge'),r=>[draw('badge',r),draw('badge'),draw('badge')]],
     shoe:['Shoe Pack','1 colorway, 4 boosts',r=>'<span class="em one lv-'+LVN[r]+'">'+metalSvg('shoe',LVN[r])+'</span>',r=>[draw('shoe',r),...Array.from({length:4},()=>draw('boost'))]],
     boost:['Shoe Boost Pack','5 attribute boosts',r=>'<span class="em one lv-'+LVN[r]+'">'+metalSvg('boost',LVN[r])+'</span>',r=>[draw('boost',r),...Array.from({length:4},()=>draw('boost'))]],
+    five:['Shoe Boost Pack','5 boosts of one level',r=>'<span class="em one lv-'+LVN[r]+'">'+metalSvg('boost',LVN[r])+'</span>',r=>Array.from({length:5},()=>draw('boost',r))],
     arena:['Arena Pack','Courts, jerseys, balls',()=>svgI('arena'),r=>[Looks.draw(LKM[r]),...Array.from({length:4},()=>Looks.draw())]]
   };
   const held=k=>{const [,kind,lv]=k.split(':'),[n,top,art,roll]=GK[kind]||GK.badge,r=Math.min(3,Math.max(1,+lv||1));

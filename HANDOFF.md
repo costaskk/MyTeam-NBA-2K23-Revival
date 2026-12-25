@@ -25,6 +25,16 @@ NBA 2K23's servers closed on 31 December 2024, which removed MyTEAM. The owner (
 | Head coaches | 103 coaches, eight systems, bonuses by gem. Applied in the launcher and written into the ratings |
 | Batch add | Rebuild page: filter, then "Add all matching cards" |
 
+## Added 25 December 2026: Exhibitions (v1.12.0)
+Tested in a browser with a pretend launcher. No part of it needs the game.
+- **`app/exhib.js`** (`Exhib`): `season(s, mon)` builds nine missions (one per tier in `T9`) from `PLAN` (which job), `ASK` (requirements) and `PAY` (rewards); `weekly(week, season)` three more from the jobs the season does not use. State is `S.exh = { done: { key: 1 }, run: [{ k, ids, at, end, m }] }`. The mission is copied into the run (`m`), so it still pays after its season has ended. Keys: `s<month>-<n>`, `w<week>-<n>`.
+- `fill(m)` finds the cheapest cards for all slots (augmenting paths), `send` and `claim` save before anything moves on the screen.
+- **Cards that are away**: `Exhib.away(id)` is true only until the time is up. `atHome()` in `app/app.js` replaces `owned()` wherever a lineup is built; `lock()` guards the actions that change or sell a card; `tidy()` (with every `hud()`) takes a card that is away out of any lineup. A new action that changes a card belongs in `guard()`.
+- **`app/globe.js`** (`Globe`): the globe on a plain canvas, with routes and pins. The mesh is `app/globe-mesh.js`, made by `tools/globe.mjs` from Natural Earth outlines (public domain). `look/fx/globe.webp` is a picture of it.
+- `g:five:<level>` is a held pack with five boosts of one level.
+- On record: see the table in the README. The menu, slots, pins and texts come from the game's own menu file, looked at on the owner's PC; nothing was copied. The background picture of the menu is read live from the installed game. The owner's video could only be seen as stills (a pack with five Gold +3 boosts).
+- **Test**: `node tools/verify_modes.js exhib`.
+
 ## Added 25 December 2026: ball drop, grading box, marks on cards (v1.12.0)
 - **`app/board.js`** (`Pach`): the nine boards (`build(size, layout)`), the ball's physics (`drop`, 120 steps a second, result fixed by release point and wheel angles), the lamps, and the pictures. No page code in it, so Node can load it. **After any change to physics or layouts run `node tools/pachinko.js` and copy its table to `Pach.ODDS`**, which picks the best pocket and is shown on the page.
 - **`app/rooftop.js`** (`Roof`): `drop()` works out, pays and saves one ball before it is shown, `play()` only shows it. Lamps are in `S.roof.lamps`, new every season. Prizes come from `Rot.pach(board)` in `app/rotation.js`.
