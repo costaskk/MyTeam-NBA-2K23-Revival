@@ -25,7 +25,7 @@ const PadIcon = k => {
   // Each screen says with data-pad which button presses what. The rest is found here: the green button of a window (triangle),
   // the other buttons of an opening, and the main action of a page (right stick pressed). Nothing that spends without asking.
   const KEY = {x:0,o:1,s:2,t:3,l1:4,r1:5,l2:6,r2:7,l3:10,r3:11};
-  const ASKS = 'quick,cloudQuickSell,bid,cloudBuy,buy,buyreal,dupes'.split(','), MAIN = 'agall,domclaim,doors,vault,asc,free,freeD,opt,heldopen,login,setclaim,collclaim,missionClaim,takegoal,fest,agc,readnow,ingame,mode,go'.split(',');
+  const ASKS = 'quick,cloudQuickSell,bid,cloudBuy,buy,buyreal,dupes'.split(','), MAIN = 'agall,domclaim,doors,vault,wheel,drop,badge,asc,free,freeD,opt,heldopen,login,setclaim,collclaim,missionClaim,takegoal,fest,agc,readnow,ingame,mode,go'.split(',');
   const label = e => Array.from(e.childNodes).filter(n => !(n.nodeType===1 && n.matches('.ps,small'))).map(n => n.nodeType===1 && n.querySelector('b') ? n.querySelector('b').textContent : n.textContent).join(' ').replace(/\s+/g,' ').trim();
   // These change or give away something for good, so they stay without a shortcut.
   const HEAVY = 'close,cloudUseRemote,cloudCreateListing,cloudPlaceBid,cloudStageAuction,evolve'.split(',');
@@ -46,8 +46,8 @@ const PadIcon = k => {
     for (const [e,k] of on) if (!e.querySelector(':scope>.pk-i')) { e.insertAdjacentHTML('afterbegin',P(k)); e.firstElementChild.classList.add('pk-i'); }
   }
   const token = e => [e.id,e.tagName,e.dataset.a,e.dataset.k,e.dataset.i,e.dataset.id,e.dataset.f,e.dataset.l,e.dataset.t,e.name].join('|');
-  let map = {}, mapAt = 0, mapRoot, rootAt = 0, last, editing, nextMove = 0, direction = '', activePad, lastGuide = '';
-  const remember = el => { last = {key:token(el),root:scope(),view,el}; if (el.matches('.fc,.ac,.dr')) last.box=el.getBoundingClientRect(); };
+  const mem = {}; let map = {}, mapAt = 0, mapRoot, rootAt = 0, last, editing, nextMove = 0, direction = '', activePad, lastGuide = '';
+  const remember = el => { if (el.closest('main') && document.body.classList.contains('using-pad')) mem[view]=token(el); last = {key:token(el),root:scope(),view,el}; if (el.matches('.fc,.ac,.dr')) last.box=el.getBoundingClientRect(); };
   document.addEventListener('focusin', e => { if (e.target.matches(selector)) remember(e.target); });
   function focus(el) {
     if (!el) return;
@@ -71,6 +71,8 @@ const PadIcon = k => {
         if (near) return focus(near);
       }
     }
+    const back = root===document.body && mem[view] && list.find(e => e.closest('main') && token(e)===mem[view]);
+    if (back) return focus(back);
     const start = root.querySelector('.player-sheet [aria-selected=true]') || list.find(e => e.matches('[data-start]')) || (root === document.body ? list.find(e => e.closest('main')) :
       list.find(e => e.matches('[autofocus],[data-a=cloudStartContinue],[data-k=done],[aria-selected=true],.fc,.ac,.dr,.opc')));
     return focus(start || list[0]);
@@ -191,6 +193,7 @@ const PadIcon = k => {
       else if (moved) adjust(editing,x || -y);
       return;
     }
+    if (tap(9) && modal && root.querySelector('.hub')) return CourtUI.back();
     if (tap(1)) {
       if (root.open) root.close();
       else if (show) Show.exit();
@@ -213,7 +216,7 @@ const PadIcon = k => {
     if (tap(2) && !show && !root.open && tracker && S?.started) return A.openTracker();
     if (root===document.body && S?.started) {
       if (tap(3)) return A.find();
-      if (tap(9)) return focus($('#top [aria-current]'));
+      if (tap(9)) return A.hub && !document.body.classList.contains('web') ? A.hub() : focus($('#top [aria-current]'));
     }
     if (show && tap(0) && Show.skip) return Show.skip();
     const list = targets(root);

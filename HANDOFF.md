@@ -1,6 +1,6 @@
 # MyTEAM Revival 2K23: handoff
 
-Last updated 23 December 2026. Everything needed to continue this project with another AI or by hand.
+Last updated 25 December 2026. Everything needed to continue this project with another AI or by hand.
 
 ## Goal
 NBA 2K23's servers closed on 31 December 2024, which removed MyTEAM. The owner (PC, Steam, Windows 11) wants it back offline: their collection, sets, pack opening, playable modes, real cards playable in the game, and an earnable currency to buy packs. No real money anywhere.
@@ -24,6 +24,16 @@ NBA 2K23's servers closed on 31 December 2024, which removed MyTEAM. The owner (
 | Jersey, home court, ball, logo | Built (`look.js`, `look_ui.js`, `ball.js`). Checked in the files, **not yet seen in the game** |
 | Head coaches | 103 coaches, eight systems, bonuses by gem. Applied in the launcher and written into the ratings |
 | Batch add | Rebuild page: filter, then "Add all matching cards" |
+
+## Added 25 December 2026: modes, wheel, Badge Lab, new Play page (v1.11.0)
+Tested in a browser with a pretend launcher. Not yet seen in a real game.
+- **`More`** (in `app/app.js`): a mode in its own file registers `More[key] = { n, color, page, size, ql, lv, setup, team, line, block, finish, after, fin, sub, strip }`. `setup`, `preview`, `gameJob`, `ingame`, `finish`, `levelOf`, `qlOf`, `Match` and `ruleStrip` ask it first. `G.raw` is my squad before `onFloor`. `record()` keeps stats only for owned cards.
+- **`app/challenges.js`** (`Chal`, key `sk`, id in `m.c`): goals are `[who, stat, number]`, read from the box score. No player stats read = not claimed; the manual score form has a checkbox. `from` = documented source, without it the challenge is ours. Dunks and post baskets are not in the box score, two-point baskets stand in (`near`).
+- **`app/draft.js`** (`S.draft`, `S.dt` tickets, `S.dtw` week of the free one), **`app/rooftop.js`** (`S.roof`), **`app/wheel.js`** (`S.wheel`, one count for Clutch Time and one for the login). Prizes are decided and saved before the animation. Odds, prizes and the length of a Draft run are ours; 2K never published them.
+- **`app/badge-lab.js`** (`BadgeLab`): eligibility still comes from `Gear.can` / `Gear.allowed`. `apply` pays and saves, `scene` only shows.
+- **`app/hub.js`** (`Hub`): the stage of the Play page (`Hub.modes`), the quick menu (`A.hub`, Options), rumble (`S.rumble`). `gamepad.js` remembers the cursor per page (`mem`).
+- **Limited**: `limT()` is always open until Monday. New rule sets go to the END of `LRULE`, else the running week changes. The rule "drafted in the 90s" is missing because cards carry no draft year. **Clutch Time**: `ctTier()` is `S.ct.full`, at most 9.
+- **Test**: `node tools/verify_modes.js [rules chance roof draft chal badges stage]`.
 
 ## Added 24 December 2026: collection rewards, Takeover, the Vault (v1.10.0)
 Tested in a browser with a pretend launcher and on a local Postgres. Not yet seen after a real game.

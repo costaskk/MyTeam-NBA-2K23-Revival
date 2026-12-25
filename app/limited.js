@@ -3,7 +3,7 @@
 // Pictures: look/fx/ring, ring0, limbg, limfloor (tools/art/fx2.py). Weekly rules marked with "from" were used by NBA 2K23 itself.
 
 // ---------- difficulty and quarter length per mode ----------
-const QLEN = { archive: 5, dom: 5, leg: 5, ct: 5, unl: 5, boss: 5, spot: 5, wk: 5, on: 5, lim: 4, flash: 3 }, qlOf = m => QLEN[m.k], hasPerf = m => isDom(m) || m.k === 'unl' || m.k === 'boss';
+const QLEN = { archive: 5, dom: 5, leg: 5, ct: 5, unl: 5, boss: 5, spot: 5, wk: 5, on: 5, lim: 4, flash: 3 }, qlOf = m => More[m.k] ? More[m.k].ql(m) : QLEN[m.k], hasPerf = m => More[m.k]?.perf || isDom(m) || m.k === 'unl' || m.k === 'boss';
 const stepLv = (w, ...at) => 2 + at.filter(n => w >= n).length;
 function modeLv(m) {
   if (m.k === 'lim') return stepLv(limS().w, 2, 4, 6); if (m.k === 'unl') return UT[unlT()][3]; if (m.k === 'boss') return m.t < 2 ? 3 : m.t < 4 ? 4 : 5;
@@ -19,9 +19,10 @@ function payMore(r) {
   if (r.promo) { const p = promoNow(); S.held = S.held || {}; S.held[p.id] = (S.held[p.id] || 0) + r.promo; }
   if (r.ball) { const L = poolOf(r.ball); add(L[rnd(L.length)]); } if (r.gear) { S.held = S.held || {}; S.held[r.gear] = (S.held[r.gear] || 0) + 1; }
   if (r.take) { const c = Take.spare(); if (c) add(c); else S.tok += 60; }
+  if (r.item) Gear.collect(Gear.item(r.item)); (r.items || []).forEach(i => Gear.collect(Gear.item(i))); if (r.dt) S.dt = (S.dt || 0) + r.dt; if (r.spin) Wheel.add('ct', r.spin);
   if (r.opt) optS().push({ t: 'Limited Option Pack', ids: takeSet().map(c => c.id) });
 }
-const moreText = r => [r.gear && Gear.held(r.gear).n, r.promo && `${r.promo > 1 ? r.promo + ' ' : ''}${promoNow().n} Pack${r.promo > 1 ? 's' : ''}`, r.ball && `${GEMS[r.ball][0]} Prize Ball`, r.opt && 'Limited Option Pack', r.take && 'a Takeover captain'];
+const moreText = r => [r.item && (x => `${rtName(x)}`)({ k: 'gear', it: Gear.item(r.item) }), r.items && r.text, r.dt && `${r.dt > 1 ? r.dt + ' ' : ''}Draft ticket${r.dt > 1 ? 's' : ''}`, r.gear && Gear.held(r.gear).n, r.promo && `${r.promo > 1 ? r.promo + ' ' : ''}${promoNow().n} Pack${r.promo > 1 ? 's' : ''}`, r.ball && `${GEMS[r.ball][0]} Prize Ball`, r.opt && 'Limited Option Pack', r.take && 'a Takeover captain'];
 const prizeIcon = r => r.c || r.card ? card(r.c ? BY[r.c.id || r.c] : setCard(...r.card), { sm: 1 }) : r.opt ? `<div class="opf">${takeSet().slice(0, 3).map(c => card(c, { sm: 1, a: 'nop' })).join('')}</div>` : r.ball ? ballB(r.ball) : r.promo ? wrapArt(promoNow(), 'xs') : rtPic(asTile(r));
 
 // Choose one of up to twelve cards. The pack waits until a card is chosen.
@@ -55,8 +56,13 @@ const LRULE = [
   { n: 'Small ball', top: 'pink', caps: { dark: 1, opal: 2 }, all: ['6\'7" or shorter', c => inches(c) && inches(c) <= 79] },
   { n: 'Land of giants', top: 'diamond', caps: { opal: 1, pink: 2 }, all: ['6\'8" or taller', c => inches(c) >= 80] },
   { n: 'Deep range', top: 'amethyst', caps: { pink: 1, diamond: 3 }, all: ['80 or better from three', c => c.a[7] >= 80] },
-  { n: 'Star and friends', top: 'ruby', caps: { dark: 1, opal: 1 } }
-];
+  { n: 'Star and friends', top: 'ruby', caps: { dark: 1, opal: 1 } },
+  { n: 'One of each', from: 'Season 1, week 3, there with five graded cards', top: 'ruby', caps: { diamond: 1, amethyst: 1 } },
+  { n: 'Amethyst night', from: 'Season 2, week 2', top: 'amethyst' },
+  { n: 'Pink slip', from: 'Season 2, week 5', top: 'diamond', caps: { pink: 1 }, ovr: 84 },
+  { n: 'Two and two', from: 'Season 3, week 1', top: 'ruby', caps: { diamond: 2, amethyst: 2 } },
+  { n: 'The whole ladder', from: 'Season 7, week 6', exact: { dark: 1, opal: 1, pink: 1, diamond: 1, amethyst: 1, ruby: 1, sapphire: 1, emerald: 1, gold: 5 } }
+];   // new rules go to the end, so the running week keeps its rule
 const LS0 = Math.floor(Date.UTC(2026, 11, 14) / 6048e5), limWk = (w = weekNo()) => ({ s: Math.floor((w - LS0) / 6), w: modn(w - LS0, 6) }), limRule = (w = weekNo()) => LRULE[modn(w - LS0, LRULE.length)];
 const gemPl = (g, n) => n === 1 ? GEMS[g][0] : g === 'ruby' ? 'Rubies' : GEMS[g][0] + 's';
 const ruleLines = r => [r.need && `Use at least ${r.need[0]} ${r.need[1]}`, r.all && `Every card: ${r.all[0]}`, r.same && 'All 13 players from the same franchise', r.ovr && `Lineup of ${r.ovr} overall or lower`, ...Object.entries(r.exact || {}).map(([g, n]) => `${n} ${gemPl(g, n)}`), ...Object.entries(r.caps || {}).sort((a, b) => gi(b[0]) - gi(a[0])).map(([g, n]) => `Up to ${n} ${gemPl(g, n)}`), r.top && `${r.caps ? 'The rest' : 'Everyone'} ${GEMS[r.top][0]} or lower`, 'No Free Agent cards'].filter(Boolean);
@@ -93,11 +99,12 @@ function limS() {
   const w = week(), o = S.lim || {}; if (o.wk !== w || o.v !== 2) S.lim = { v: 2, wk: w, w: o.wk === w ? o.w || 0 : 0, l: 0, ring: 0, m: 0, doors: o.doors || 0, box: o.box || null };
   const q = limWk(); if (!S.rings || S.rings.s !== q.s) S.rings = { s: q.s, n: 0, at: {} }; return S.lim;
 }
-const limT = () => { const e = eventBy('wk'); return { open: e.open, end: e.end }; }, ringOdds = () => { const s = limS(); return s.ring ? 0 : s.m >= 7 ? 1 : [.5, .65, .8, 1][Math.min(3, s.m)] / 3; };
+// Since Season 4 Limited was open all week in NBA 2K23, with new rules and one ring a week. Weeks start on Monday here.
+const limT = () => ({ open: true, end: nextWeek() }), ringOdds = () => { const s = limS(); return s.ring ? 0 : s.m >= 7 ? 1 : [.5, .65, .8, 1][Math.min(3, s.m)] / 3; };
 const LIMN = ['Weekend Warriors', 'Ring Chasers', 'Rulebook Regulars', 'Cap Space Kings', 'The Specialists', 'Short List', 'House Money'];
 const limRivals = () => { const r = limRule(); return { name: LIMN[(limS().w + limS().l) % LIMN.length], cards: limBuild(r, limPool(.3)) || limBuild(r, limPool(.7)) || limBuild(r, ALL) }; };
 function limEnd(win) {
-  const s = limS(); num(win ? 'limw' : 'liml'); if (!win) { s.l++; Missions.xp(40); return `Limited: ${wl(s)} this weekend.`; } s.w++; s.doors++; Missions.xp(150); return `Limited: ${wl(s)} this weekend. ${s.ring ? 'Choose a door for your prize.' : 'Choose a door, this weekend\'s ring may be behind it.'}`;
+  const s = limS(); num(win ? 'limw' : 'liml'); if (!win) { s.l++; Missions.xp(40); return `Limited: ${wl(s)} this week.`; } s.w++; s.doors++; Missions.xp(150); return `Limited: ${wl(s)} this week. ${s.ring ? 'Choose a door for your prize.' : 'Choose a door, this week\'s ring may be behind it.'}`;
 }
 function doorBoxes() {
   const s = limS(), any = L => L[rnd(L.length)], P = [{ mt: any([2500, 3500, 5000]) }, any([{ tok: 12 }, { pick: 1 }, { pack: 1 }]), any([{ tok: 25 }, { promo: 1 }, { mt: 8000 }, { pick: 2 }])], at = s.ring ? -1 : s.m >= 7 ? 3 : Math.random() < [.5, .65, .8, 1][Math.min(3, s.m)] ? rnd(3) : -1; for (let i = 2; i; i--) { const j = rnd(i + 1); [P[i], P[j]] = [P[j], P[i]]; } return P.map((p, i) => at === i || at === 3 ? { ring: 1 } : p);
@@ -109,7 +116,7 @@ const Doors = {
     const inside = r => r.ring ? '<div class="rt vis k-ring" style="--c:#ffd24a"><div class="rti"><i class="rth"></i><img alt="" src="look/fx/ring.webp"></div><span>Championship ring</span></div>' : still(asTile(r));
     try {
       Show.up(); Show.rearm = null; Show.theme({ w: ['#5fd04f', '#141022'] }); Show.el.classList.add('limm');
-      Show.st.innerHTML = `<div class="drs"><img class="drl" src="look/fx/m_limited.webp" alt="Limited"><h1>Choose a door</h1><p>${s.ring ? 'You have this weekend\'s ring. Every door still pays a prize.' : 'The championship ring may be behind one of them.'}</p><div class="drw">${B.map((r, i) => `<div class="dr" data-i="${i}" tabindex="0" role="button" aria-label="Door ${i + 1}" style="--d:${i * 130}ms"><div class="drp">${inside(r)}</div><i class="dl"></i><i class="drr"></i><b>${i + 1}</b></div>`).join('')}</div></div>`; Show.play('ascension-right-side-card-panel-show');
+      Show.st.innerHTML = `<div class="drs"><img class="drl" src="look/fx/m_limited.webp" alt="Limited"><h1>Choose a door</h1><p>${s.ring ? 'You have this week\'s ring. Every door still pays a prize.' : 'The championship ring may be behind one of them.'}</p><div class="drw">${B.map((r, i) => `<div class="dr" data-i="${i}" tabindex="0" role="button" aria-label="Door ${i + 1}" style="--d:${i * 130}ms"><div class="drp">${inside(r)}</div><i class="dl"></i><i class="drr"></i><b>${i + 1}</b></div>`).join('')}</div></div>`; Show.play('ascension-right-side-card-panel-show');
       Show.ui.innerHTML = '<button data-pad="o">Choose later</button>'; const e = await new Promise(r => { Show.click = x => { const d = x.target.closest('.dr'); if (d) { Show.click = null; r(d); } }; Show.ui.firstChild.onclick = () => r(null); }); if (!e) return; Show.ui.innerHTML = ''; const x = B[+e.dataset.i], before = snap(); let n = 0;
       // Pay first, then show it.
       s.doors--; s.box = null; if (x.ring) { s.ring = 1; s.m = 0; S.rings.n++; S.rings.at[limWk().w] = 1; n = S.rings.n; cupS().ring++; payPrize(LRING[Math.min(5, n - 1)]); if (n === 6) cupS().six++; } else { payPrize(x.c ? { c: BY[x.c] } : x); if (!s.ring) s.m++; } save();
@@ -130,15 +137,15 @@ Object.assign(A, {
   limclear: () => { S.ll = Array(13).fill(null); save(); go('lineup'); }, limedit: () => { lnTab = 'lim'; go('lineup'); }
 });
 const checkBox = (r, ids) => { const L = limCheck(r, ids), ok = L.every(x => x.ok); return `<div class="lch ${ok ? 'ok' : ''}"><h3>${ok ? 'Your lineup follows every rule' : 'What your lineup still needs'}</h3><ul>${L.map(x => `<li class="${x.ok ? 'ok' : ''}" ${x.g ? `style="--c:${GEMS[x.g][1]}"` : ''}><span>${x.g ? '<i></i>' : ''}${esc(x.t)}</span><b>${esc(String(x.v))}</b></li>`).join('')}</ul></div>`; };
-const ruleCard = r => `<div class="lrl"><small>This weekend's rules${r.from ? `, used in NBA 2K23 (${r.from})` : ''}</small><h2>${esc(r.n)}</h2><ul>${ruleLines(r).map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>`;
+const ruleCard = r => `<div class="lrl"><small>This week's rules${r.from ? `, used in NBA 2K23 (${r.from})` : ''}</small><h2>${esc(r.n)}</h2><ul>${ruleLines(r).map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>`;
 V.lim = () => {
   const s = limS(), q = limWk(), r = limRule(), t = limT(), L = limLine(), ok = limOk(r, L), R = S.rings, lv = modeLv({ k: 'lim' }), left = 6 - q.w;
-  return `<section class="limh"><div><img class="ml" src="look/fx/m_limited.webp" alt="Limited"><p>Every weekend has its own lineup rules and one championship ring. Each win opens a door, and the ring may be behind it.</p><div class="row">${s.doors ? `<button class="go" data-a="doors">Choose a door${s.doors > 1 ? `, ${s.doors} waiting` : ''}</button>` : ''}${t.open ? `<button class="${s.doors ? '' : 'go'}" data-a="mode" data-k="lim" ${ok ? '' : 'disabled'}>Play Limited</button>` : ''}<button class="${ok || s.doors ? '' : 'go'}" data-a="limbuild">Build a lineup that fits</button><button data-a="limedit">Edit lineup</button></div>
-  <p class="${t.open ? 'rule yes' : ''}">${t.open ? 'Open now, until Sunday midnight.' : 'Opens on Friday at 17:00.'} ${clock(t.end, t.open ? 'Ends in' : 'Opens in')}</p></div><div class="rgs">${s.ring ? '<img src="look/fx/ring.webp" alt="Ring won">' : '<img src="look/fx/ring0.webp" alt="Ring not won yet">'}<b>${s.ring ? 'This weekend\'s ring is yours' : 'This weekend\'s ring'}</b><span>${s.ring ? 'Doors still pay prizes' : `${Math.round(ringOdds() * 100)}% chance with the next win`}</span></div></section>
-  <div class="row sp mt"><h2>Limited season ${q.s + 1}, week ${q.w + 1} of 6</h2><span class="dim">${R.n} ring${R.n === 1 ? '' : 's'}, ${left} weekend${left === 1 ? '' : 's'} left</span></div>
-  <div class="ladr">${LRING.map((p, i) => `<div class="ld ${i < R.n ? 'got' : i === R.n ? 'nx' : ''}"><small><img alt="" src="look/fx/ring${i < R.n ? '' : '0'}.webp">${i + 1} ring${i ? 's' : ''}</small><div class="ldi">${prizeIcon(p)}</div><b>${esc(prizeText(p))}</b></div>`).join('')}</div><p>One ring per weekend, so the big prize takes all six. The Option Pack lets you choose one of ${takeSet().length} Takeover players, up to ${takeSet()[0].o} overall.</p>
+  return `<section class="limh"><div><img class="ml" src="look/fx/m_limited.webp" alt="Limited"><p>Every week has its own lineup rules and one championship ring. Each win opens a door, and the ring may be behind it.</p><div class="row">${s.doors ? `<button class="go" data-a="doors">Choose a door${s.doors > 1 ? `, ${s.doors} waiting` : ''}</button>` : ''}${t.open ? `<button class="${s.doors ? '' : 'go'}" data-a="mode" data-k="lim" ${ok ? '' : 'disabled'}>Play Limited</button>` : ''}<button class="${ok || s.doors ? '' : 'go'}" data-a="limbuild">Build a lineup that fits</button><button data-a="limedit">Edit lineup</button></div>
+  <p class="rule yes">Open all week, until Sunday midnight. ${clock(t.end, 'New rules in')}</p></div><div class="rgs">${s.ring ? '<img src="look/fx/ring.webp" alt="Ring won">' : '<img src="look/fx/ring0.webp" alt="Ring not won yet">'}<b>${s.ring ? 'This week\'s ring is yours' : 'This week\'s ring'}</b><span>${s.ring ? 'Doors still pay prizes' : `${Math.round(ringOdds() * 100)}% chance with the next win`}</span></div></section>
+  <div class="row sp mt"><h2>Limited season ${q.s + 1}, week ${q.w + 1} of 6</h2><span class="dim">${R.n} ring${R.n === 1 ? '' : 's'}, ${left} week${left === 1 ? '' : 's'} left</span></div>
+  <div class="ladr">${LRING.map((p, i) => `<div class="ld ${i < R.n ? 'got' : i === R.n ? 'nx' : ''}"><small><img alt="" src="look/fx/ring${i < R.n ? '' : '0'}.webp">${i + 1} ring${i ? 's' : ''}</small><div class="ldi">${prizeIcon(p)}</div><b>${esc(prizeText(p))}</b></div>`).join('')}</div><p>One ring per week, so the big prize takes all six. The Option Pack lets you choose one of ${takeSet().length} Takeover players, up to ${takeSet()[0].o} overall.</p>
   <div class="grid g2 mt">${ruleCard(r)}${checkBox(r, L)}</div>
-  <div class="grid g3 mt"><div class="box"><h3>This weekend</h3><p>${wl(s)}.</p></div><div class="box"><h3>The game</h3><p>Four-minute quarters, ${TTD[lv][0]} difficulty. It rises after 2, 4 and 6 wins. Opponents follow the same rules.</p></div><div class="box"><h3>Next weekend</h3><p>${esc(limRule(weekNo() + 1).n)}: ${esc(ruleLines(limRule(weekNo() + 1)).slice(0, 3).join(', '))}.</p></div></div>`;
+  <div class="grid g3 mt"><div class="box"><h3>This week</h3><p>${wl(s)}.</p></div><div class="box"><h3>The game</h3><p>Four-minute quarters, ${TTD[lv][0]} difficulty. It rises after 2, 4 and 6 wins. Opponents follow the same rules.</p></div><div class="box"><h3>Next week</h3><p>${esc(limRule(weekNo() + 1).n)}: ${esc(ruleLines(limRule(weekNo() + 1)).slice(0, 3).join(', '))}.</p></div></div>`;
 };
 const limLineup = top => {
   const r = limRule(), L = limLine(), C = L.map(i => BY[i]), F = C.filter(Boolean), bad = i => C[i] && !limFits(r, C[i], L, i), g = (a, b, t) => `<h3 class="mt">${t}</h3><div class="row" style="margin-top:10px">${C.slice(a, b).map((c, k) => c ? card(c, { sm: a > 0, a: 'pick', cls: bad(a + k) ? 'bad' : '', x: `data-l="ll" data-i="${a + k}"` }) : `<button class="slot" data-a="pick" data-l="ll" data-i="${a + k}">${a ? 'Add' : POS[k]}</button>`).join('')}</div>`;
@@ -174,8 +181,8 @@ After.unl = After.tt;
 // ---------- the rules of a matchup, shown before every game ----------
 function ruleStrip(G) {
   const m = G.m, k = m.k, o = [], e = eventBy(k), ql = G.ql, put = (t, c = '') => t && o.push(`<span class="${c}">${t}</span>`);
-  put(`<b>${TTD[G.lv][0]}</b> difficulty`); put(k === 'tt' ? '<b>First to 21</b>' : k === 'ct' ? '<b>One quarter</b> of five minutes' : `<b>${ql}-minute</b> quarters`);
-  if (k === 'ct') { put('<b>Four-point line</b>'); put('Overtime: <b>first bucket wins</b>'); const p = CTP.find(x => x[0] > (S.ct.run || 0)); if (p) put(`${p[0]} wins in the run: <b>${esc(prizeText(p[1]))}</b>`, 'pz'); }
+  put(`<b>${TTD[G.lv][0]}</b> difficulty`); put(G.size === 3 ? '<b>First to 21</b>' : k === 'ct' ? '<b>One quarter</b> of five minutes' : `<b>${ql}-minute</b> quarters`);
+  if (k === 'ct') { put('<b>Four-point line</b>'); put('Overtime: <b>first bucket wins</b>'); put('Win: <b>a spin of the wheel</b>'); const p = CTP.find(x => x[0] > (S.ct.run || 0)); if (p) put(`${p[0]} wins in tier ${ctTier() + 1}: <b>${esc(prizeText(p[1]))}</b>`, 'pz'); }
   if (k === 'lim') { const s = limS(); put(`Win: <b>choose a door</b>${s.ring ? '' : `, ${Math.round(ringOdds() * 100)}% for the ring`}`, 'pz'); put(`Rules: <b>${esc(limRule().n)}</b>`); }
   if (k === 'unl') { const n = UT[unlT() + 1]; put('Win: <b>200 or more</b> Season Points', 'pz'); put('Loss: <b>80 or more</b>'); put(`Win: <b>${Vault.double().on ? 'two tries' : 'a try'} at the Vault</b>`); if (n) put(`Next: <b>${n[0]}</b>, ${fmt(n[1] - unlS().p)} points`); }
   if (k === 'boss') { put(`Entry: <b>${BOSS[m.t][1]} tokens</b>, taken after the game`); put(`Win: <b>${fmt(G.base)} MT</b> and performance points${(S.boss || {})[m.t] ? '' : ', <b>trophy and End Game Pack</b>'}`, 'pz'); }
@@ -183,7 +190,8 @@ function ruleStrip(G) {
   if (k === 'wk') { const i = e.at.findIndex(n => e.w < n); if (i >= 0) put(`<b>${esc(e.steps[i])}</b>`, 'pz'); put(`Game <b>${e.w + e.l + 1} of 10</b>`); }
   if (k === 'on') { put('Cards play <b>as printed</b>'); put(`Win: <b>${fmt(G.base)} MT</b> and more for the margin`, 'pz'); }
   if (k === 'tt') { const n = TTL.find(([x]) => x > ttW()); if (n) put(`${n[0]} wins: <b>${esc(prizeText(n[1]))}</b>`, 'pz'); put(`Win: <b>${Vault.double().on ? 'two tries' : 'a try'} at the Vault</b>`); }
+  if (More[k]) More[k].strip(G, put);
   return `<div class="rst">${o.join('')}</div>`;
 }
-const cupRow = () => { const c = cupS(); return [c.ring && `<span class="rw tk"><img alt="" src="look/fx/ring.webp"><b>${c.ring} championship ring${c.ring > 1 ? 's' : ''}</b></span>`, c.six && `<span class="rw tk"><b>\u2605 Six-ring season${c.six > 1 ? `, ${c.six} times` : ''}</b></span>`, c.unl && `<span class="rw tk"><img alt="" src="look/fx/trophy.webp"><b>Unlimited Dark Matter${c.unl > 1 ? `, ${c.unl} seasons` : ''}</b></span>`].filter(Boolean).join(''); };
+const cupRow = () => { const c = cupS(); return [c.ring && `<span class="rw tk"><img alt="" src="look/fx/ring.webp"><b>${c.ring} championship ring${c.ring > 1 ? 's' : ''}</b></span>`, c.six && `<span class="rw tk"><b>\u2605 Six-ring season${c.six > 1 ? `, ${c.six} times` : ''}</b></span>`, c.ct && `<span class="rw tk"><img alt="" src="look/fx/trophy.webp"><b>Clutch Time, all ten tiers</b></span>`, c.unl && `<span class="rw tk"><img alt="" src="look/fx/trophy.webp"><b>Unlimited Dark Matter${c.unl > 1 ? `, ${c.unl} seasons` : ''}</b></span>`].filter(Boolean).join(''); };
 SUB.lim = 'play'; SUB.unl = 'play';

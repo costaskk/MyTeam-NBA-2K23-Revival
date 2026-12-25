@@ -14,7 +14,7 @@ const Shell = (() => {
   const GROUP = { home: '', events: 0, lineup: 'Team', packs: 'Store', agenda: 'Progress' };
   const icon = k => `<svg viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="${P[k] || P.sets}"/></svg>`;
   const nav = badge => NAV.map(([k, n]) => `${GROUP[k] ? `<h6>${GROUP[k]}</h6>` : ''}<button data-a="go" data-k="${k}" title="${n}" ${(SUB[view] || view) === k ? 'aria-current="page"' : ''}>${icon(k)}<span>${n}</span>${badge(k) ? `<em class="dot">${badge(k)}</em>` : ''}</button>`).join('');
-  const NAMES = { coll: window.MTWeb ? 'All cards' : 'All my cards', duos: 'Dynamic duos', look: 'Jersey, court and ball', team: 'Team name and logo', club: 'Club profile', coach: 'Head coach', gear: 'Consumables', rebuild: 'Add cards I had', evo: 'Evolutions', tt: 'Triple Threat', lim: 'Limited', unl: 'Unlimited', missions: 'Missions', fest: 'Seasonal event' };
+  const NAMES = { coll: window.MTWeb ? 'All cards' : 'All my cards', duos: 'Dynamic duos', look: 'Jersey, court and ball', team: 'Team name and logo', club: 'Club profile', coach: 'Head coach', gear: 'Shoe Lab', badges: 'Badge Lab', chal: 'Challenges', draft: 'Draft', roof: 'The Rooftop', rebuild: 'Add cards I had', evo: 'Evolutions', tt: 'Triple Threat', lim: 'Limited', unl: 'Unlimited', missions: 'Missions', fest: 'Seasonal event' };
   const title = () => { const p = SUB[view], n = k => (NAV.find(x => x[0] === k) || [])[1]; return p && NAMES[view] ? `<button class="crumb" data-a="go" data-k="${p}">${n(p)}</button><i>/</i><b>${NAMES[view]}</b>` : `<b>${n(view) || 'MyTEAM'}</b>`; };
   // The bar names the page already, so a heading with only that name is kept for screen readers alone.
   const heads = () => { const h = $('#main').firstElementChild; if (h && h.tagName === 'H1' && h.textContent === ((NAV.find(x => x[0] === view) || [])[1] || NAMES[view])) h.classList.add('sr'); };
@@ -52,7 +52,7 @@ const Shell = (() => {
   // Pages of a long list: as many full rows as the window has room for.
   const fit = (el, below = 0) => { const c = el.firstElementChild; if (!c) return 24; const cols = getComputedStyle(el).gridTemplateColumns.split(' ').length, gap = parseFloat(getComputedStyle(el).rowGap) || 16, h = c.offsetHeight + gap; return cols * Math.max(2, Math.floor((main.clientHeight - below) / h)); };
   const pager = (i, last, act) => last < 1 ? '' : `<div class="pager"><button data-a="${act}" data-i="${i - 1}" ${i ? '' : 'disabled'} aria-label="Previous page">‹</button><span>${i + 1} / ${last + 1}</span><button data-a="${act}" data-i="${i + 1}" ${i < last ? '' : 'disabled'} aria-label="Next page">›</button></div>`;
-  const show = v => { at[view] = v; };
+  const show = (n, v = view) => { at[v] = n; };
   return { panes, fit, pager, show, nav, icon, heads, title, seen, back, y: () => main.scrollTop, to: y => { main.scrollTop = y; } };
 })();
 
@@ -75,12 +75,12 @@ function liveCount(G, s) {
 }
 function liveObjectives(G, s) {
   const { now, hold } = liveCount(G, s), done = new Set(), key = t => t.kind === 'evo' ? 'e' + t.card : 'a' + t.period + t.id;
-  return [...(S.track || []).map(t => [t, 1]), ...((S.pend && S.pend.goals) || []).map(t => [t, 0])].map(([t, pin]) => {
+  return (G.m.k === 'sk' ? Chal.live(G, s) : []).concat([...(S.track || []).map(t => [t, 1]), ...((S.pend && S.pend.goals) || []).map(t => [t, 0])].map(([t, pin]) => {
     if (done.has(key(t))) return null; done.add(key(t)); let v, h, note;
     if (t.kind === 'agenda') { const p = S.per[t.period]; if (!p || p.id !== t.season || p.got[t.id]) return null; const b = since(t.period, t.counter) + (now[t.counter] || 0); v = Math.min(t.target, b) / t.target; h = Math.min(t.target, b + (hold[t.counter] || 0)) / t.target; note = `${fmt(Math.min(t.target, b))} / ${fmt(t.target)}${h > v && h >= 1 ? ['play', 'realplay', 'ev'].includes(t.counter) ? ' · done at the final buzzer' : ' · done if you hold on' : ''}`; }
     else { const r = (s.players || {})[t.card] || {}, q = t.goals.map(g => { const b = (csOf(t.card)[g.key] || 0) - g.start + (g.key === 'w' ? now.win || 0 : r[g.key] || 0); return [Math.min(g.target, Math.max(0, b)), Math.min(g.target, b + (g.key === 'w' ? hold.win || 0 : 0)), g]; }); v = q.reduce((a, x) => a + x[0] / x[2].target, 0) / q.length; h = q.reduce((a, x) => a + x[1] / x[2].target, 0) / q.length; note = `${q.map(x => `${x[0]}/${x[2].target} ${x[2].label}`).join(' · ')} → ${t.targetOvr} OVR`; }
     return { t: t.label, pin, v, h, note };
-  }).filter(Boolean).sort((a, b) => b.pin - a.pin || (b.v >= 1) - (a.v >= 1) || b.h - a.h).slice(0, 6);
+  }).filter(Boolean)).sort((a, b) => b.pin - a.pin || (b.v >= 1) - (a.v >= 1) || b.h - a.h).slice(0, 6);
 }
 
 // ---------- the live game page ----------

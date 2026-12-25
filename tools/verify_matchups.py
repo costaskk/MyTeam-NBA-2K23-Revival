@@ -25,10 +25,11 @@ with sync_playwright() as p:
  page.evaluate("""()=>{S.started=true; for(const c of ALL)S.own[c.id]=1;S.line=bestFive(ALL,13).map(c=>c.id);S.tt=S.line.slice(0,3);S.ll=S.line.slice(); go('coll')}""")
  print('catalog',page.evaluate("()=>[OPP.length,OPP.filter(c=>c.x==null).length,ALL.filter(c=>c.x==null).length,LEG().length,BOSS.length,events().map(e=>e.k)]"))
  result=page.evaluate("""()=>{
-  const tests=[...Array.from({length:90},(_,i)=>({k:'dom',t:Math.floor(i/30)*100+i%30})),...LEG().map(x=>({k:'leg',t:x.t})),...BOSS.map((_,t)=>({k:'boss',t})),...['ct','lim','unl','spot','wk','flash','tt'].map(k=>({k,t:0}))];
+  const tests=[...Array.from({length:90},(_,i)=>({k:'dom',t:Math.floor(i/30)*100+i%30})),...LEG().map(x=>({k:'leg',t:x.t})),...BOSS.map((_,t)=>({k:'boss',t})),...['ct','lim','unl','spot','wk','flash','tt'].map(k=>({k,t:0})),{k:'roof'},{k:'draft'},...Chal.all().map(x=>({k:'sk',c:x.id}))];
+  const kit=Draft.kit(),got=kit.K.flatMap(x=>x.ids.slice(0,2)).concat(kit.F.ids[0]).map(i=>BY[i]);Draft.state().run={st:7,kit,got:[],coach:kit.C[0],line:full13(bestFive(got,13)).map(c=>c.id),w:0,l:0};
   const issues=[],ok={};window.previews={};
   for(const m of tests)try{
-    const g=setup(m),jobs=rosterJobs(g,g.me.cards);
+    const g=setup(m),jobs=rosterJobs(g,g.size===3?g.me.cards:More[m.k]?g.raw:g.me.cards);
     for(const j of jobs)for(const c of j.cards)if(!c.b||!c.td||c.td.length!==99||!c.sg||c.sg.length!==25||!c.dk||c.a.length!==37)throw Error('Incomplete player '+c.id);
     ok[m.k]=(ok[m.k]||0)+1;
     previews[m.k]={g,jobs};
@@ -36,7 +37,7 @@ with sync_playwright() as p:
   return [ok,issues.length,issues.slice(0,6)]
  }""")
  print('modes',result)
- assert result[1]==0 and len(result[0])==10
+ assert result[1]==0 and len(result[0])==13
  assert page.evaluate("""async()=>{
   const send=window.api, get=Artwork.get;
   let deck,undo;

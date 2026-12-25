@@ -18,6 +18,7 @@
       for (let chance = 0; chance < 4; chance++) {
         const i = pick(O.map(c => Math.pow(Math.max(v(c, 'three'), v(c, 'mid'), inside(c)) * .6 + v(c, 'hdl') * .4, 3.6)), r), c = O[i], d = D[O.slice().sort((a, b) => a.p - b.p).indexOf(c)] || D[0], b = off.box[c.id];
         if (chance === 0 && r() < .125 + (v(d, 'stl') - v(c, 'hdl')) * .0011) {
+          b.to = (b.to || 0) + 1;
           if (r() < .55) { def.box[d.id].stl++; say(`${d.n} picks ${c.n}'s pocket`, 1 - ball); } return;
         }
         const w = [Math.pow(inside(c) / 80, 6) * 1.15 * k.in, Math.pow(v(c, 'mid') / 80, 6) * .5, Math.pow(v(c, 'three') / 80, 7) * 1.7 * k.three], z = pick(w, r);

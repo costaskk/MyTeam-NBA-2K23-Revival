@@ -135,8 +135,11 @@ const Gear=(()=>{
     if(s&&compatible(c,s)) for(const [k,v] of Object.entries(s.mods))if(attrs.includes(+k)&&Number.isInteger(v)&&v>0&&v<=4)a[k]=Math.min(99,a[k]+v);
   }
   const rack=(list,action)=>'<div class="gear-grid">'+list.map(c=>'<div>'+face(c)+'<span>×'+bag().stock[c.key]+'</span>'+action(c)+'</div>').join('')+'</div>';
-  V.gear=()=>CP()+'<div class="row sp"><h1>Consumables</h1><button class="go" data-a="go" data-k="packs">Open packs</button></div><p>Build shoes here, then select Shoes & badges on an owned player. Diamond shoes last forever.</p>'+
-    '<h2 class="mt">Shoe Lab · '+bag().made.length+' ready</h2>'+bag().made.map((s,i)=>'<div class="box row sp"><strong>'+note(s)+'</strong><button data-a="gearPlayers" data-i="'+i+'">Choose player</button></div>').join('')+
+  // The three steps of a shoe, then what is in the locker.
+  const step=(n,t,d,on)=>'<li class="'+(on?'on':'')+'"><b>'+n+'</b><span><strong>'+t+'</strong>'+d+'</span></li>';
+  V.gear=()=>CP()+'<section class="mhero lab" style="--bg:url(look/fx/planks3.webp)"><div><small>Consumables</small><h1 class="mword">Shoe Lab</h1><p>Put boosts into a pair of shoes and give it to a player whose card wears that maker. The boosts go into NBA 2K23 with the card. Diamond shoes last forever.</p><div class="row"><button class="go" data-a="go" data-k="packs">Open packs</button><button data-a="go" data-k="badges">Badge Lab'+(BadgeLab.ready()?'<em class="dot">'+BadgeLab.ready()+'</em>':'')+'</button></div></div>'+
+    '<ol class="lab-st">'+step(1,'Colorway',stock('shoe').length+' in your locker',stock('shoe').length)+step(2,'Boosts',stock('boost').length+' in your locker',stock('boost').length)+step(3,'Player',bag().made.length+' pair'+(bag().made.length===1?'':'s')+' ready to wear',bag().made.length)+'</ol></section>'+
+    (bag().made.length?'<h2 class="mt">Ready to wear</h2><div class="grid g2 mt">':'')+bag().made.map((s,i)=>'<div class="box row sp"><strong>'+note(s)+'</strong><button class="go" data-a="gearPlayers" data-i="'+i+'">Choose player</button></div>').join('')+(bag().made.length?'</div>':'')+
     Object.entries(bag().worn).filter(([id])=>owned(id)).map(([id,s])=>'<p class="kit-note who">'+mini(BY[id],'view')+esc(BY[id].n)+' · '+note(s)+'</p>').join('')+
     [['shoe','Colorways'],['boost','Shoe boosts'],['badge','Badge cards']].map(([type,label])=>{
       const list=stock(type);
@@ -182,7 +185,7 @@ const Gear=(()=>{
     const render=()=>{
       const found=list.filter(c=>norm(c.n).includes(norm(input.value)));
       $('#kit-total').textContent=found.length+' eligible editions';
-      $('#kit-list').innerHTML=found.slice(0,limit).map(c=>card(c,{a:'equip'})).join('');
+      $('#kit-list').innerHTML=found.slice(0,limit).map(c=>card(c,{a:'equip',x:b?'data-badge="'+b.i+'"':''})).join('');
       $('#kit-more').hidden=found.length<=limit;
     };
     input.oninput=()=>{limit=36;render();};$('#kit-more').onclick=()=>{limit+=36;render();};render();
@@ -196,7 +199,7 @@ const Gear=(()=>{
     modal('<div class="row sp"><h2>'+esc(c.n)+' · '+c.o+' OVR</h2><button data-a="view" data-id="'+id+'">Back to card</button></div><p>'+esc(SN(c))+' · #'+id.slice(1)+'</p><div class="row sp"><h3>Shoes · '+esc(u.shoe||'Unavailable')+'</h3><button data-a="go" data-k="gear">Shoe Lab</button></div>'+equipped(c)+(shoes||'<p>No compatible shoes ready.</p>')+
     '<h3 class="mt">Apply badges</h3>'+(focus!=null?'<p class="kit-note">'+esc(BN[focus])+' · '+level(focus)+' → '+badge[+base.b[focus]+1]+(valid.some(b=>b.i===+focus)?' · Available':' · No matching badge in your locker')+'</p>':'')+'<p>Bronze adds a badge. Silver and Gold advance one tier. Hall of Fame goes straight to the top. Each upgrade uses one card.</p>'+
     (valid.length?rack(valid,b=>'<button data-a="consumeBadge" data-id="'+id+'" data-k="'+b.key+'">'+level(b.i)+' → '+badge[b.r]+'</button>'):'<p>No usable badge cards in your locker.</p>')+
-    '<h3 class="mt">Eligible badges</h3><div class="bgrid">'+BN.map((n,i)=>can(c,i)?'<span class="kit-note"><i class="badge-arrow">↑</i> '+esc(n)+' · '+level(i)+'</span>':'').join('')+'</div>'+(!u.u?'<p>This edition has no published badge upgrades.</p>':''));
+    '<h3 class="mt">Eligible badges</h3><div class="bgrid">'+BN.map((n,i)=>can(c,i)?'<span class="kit-note"><i class="badge-arrow">↑</i> '+esc(n)+' · '+level(i)+'</span>':'').join('')+'</div>'+(!u.u?'<p>This edition has no published badge upgrades.</p>':'<div class="row mt"><button data-a="badgelab" data-id="'+id+'">Open the Badge Lab</button></div>'));
   }
   A.equip=e=>equip(e.dataset.id,e.dataset.badge);
   A.wear=e=>{
@@ -212,9 +215,8 @@ const Gear=(()=>{
     if(!owned(id)||!b||!allowed(c,b)||!bag().stock[k])return;
     CourtUI.review('Apply '+b.n+'?',c.n+' · '+badge[+upped(c).b[b.i]]+' → '+badge[b.r],null,'Apply badge',()=>{
       if(!owned(id)||!bag().stock[k]||!allowed(c,b))return;
-      const up=(S.up??={})[id]??={a:{},b:{}};
-      up.b[b.i]=b.r-Number(c.b[b.i]);use(k);num('up');save();equip(id);toast(b.n+' upgraded.');
+      BadgeLab.apply(id,b.i,b.r,{card:k});
     });
   };
-  return {svg:metalSvg,wrap,gameShoe,pack,collect,face,packs,afterGame,addShoe,equipped,can,item,held};
+  return {stock,allowed,use,bag,note,compatible,rack,GRADE:badge,svg:metalSvg,wrap,gameShoe,pack,collect,face,packs,afterGame,addShoe,equipped,can,item,held};
 })();

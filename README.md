@@ -22,7 +22,7 @@
 | | |
 | --- | --- |
 | 🃏 **3,284 cards** | Every edition with its own ratings, badges, tendencies and animations, sorted by season and set. |
-| 🏀 **All the modes** | Triple Threat, Clutch Time, Unlimited, Limited, Domination and boss games, played in NBA 2K23 with your cards on the court. |
+| 🏀 **All the modes** | Triple Threat, the Rooftop, Clutch Time, Unlimited, Limited, Draft, Domination, challenges and boss games, played in NBA 2K23 with your cards on the court. |
 | 🎁 **Packs and boxes** | Single, deluxe, 10 and 20 packs with openings, odds and lock-in rewards. |
 | 🪜 **Ascension** | Three boards, one above the other, with a grand prize at the top. |
 | 📅 **Events and agendas** | Eleven seasonal events on their own dates, plus daily, weekly and career goals. |
@@ -198,15 +198,37 @@ You can own **one of each** player, jersey, court, ball and logo. A second one o
 </details>
 
 <details>
+<summary><b>Modes, difficulty and quarter lengths</b></summary>
+
+Revival sets difficulty and quarter length in NBA 2K23 before every game.
+
+| Mode | Game | Difficulty |
+| --- | --- | --- |
+| Triple Threat | First to 21 | Your choice, up to what the season ladder has opened |
+| The Rooftop | First to 21, run of ten wins or three losses | Pro, harder every three wins |
+| Clutch Time | One 5-minute quarter, four-point line, sudden death | Semi-Pro, rises with the ten tiers |
+| Unlimited | 5-minute quarters | Rises with your tier |
+| Limited | 4-minute quarters, weekly lineup rules, open all week | Rises with your rings |
+| Draft | 5-minute quarters, run of twelve wins or three losses | Semi-Pro, harder every three wins |
+| Domination, Legends | 5-minute quarters | One, two or three stars |
+| Challenges | Shown on each challenge | Shown on each challenge |
+
+2K published only some of these: the Clutch Time format, Limited's lineup rules, and Semi-Pro for Pick-Up games. The rest are Revival settings.
+
+</details>
+
+<details>
 <summary><b>Collection rewards, Takeover, the Vault and tokens</b></summary>
 
 **Rewards → Collection rewards** lists every set that ends in a player no pack holds. Collect the other cards, choose **Lock in and claim**, and the player joins you. Locked cards can still play, but not be sold.
+
+**The wheel** gives one spin for every Clutch Time win and one for the daily login. Its odds are on the screen. The golden field is the Takeover captain of the week.
 
 **Rewards → Takeover** has a new captain every week. Finish the agenda for the captain; every goal also pays a prize of its own. An older agenda costs 15 tokens and runs for seven days.
 
 **The Vault** is on the Triple Threat and Unlimited pages. Every win is a try, two during Double Vault (Wednesday and Saturday from 18:00). A try starts at 30%, each miss adds 5, and after four misses in a row the Vault opens. The six prizes change every week. NBA 2K23 never published its odds; these follow what players counted.
 
-Reward cards never come out of normal packs. Only the Vault, the Limited Option Pack and the Takeover option pack of the Tip-Off and Thanksgiving events hold them.
+Reward cards never come out of normal packs. Only the Vault, the wheel, the top prizes of the Rooftop and the Draft, the Limited Option Pack and the Takeover option pack of the Tip-Off and Thanksgiving events hold them.
 
 **Tokens** sells the Series 1 rewards by team for 5 to 30 tokens. **Rewards** also shows the Trophy Case, collector levels, Series 2 team cards and All-Time rewards with what each one still needs. A few 2022 prices are documented; the others follow the same steps by overall.
 
@@ -216,9 +238,9 @@ Reward cards never come out of normal packs. Only the Vault, the Limited Option 
 <summary><b>Packs, shoes and badges</b></summary>
 
 1. Claim a free locker starter in **Packs**. Standard packs mix players with consumables. Separate Badge, Premium badges and Shoe Lab packs are also available. Pack mixes, prices and odds are Revival settings.
-2. Open **Collection → Consumables**. Pick a shoe colorway, add boosts for different attributes, and build the shoe. Bronze, Silver, Gold and Diamond hold 1, 2, 3 and 5 boosts. Boosts add +1 through +4, capped at 99.
+2. Open **Collection → Shoe Lab**. Pick a shoe colorway, add boosts for different attributes, and build the shoe. Bronze, Silver, Gold and Diamond hold 1, 2, 3 and 5 boosts. Boosts add +1 through +4, capped at 99.
 3. Choose an eligible player to equip a shoe. The brand must match or the card must accept any brand. Temporary shoes last 2, 4 or 6 completed games on your lineup. Diamond shoes are permanent. Replacing a shoe removes the old one. The boost changes ratings in NBA 2K23 and the simulator. Each brand now maps to a specific stock shoe model. You can see its model ID in the locker. Revival sets the home and away shoes on your lineup and checks both slots after writing the roster.
-4. Open **Player → Badges**. Green double arrows mark available additions and upgrades. Select an arrow to open the locker. Bronze adds a new badge, Silver and Gold advance one level, and Hall of Fame maxes an eligible badge. The same eligibility applies to token purchases. An upgrade belongs to the owned edition in your profile. It does not travel through auctions.
+4. Open **Collection → Badge Lab**, or the badges of a player. Green double arrows mark the badges that card can raise. Select one to see which of your badge cards fit and what it costs in tokens. Bronze adds a new badge, Silver and Gold advance one level, and Hall of Fame maxes an eligible badge. The same eligibility applies to token purchases. An upgrade belongs to the owned edition in your profile. It does not travel through auctions.
 
 Desktop reads badge textures directly from your selected NBA 2K23 installation on supported WebGL devices. The game archive is opened read-only. The companion references 63 badge images from the public 2KDB pages. Glove and unavailable images use vector emblems. Coach portraits load from the NBA and WNBA when available.
 
@@ -304,7 +326,7 @@ Before a game starts, Revival reopens its prepared roster and checks players, ra
 
 Run `node tools/update-card-library.js` from the project root after new scans. It exports the shared card fields to the app's catalog. The companion runs the app's own pages: `python web/build_assets.py` copies scripts, styles, pictures and catalogs from `app/` to `web/` and writes `web/index.html` and `web/sw.js`. Run it after every change in `app/`. Only `web.js`, `web.css`, `sw.in.js`, `badge-links.js`, the manifest and the icon are written by hand in `web/`. Run `node tools/verify_web.js` and `node tools/verify_cloud.js` with Playwright and PostgreSQL 16 to check companion, app and database together. Run `python tools/verify_collection.py` with Python Playwright and Chromium for the offline UI and inventory checks. Write the player-facing changes in `packaging/notes/vX.Y.Z.md`. The workflow also includes the commit history since the preceding version. Review and commit both catalogs with the new `packaging/VERSION` on main. The release workflow builds the Windows installer and attaches it to the new tag. Local scans are private until the maintainer publishes a catalog update.
 
-Run `node tools/verify_app.js` and `node tools/verify_events.js` and `node tools/verify_rewards.js` for a whole Clutch Time game and for the events, token market and rewards. `tools/simstats.ps1` checks the live stats reader.
+Run `node tools/verify_modes.js` for the modes, the wheel and the Badge Lab. Run `node tools/verify_app.js` and `node tools/verify_events.js` and `node tools/verify_rewards.js` for a whole Clutch Time game and for the events, token market and rewards. `tools/simstats.ps1` checks the live stats reader.
 
 Run `python tools/verify_matchups.py` with Playwright, Chromium and the launcher's original roster backup to exercise all modes offline.
 
