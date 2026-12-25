@@ -17,8 +17,8 @@ const takeSet = (s = limWk().s) => ALL.filter(c => SN(c) === TAKE[modn(s, TAKE.l
 const optS = () => S.opts = S.opts || [], cupS = () => S.cups = S.cups || { ring: 0, six: 0, unl: 0 };
 function payMore(r) {
   if (r.pk) { S.held = S.held || {}; S.held[r.pk] = (S.held[r.pk] || 0) + 1; } if (r.promo) { const p = promoNow(); S.held = S.held || {}; S.held[p.id] = (S.held[p.id] || 0) + r.promo; }
-  if (r.ball) { const L = poolOf(r.ball); add(L[rnd(L.length)]); } if (r.gear) { S.held = S.held || {}; S.held[r.gear] = (S.held[r.gear] || 0) + 1; }
-  if (r.take) { const c = Take.spare(); if (c) add(c); else S.tok += 60; }
+  if (r.ball) { const L = poolOf(r.ball); add(L[rnd(L.length)], 'n'); } if (r.gear) { S.held = S.held || {}; S.held[r.gear] = (S.held[r.gear] || 0) + 1; }
+  if (r.take) { const c = Take.spare(); if (c) add(c, 'n'); else S.tok += 60; }
   if (r.item) Gear.collect(Gear.item(r.item)); (r.items || []).forEach(i => Gear.collect(Gear.item(i))); if (r.dt) S.dt = (S.dt || 0) + r.dt; if (r.spin) Wheel.add('ct', r.spin);
   if (r.opt) optS().push({ t: 'Limited Option Pack', ids: takeSet().map(c => c.id) });
 }
@@ -35,7 +35,7 @@ const Opt = {
       for (const e of Show.st.querySelectorAll('.opc')) { e.classList.add('on'); Show.play('generic-card-flip', { v: .4 }); await nap(calm() ? 0 : 110); }
       const bar = c => { Show.ui.innerHTML = c ? `<button class="go" data-k="ok" data-pad="t">Keep ${c.o} ${esc(c.n)}</button><button data-k="later" data-pad="o">Decide later</button>` : '<span class="dim">Select a card first.</span><button data-k="later" data-pad="o">Decide later</button>'; };
       const c = await new Promise(r => { const wire = () => Show.ui.querySelectorAll('button').forEach(b => b.onclick = () => r(b.dataset.k === 'ok' ? pickd : null)); bar(); wire(); Show.click = e => { const f = e.target.closest('.opc'); if (!f) return; pickd = L[+f.dataset.i]; Show.st.querySelectorAll('.opc').forEach(x => x.classList.toggle('sel', x === f)); Show.play('option-pack-select-card', { v: .7 }); bar(pickd); wire(); }; });
-      if (c) { optS().shift(); const nw = !S.own[c.id]; add(c); save(); Show.click = null; Show.ui.innerHTML = ''; Show.play('option-pack-card-redemption'); const e = Show.st.querySelector('.sel'); if (e) { const [x, y] = mid2(e); Fx.burst(x, y, pal(gq(c)), 120, { v: 1000, k: 1, s: 12 }); } await nap(calm() ? 0 : 700); if (isTop(c) && (S.cut || 'full') !== 'off') await Show.cut(c, nw, o.t); toast(`${c.o} ${c.n} added to your collection.`); }
+      if (c) { optS().shift(); const nw = !S.own[c.id]; add(c, 'n'); save(); Show.click = null; Show.ui.innerHTML = ''; Show.play('option-pack-card-redemption'); const e = Show.st.querySelector('.sel'); if (e) { const [x, y] = mid2(e); Fx.burst(x, y, pal(gq(c)), 120, { v: 1000, k: 1, s: 12 }); } await nap(calm() ? 0 : 700); if (isTop(c) && (S.cut || 'full') !== 'off') await Show.cut(c, nw, o.t); toast(`${c.o} ${c.n} added to your collection.`); }
     } finally { Show.on = false; Show.down(); go(view); }
   }
 };

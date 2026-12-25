@@ -464,6 +464,14 @@ public static class IffArt {
     }
     return new byte[0];
   }
+  // A sound of the menus: "myteam-name_01.RESA", some start with "sfx-".
+  public static byte[] Sound(string path,long offset,long length,string name) {
+    using(Part p=new Part(path,offset,length)) using(ZipArchive z=new ZipArchive(p,ZipArchiveMode.Read)) foreach(ZipArchiveEntry e in z.Entries) {
+      if(e.Name!="myteam-"+name+"_01.RESA"&&e.Name!="sfx-myteam-"+name+"_01.RESA") continue; if(e.Length>4000000) return new byte[0];
+      using(Stream s=e.Open()) using(MemoryStream m=new MemoryStream()) { s.CopyTo(m); return m.ToArray(); }
+    }
+    return new byte[0];
+  }
 }
 '@
 }
@@ -639,6 +647,10 @@ while ($true) {
         $n = [string]$q.QueryString['n']; $f = [string]$q.QueryString['f']
         if ($n -notmatch '^[a-z0-9_]{3,60}$' -or $f -notmatch '^(gooeymyteam|gooeymyteamstore|gooeymyteamstoreloading|shoe_frontend_ui)$') { throw 'Unknown picture.' }
         Send-Bytes $ctx (Read-Art "$f.iff" $n) 'application/x-dds'
+      }
+      'GET /api/gamesound' {
+        $n = [string]$q.QueryString['n']; if ($n -notmatch '^[a-z0-9-]{3,60}$') { throw 'Unknown sound.' }
+        $s = Get-ArtSlot 'myteam_audio.iff'; if (-not $s) { Send-Bytes $ctx ([byte[]]@()) 'application/octet-stream' } else { Initialize-Art; Send-Bytes $ctx ([IffArt]::Sound($s.Archive, $s.Offset, $s.Length, $n)) 'application/octet-stream' }
       }
       'GET /api/shoepic' {
         # c: the colourway's own picture. m: the model in grey, for colourways without one.

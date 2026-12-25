@@ -35,14 +35,25 @@ const Rot = (() => {
   // Draft, by season.
   const DR = [[{ tok: 5 }, { item: 3 }, { pack: 1 }, { pack: 2, tok: 10 }, { promo: 1 }, { pack: 3, pick: 3 }, { take: 1, pack: 3, tok: 80 }], [{ mt: 1500 }, { pack: 1 }, { boost: 3 }, { promo: 1 }, { tok: 30, pick: 2 }, { ball: 'diamond', pack: 2 }, { take: 1, promo: 2, tok: 60 }], [{ pick: 1 }, { tok: 12 }, { promo: 1 }, { item: 3 }, { pack: 2, mt: 4000 }, { promo: 1, tok: 40 }, { take: 1, ball: 'pink', dt: 1 }]];
   const draft = () => [1, 2, 3, 5, 7, 9, 12].map((n, i) => [n, name(DR[modn(MON(), 3)][i], weekNo() * 7 + i)]);
-  // The three boards of the Rooftop, new every week. The best pockets stay at the edges.
-  const boards = () => { const w = wk(), b = (lv, i) => ({ item: badge(lv, w * 3 + i) }); return [
-    [cyc(w, { pack: 2 }, { promo: 1 }, b(2, 1)), cyc(w, { tok: 10 }, { mt: 4000 }), { mt: 2500 }, { tok: 3 }, { mt: 1000 }, cyc(w, { tok: 3 }, { mt: 1500 }), { mt: 2500 }, cyc(w, { pick: 1 }, { tok: 8 }, { pack: 1 }), cyc(w, { dt: 1 }, { spin: 1 })],
-    [cyc(w, { pack: 3 }, b(3, 2)), cyc(w, { tok: 25 }, { promo: 1 }), { mt: 5000 }, { tok: 6 }, { mt: 2000 }, { pick: 1 }, cyc(w, { mt: 5000 }, { tok: 10 }), cyc(w, { pack: 1 }, { spin: 1 }, b(2, 3)), { ball: 'diamond' }],
-    [{ take: 1 }, cyc(w, { ball: 'pink' }, { promo: 2 }), { tok: 40 }, { mt: 9000 }, { pack: 2 }, { mt: 6000 }, cyc(w, { pick: 4 }, { dt: 1 }, b(3, 4)), cyc(w, { pack: 3 }, { mt: 15000 }), cyc(w, { ball: 'opal' }, { item: badge(4, w) })]]; };
+  // The ball drop: the pockets and the cup change every day, the wheels every Monday, the layout and the biggest wheel with the season.
+  // The pocket few balls reach gets the best prize. On Saturday and Sunday the second one is as good.
+  const POOL = [
+    [[{ pack: 1 }, { tok: 15 }, { mt: 5000 }, { b: 1 }, { pick: 2 }, { spin: 1, tok: 5 }], [{ mt: 2500 }, { tok: 7 }, { pick: 1 }, { boost: 1 }], [{ mt: 1500 }, { tok: 4 }], [{ mt: 1000 }, { tok: 3 }]],
+    [[{ pack: 2, tok: 5 }, { promo: 1 }, { b: 2 }, { tok: 25 }, { mt: 9000 }, { ball: 'amethyst' }], [{ pack: 1 }, { tok: 12 }, { mt: 4500 }, { pick: 2 }, { dt: 1 }], [{ mt: 2500 }, { tok: 6 }, { spin: 1 }], [{ mt: 1500 }, { tok: 4 }]],
+    [[{ ball: 'diamond' }, { pack: 3 }, { b: 3 }, { tok: 45 }, { promo: 1, tok: 15 }, { mt: 15000 }], [{ pack: 2 }, { mt: 7000 }, { tok: 20 }, { dt: 1 }, { pick: 3 }], [{ mt: 4000 }, { tok: 12 }, { pack: 1 }, { spin: 1 }], [{ mt: 2500 }, { tok: 8 }, { pick: 1 }]]];
+  const CUP = [[], [{ tok: 5 }, { mt: 2000 }, { pick: 1 }], [{ tok: 10 }, { mt: 4000 }, { spin: 1 }]];
+  const SMALL = [[], [{ pack: 2 }, { tok: 30 }, { promo: 1 }, { b: 3 }, { mt: 12000 }], [{ ball: 'diamond' }, { pack: 3 }, { b: 3 }, { tok: 50 }, { promo: 2 }]];
+  const LARGE = [[{ pack: 2 }, { promo: 1 }, { tok: 30 }, { ball: 'amethyst' }, { b: 2 }], [{ ball: 'diamond' }, { pack: 3 }, { b: 4 }, { promo: 2 }], [{ ball: 'opal' }, { promo: 2, tok: 60 }, { ball: 'pink', tok: 30 }, { b: 4, tok: 40 }]];
+  const layout = () => modn(se() - 1, 3);
+  const pach = (t, day = dayNo(), week = wk(), mon = MON()) => {
+    const v = layout(), B = Pach.build(t, v), O = Pach.ODDS[t][v], dw = new Date().getDay(), we = !(dw % 6), one = (n, L) => (r => { const { b, ...x } = name(r, n); return b ? { ...x, item: badge(b, n) } : x; })(pickBy(n * 13 + 5, L, 1)[0]);
+    const rank = [0, 1, 2, 3].sort((a, b) => O[a] - O[b]), p = [], D = day * 12 + t * 4; rank.forEach((k, i) => { p[k] = one(D + i, POOL[t][we && i === 1 ? 0 : i]); }); if (JSON.stringify(p[rank[0]]) === JSON.stringify(p[rank[1]])) p[rank[1]] = one(D + 1, POOL[t][1]);
+    const big = B.wheels.filter(q => q.k === 'a').length; let a = 0; return { v, we, odds: O, best: rank[0], p, cup: B.cups.length ? one(D + 9, CUP[t]) : null, w: B.wheels.map((q, i) => q.k === 'b' ? one(week * 9 + t * 3 + i, SMALL[t]) : t === 2 && (big > 1 ? !a++ : week % 2) ? { take: 1 } : one(t === 0 ? week * 7 : mon * 5 + t, LARGE[t])) };
+  };
+  const boards = () => [0, 1, 2].map(t => pach(t));
   // The wheel: same chances, other prizes every week. The badge and the boost change daily, the captain weekly.
   const wheel = () => { const w = wk(); return [[2, { take: 1 }], [16, { mt: 1000 }], [9, { tok: 5 }], [6, { item: 'boost' }], [12, { mt: 2000 }], [6, cyc(w, { pick: 1 }, { dt: 1 })], [5, cyc(w, { pack: 1 }, { promo: 1 }, { pack: 2 })], [15, { mt: 1500 }], [8, { tok: 10 }], [7, { item: 'badge' }], [10, { mt: 3000 }], [4, cyc(w, { tok: 25 }, { mt: 10000 }, { pick: 3 })]]; };
   const weekend = () => cyc(wk(), [{ pack: 1 }, { pack: 2 }, { pack: 3, tok: 60 }], [{ tok: 20 }, { promo: 1 }, { ball: 'diamond', pick: 4 }], [{ item: badge(2, wk()) }, { pack: 2, tok: 10 }, { promo: 2, tok: 50 }]);
   const flash = n => cyc(n, { mt: 3000, tok: 15, pick: 1 }, { pack: 1, tok: 10 }, { mt: 2000, spin: 1 }, { tok: 12, dt: 1 });
-  return { se, ladder, last, note, ct, rings, unl, draft, boards, wheel, weekend, flash, badge, boost, packs, AT };
+  return { se, ladder, last, note, ct, rings, unl, draft, boards, pach, layout, wheel, weekend, flash, badge, boost, packs, AT };
 })();

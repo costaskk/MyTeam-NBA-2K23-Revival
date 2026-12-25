@@ -33,7 +33,7 @@ const Dom = (() => {
   function settle() {
     const say = []; due().forEach(x => {
       if (x.r && !got(x)) { (S.domGot ??= {})[x.key] = 1; payPrize(x.r); }
-      if (x.id && !has(x.id)) add(BY[x.id]);
+      if (x.id && !has(x.id)) add(BY[x.id], 'n');
       say.push(x.r ? `${x.n} cleared${x.id ? `: ${BY[x.id].n} joins you` : ''}.` : `${BY[x.id].n} of the ${x.n} joins you.`);
     }); return say.join(' ');
   }

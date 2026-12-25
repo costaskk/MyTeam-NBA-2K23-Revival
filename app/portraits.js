@@ -82,8 +82,10 @@ const Portraits=(()=>{
       return {id:c.id,n:c.n,ovr:c.o,jersey:c.j,team:c.t,texture:TEX[c.g]||'gem',pos:[POS[c.p],POS[c.q]].filter(Boolean).join('/'),set:TH(c),gem,color};
     }));
   }
+  // Holo, slab and sticker of my copy. If that fails the plain card is still right.
+  const skinned=(pic,id)=>Mark.skin(pic,id).catch(()=>pic);
   async function thumbnail(file){
-    const bmp=file instanceof HTMLCanvasElement?file:await createImageBitmap(file);
+    const bmp=file instanceof HTMLCanvasElement||file instanceof ImageBitmap?file:await createImageBitmap(file);
     try{
       const can=document.createElement('canvas'),s=Math.min(1,224/bmp.width,300/bmp.height);
       can.width=Math.max(1,Math.round(bmp.width*s));can.height=Math.max(1,Math.round(bmp.height*s));
@@ -102,8 +104,8 @@ const Portraits=(()=>{
       for(const key of new Set(teams.flat().map(c=>c.id))){
         try{
           const file=await Artwork.get(key);
-          if(file)images[key]=await thumbnail(file);
-          else if(BY[key])made[key]=await thumbnail(await GameArt.paint(BY[key],600,await GameArt.online(BY[key])));
+          if(file)images[key]=await thumbnail(await skinned(await createImageBitmap(file),key));
+          else if(BY[key])made[key]=await thumbnail(await skinned(await GameArt.paint(BY[key],600,await GameArt.online(BY[key])),key));
         }catch{} // A bad import must not block either team.
       }
       let match=null; try{match=await Match.info(G);}catch(e){console.warn(e);}
@@ -142,7 +144,7 @@ const Portraits=(()=>{
   const ids=Object.keys(window.cardThumbnails).sort();
   // Short fingerprint of what the picture shows, so an unchanged card is not written again.
   async function mark(c,web){
-    const file=await Artwork.get(c.id).catch(()=>null),t=['3',web?'w':'p',c.look??'',c.j,c.id,c.n,c.o,c.g,c.p,c.q,c.t,TH(c),!!(c.lift||c.base),file?file.size+file.type:''].join('|');
+    const file=await Artwork.get(c.id).catch(()=>null),t=['3',web?'w':'p',c.look??'',c.j,c.id,c.n,c.o,c.g,c.p,c.q,c.t,TH(c),!!(c.lift||c.base),file?file.size+file.type:'',Mark.stamp(c.id)].join('|');
     let h=5381,k=52711;for(let i=0;i<t.length;i++){h=h*33^t.charCodeAt(i);k=k*31^t.charCodeAt(i);}
     return (h>>>0).toString(36)+(k>>>0).toString(36);
   }
@@ -164,7 +166,7 @@ const Portraits=(()=>{
           let sig=await mark(c,true);
           if(I.have[id]!==sig||GameArt.style()!=='web'){
             const web=await GameArt.online(c);if(!web)sig=await mark(c);
-            if(I.have[id]!==sig)await api(`portrait?id=${id}&sig=${sig}`,await encode(await GameArt.paint(c,512,web)));
+            if(I.have[id]!==sig)await api(`portrait?id=${id}&sig=${sig}`,await encode(await skinned(await GameArt.paint(c,512,web),c.id)));
           }
           taken.add(id);done.set(key,id);c.portrait=id;break;
         }catch(e){failed=e.message;}

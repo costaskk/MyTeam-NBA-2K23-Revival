@@ -25,6 +25,14 @@ NBA 2K23's servers closed on 31 December 2024, which removed MyTEAM. The owner (
 | Head coaches | 103 coaches, eight systems, bonuses by gem. Applied in the launcher and written into the ratings |
 | Batch add | Rebuild page: filter, then "Add all matching cards" |
 
+## Added 25 December 2026: ball drop, grading box, marks on cards (v1.12.0)
+- **`app/board.js`** (`Pach`): the nine boards (`build(size, layout)`), the ball's physics (`drop`, 120 steps a second, result fixed by release point and wheel angles), the lamps, and the pictures. No page code in it, so Node can load it. **After any change to physics or layouts run `node tools/pachinko.js` and copy its table to `Pach.ODDS`**, which picks the best pocket and is shown on the page.
+- **`app/rooftop.js`** (`Roof`): `drop()` works out, pays and saves one ball before it is shown, `play()` only shows it. Lamps are in `S.roof.lamps`, new every season. Prizes come from `Rot.pach(board)` in `app/rotation.js`.
+- **Sounds of the game**: `Snd.play('game/<name>', { alt })` asks `GET /api/gamesound?n=<name>`, which reads `myteam-<name>_01.RESA` out of `myteam_audio.iff`. Nothing is copied to disk. `alt` is the bundled sound for the website or without the game. Their loudness is in `GAIN` in rooftop.js.
+- **`app/unbox.js`** (`Unbox`): the box, sleeves and slabs of a graded order. Grades are saved before it opens.
+- **`app/marks.js`** (`Mark`): what each copy is. `S.mk[id]` has a word per copy (`b` bought, `n` not for auction, `h` Holo, then the grade), the kept copy first. `add(c, 'n')` is a reward and rolls for a Holo itself, packs pass 1 as third argument because they rolled already. The online profile counts copies only, `Mark.merge` keeps the marks right around it. Foil and stickers are made by `tools/art/marks.py`.
+- On record: the stickers, their place, their three versions (Single Player Only is not used here), Holos from packs and rewards, the layout of the box and the row, the words for 7 and 8. Ours: all chances, prices, worth, the other words, what wheels and cup do. Two videos the owner sent could only be seen as still pictures.
+
 ## Added 25 December 2026: modes, wheel, Badge Lab, new Play page (v1.11.0)
 Tested in a browser with a pretend launcher. Not yet seen in a real game.
 - **`More`** (in `app/app.js`): a mode in its own file registers `More[key] = { n, color, page, size, ql, lv, setup, team, line, block, finish, after, fin, sub, strip }`. `setup`, `preview`, `gameJob`, `ingame`, `finish`, `levelOf`, `qlOf`, `Match` and `ruleStrip` ask it first. `G.raw` is my squad before `onFloor`. `record()` keeps stats only for owned cards.

@@ -226,11 +226,22 @@ Revival sets difficulty and quarter length in NBA 2K23 before every game.
 
 **Triple Threat's ladder** starts again every season and ends at 250 wins. The steps grow from one win to fifty. Eight ladders take turns, one for each season of NBA 2K23, with that season's packs. Lamar Odom, Chris Kaman, Jerry Lucas and Elton Brand wait at 250 wins as they did in 2K23; the other last players and the steps between are Revival's own.
 
-**Prizes change.** Clutch Time, Limited, Unlimited and Draft change them with the season, the Rooftop boards, the wheel and the Weekend League every week, Flash Challenges every six hours.
+**Prizes change.** Clutch Time, Limited, Unlimited and Draft change them with the season, the wheel and the Weekend League every week, the pockets of the ball drop every day, its wheels every Monday and its layout every season, Flash Challenges every six hours.
 
 **Agendas** arrive with something new: a themed one every Monday, and one with every pack that goes on sale, for as long as the pack stays. Finish all goals for the last prize. What you finished but did not collect is paid when an agenda ends.
 
-**Card grading** (Collection → Grading): send 1, 3 or 10 cards in for MT. They come back in a case after one to three games with a grade from 7 to 10. Graded cards in the lineup raise the MT of a game by the amounts players recorded in NBA 2K23. Prices, chances and waiting times are Revival settings.
+**Card grading** (Collection → Grading): send 1, 3 or 10 cards in for MT. They come back in a box after one to three games. Tear it open, then hold a sleeve to scratch off its grade from 7 to 10. Graded cards in the lineup raise the MT of a game by the amounts players recorded in NBA 2K23. The words Good (7.0) and Excellent (8.0) are the original ones. The other words, prices, chances and waiting times are Revival settings.
+
+**What a card is.** Every copy knows it, and you can filter the Collection by it:
+
+| Mark | Meaning |
+| --- | --- |
+| Holo | A player with a holographic finish, from packs and rewards. 2% each, a Revival setting, as 2K never published its own. Worth more in the Marketplace and the auctions. |
+| Slab | A graded card with its grade on the label. |
+| Original Owner sticker | You were the first to own it. Cards you had before v1.12.0 count as well. |
+| Crossed out gavel | From a reward, tokens or a free pack. It cannot be auctioned. |
+
+**The ball drop.** Every Rooftop win gives a ball. Aim the chute, let go, and the ball finds its own way through pins, bars, crosses and wheels. Every touch lights a window of a wheel, and a wheel with all windows lit pays the prize in its middle. The gold cup pays and sends the ball back to the top. The first layout, the look and the sounds follow the original. The prize lists, the later layouts and what wheels and cup do are Revival's own. `node tools/pachinko.js` measures the chances the page shows.
 
 **The wheel** gives one spin for every Clutch Time win and one for the daily login. Its odds are on the screen. The golden field is the Takeover captain of the week.
 

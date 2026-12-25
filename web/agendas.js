@@ -30,12 +30,17 @@ const Drop = (() => {
     { t: 'Win 2 Limited games', g: 2, f: x => +(x.win && x.k === 'lim'), go: 'lim' },
     { t: 'Win 2 Draft games', g: 2, f: x => +(x.win && x.k === 'draft'), go: 'draft' }
   ];
+  // New ones join from the week of 4 January 2027 on: a week that has begun keeps its goals, as progress goes by their place.
+  const MODES2 = [...MODES,
+    { t: 'Win 2 games with 3 graded cards in your lineup', g: 2, f: x => +(x.win && x.me.filter(c => Grade.of(c.id)).length > 2), go: 'grade' },
+    { t: 'Win 3 games with 5 Original Owner cards in your lineup', g: 3, f: x => +(x.win && x.me.filter(c => Mark.first(c.id)).length > 4), go: 'lineup' }
+  ];
   const team = (w, n, k) => ({ t: `Win ${n} game${n > 1 ? 's' : ''} with ${k > 1 ? `${k} ${w.all}` : w.a} in your lineup`, g: n, f: x => +(x.win && x.me.filter(w.f).length >= k), go: 'lineup' });
   const PAYW = [{ tok: 8 }, { mt: 2500 }, { pick: 1 }, { item: 1 }, { tok: 12 }, { spin: 1 }, { mt: 4000 }, { pack: 1 }], PAYP = [{ mt: 1000 }, { tok: 6 }, { pick: 1 }, { item: 2 }, { tok: 10 }];
   const named = (r, n) => typeof r.item === 'number' ? { item: Rot.badge(r.item, n) } : r, memo = {};
   function week(w) {
     const n = w - LS0, i = modn(n, WEEKS.length), T = WEEKS[i].slice(); if (!T[4]) { const D = Dom.DIV[modn(Math.floor(n / WEEKS.length), 6)], N = `${D[0]} Division players`; T[0] = `${D[0]} Division Week`; T[1] = D[2].map(t => TEAMS[t]).join(', ') + '.'; T[4] = W(c => D[2].includes(Take.teamOf(c)), `${an(D[0])} ${D[0]} Division player`, N); }
-    const q = T[4], reb = T[0] === 'Big Man Week' || T[0] !== 'Point Guard Week' && n % 2, M = pickBy(w * 97 + 5, MODES, 3), G = [sum(q, 'pts', 150), sum(q, reb ? 'reb' : 'ast', reb ? 60 : 45), game(q, { pts: 25 }), M[0], team(q, 3, 5), M[1], dbl(q, 2), M[2]];
+    const q = T[4], reb = T[0] === 'Big Man Week' || T[0] !== 'Point Guard Week' && n % 2, M = pickBy(w * 97 + 5, n < 3 ? MODES : MODES2, 3), G = [sum(q, 'pts', 150), sum(q, reb ? 'reb' : 'ast', reb ? 60 : 45), game(q, { pts: 25 }), M[0], team(q, 3, 5), M[1], dbl(q, 2), M[2]];
     return { key: 'w' + w, kind: 'w', n: T[0], d: T[1], c: T[2], bg: T[3], who: q, jobs: G.map((x, k) => ({ ...x, r: named(PAYW[k], w * 9 + k), xp: 200 })), last: { promo: 1, tok: 40, item: Rot.badge(3, w + 77) } };
   }
   function pack(id) {

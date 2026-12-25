@@ -5,17 +5,23 @@
 // ---------- sound ----------
 const Snd = {
   buf: {}, ctx: null, vol: () => S && S.snd !== undefined ? S.snd : .6,
-  load(n) { return this.buf[n] || (this.buf[n] = fetch(`look/snd/${n}.ogg`).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => this.on().decodeAudioData(b)).catch(() => null)); },
+  load(n) { return this.buf[n] || (this.buf[n] = n.startsWith('game/') ? this.live(n.slice(5)) : fetch(`look/snd/${n}.ogg`).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => this.on().decodeAudioData(b)).catch(() => null)); },
+  // "game/name": a sound of the installed NBA 2K23, read through the launcher when it is needed. Without the game there is none, and play() takes its "alt".
+  async live(n) {
+    if (window.MTWeb || this.deaf > Date.now()) return null; let d; try { d = new Uint8Array(await api('gamesound?n=' + n, undefined, true)); } catch { this.deaf = Date.now() + 6e5; return null; }
+    const at = (o, last) => { for (let i = o; i < d.length - 5; i++) if (d[i] === 79 && d[i + 1] === 103 && d[i + 2] === 103 && d[i + 3] === 83 && (!last || d[i + 5] === 2)) return i; return -1; }, a = at(0), b = a < 0 ? -1 : at(a + 4, 1); if (a < 0) return null;
+    return this.on().decodeAudioData(d.slice(b > 0 && b < a + 9000 ? b : a).buffer).catch(() => null);
+  },
   // Everything goes through one limiter, so that several sounds at once never crackle.
   on() { if (!this.ctx) { const c = this.ctx = new AudioContext(), l = c.createDynamicsCompressor(); l.threshold.value = -8; l.knee.value = 6; l.ratio.value = 16; l.attack.value = .002; l.release.value = .18; this.out = c.createGain(); this.out.gain.value = .75; this.out.connect(l).connect(c.destination); } if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => { }); return this.ctx; },
   // Loads sounds ahead, so that the first one is not late.
   warm(...L) { if (this.vol()) L.forEach(n => this.load(n)); },
   // Returns a handle at once. at: start inside the sound, stop after: len seconds.
   // SNDG evens out the files. A sound that comes late starts from its beginning, or not at all; only the long ones with a picture running along jump in.
-  play(n, { at = 0, v = 1, len = 0, fade = .4, rate = 1 } = {}) {
+  play(n, { at = 0, v = 1, len = 0, fade = .4, rate = 1, alt = '' } = {}) {
     const h = { g: null, off: false, end(ms = 300) { this.off = true; if (this.g) { const t = Snd.ctx.currentTime; this.g.gain.cancelScheduledValues(t); this.g.gain.setValueAtTime(this.g.gain.value, t); this.g.gain.linearRampToValueAtTime(0, t + ms / 1000); this.s.stop(t + ms / 1000 + .05); } } };
     if (!this.vol()) return h; const asked = performance.now();
-    this.load(n).then(async b => { if (!b || h.off) return; const c = this.on(); if (c.state !== 'running') { await Promise.race([c.resume().catch(() => { }), new Promise(r => setTimeout(r, 250))]); if (c.state !== 'running' || h.off) return; }
+    this.load(n).then(b => b || !alt ? b : this.load(n = alt)).then(async b => { if (!b || h.off) return; const c = this.on(); if (c.state !== 'running') { await Promise.race([c.resume().catch(() => { }), new Promise(r => setTimeout(r, 250))]); if (c.state !== 'running' || h.off) return; }
       const late = (performance.now() - asked) / 1000, long = b.duration > 6; if (!long && late > .7) return; const s = h.s = c.createBufferSource(), g = h.g = c.createGain(), V = this.vol() * v * ((window.SNDG || {})[n] || 1); s.buffer = b; s.playbackRate.value = rate; g.gain.value = V; s.connect(g).connect(this.out); const o = at + (long && late > .15 ? Math.min(1.5, late) : 0); if (o >= b.duration) return; s.start(0, o); this.last = n; if (len) { g.gain.setValueAtTime(V, c.currentTime + Math.max(0, len - fade)); g.gain.linearRampToValueAtTime(0, c.currentTime + len); s.stop(c.currentTime + len + .05); } }); return h;
   }
 };
@@ -93,7 +99,7 @@ function packCard(x) {
 }
 let calOpen = false;
 const heldBtn = ([k, n]) => `<button class="wtb" data-a="heldopen" data-k="${k}">${wrapArt(heldArt(heldP(k)), 'xs')}<span><b>${n} ${esc(heldName(heldP(k)))}${n > 1 ? 's' : ''} earned</b>Open one</span></button>`;
-A.heldall = () => modal(`<h2>Earned packs</h2><div class="held-all">${Object.entries(S.held || {}).map(heldBtn).join('')}</div>`);
+A.heldall = () => modal(`<h2>Earned packs</h2><p>Players from earned and free packs stay with you: they cannot be auctioned.</p><div class="held-all">${Object.entries(S.held || {}).map(heldBtn).join('')}</div>`);
 V.packs = () => {
   tick0(); const L = onSale(), held = Object.entries(S.held || {}), wait = held.length || S.free || optS().length || S.daily !== today();
   const core = p => `<article class="pk core" style="--a:${COREW[p.id][0]};--b:${COREW[p.id][1]}"><div class="pkw">${wrapArt(coreP(p))}</div><div class="pkt"><h3>${p.n}</h3><p>${p.k} cards · ${p.min?(p.k===3?"2":"2–3"):"1–2"} players plus consumables${p.min ? `, at least one ${GEMS[p.min][0]} or better` : ''}</p><div class="odds" role="img" aria-label="Pack odds">${Object.entries(p.odds).map(([g, w]) => `<i style="width:${w}%;background:${GEMS[g][1]}"></i>`).join('')}</div><details class="odl"><summary>Odds per standard player</summary>${Object.entries(p.odds).reverse().map(([g, w]) => `${GEMS[g][0]} ${w}%`).join('<br>')}</details><button class="go" data-a="buy" data-k="${p.id}" ${S.mt < p.c ? 'disabled' : ''}>${fmt(p.c)} MT</button></div></article>`;
@@ -108,13 +114,13 @@ Object.assign(A, {
   pkset: e => {
     const p = pk(e.dataset.k), own = p.c.filter(c => S.own[c.id]).length, x = onSale().find(y => y.p === p), c = costs(p), F = p.theme ? ['one', 'dlx', 'b10'] : ['one', 'dlx', 'b10', 'b20'], d = dropDay(p);
     modal(`<div class="row sp"><h2>${esc(p.n)}, Season ${p.se}</h2><span class="dim">${own} of ${p.c.length} collected${x ? '' : p.theme ? ', comes back as a season pack' : `, on sale ${d === 1 ? 'tomorrow' : `in ${d} days`}`}</span></div><div class="pkf">${F.map(f => `<div>${f === 'b10' || f === 'b20' ? boxArt(p, f === 'b10' ? 10 : 20) : wrapArt(p, f)}<b>${FORM[f][0]}</b><small>${esc(FORM[f][1](p))}</small>${x && x.f.includes(f) ? `<button class="${f === 'one' ? 'go' : ''}" data-a="buyreal" data-k="${esc(p.id)}" data-f="${f}" ${S.mt < c[f] ? 'disabled' : ''}>${fmt(c[f])} MT</button>` : `<span class="dim">${fmt(c[f])} MT</span>`}</div>`).join('')}</div>
-    <div class="pko">${oddsTable(p)}<div>${packPrize(p)}<p class="dim">A pack holds five cards: one or two players, the rest shoes, badges, boosts, jerseys, courts, balls and logos. For the boxes the table shows the chance of at least one.</p></div></div><div class="cards mt">${p.c.map(c => card(c, { n: 1, cls: S.own[c.id] ? '' : 'no' })).join('')}</div>`);
+    <div class="pko">${oddsTable(p)}<div>${packPrize(p)}<p class="dim">A pack holds five cards: one or two players, the rest shoes, badges, boosts, jerseys, courts, balls and logos. For the boxes the table shows the chance of at least one.</p><p class="holo-odds"><i></i><span>Every player in it can come out as a <b>Holo</b>: ${Mark.HOLO}% each, our number, as NBA 2K23 never told its own. Cards you pull are Original Owner cards and can be auctioned.</span></p></div></div><div class="cards mt">${p.c.map(c => card(c, { n: 1, cls: S.own[c.id] ? '' : 'no' })).join('')}</div>`);
   },
   buyreal: e => {
     const p = pk(e.dataset.k), f = e.dataset.f, x = onSale().find(y => y.p === p && y.f.includes(f)), c = costs(p)[f]; if (!x) { toast('That pack has just rotated out.', 1); return go('packs'); } if (S.mt < c) return; S.mt -= c; $('#modal').hidden = true; const P = Object.assign({ again: e }, p);
     if (f === 'opt') { num('pack'); save(); hud(); return Show.option(P, pickBy(rnd(1e9), p.c.length > 3 ? p.c.slice(0, Math.max(3, Math.ceil(p.c.length * .6))) : p.c, 3)); }
-    if (f === 'one' || f === 'dlx') { num('pack'); return openPack(P, ripReal(p, f === 'dlx'), { pack: 1 }); }
-    const n = f === 'b10' ? 10 : 20, all = []; for (let i = 0; i < n; i++) all.push(...ripReal(p)); const half = p.c.slice(0, Math.ceil(p.c.length / 2)), top = f === 'b20' ? half[rnd(half.length)] : drawFrom(p); num('pack', n); openPack(P, all.concat(top), { box: n, top });
+    if (f === 'one' || f === 'dlx') { num('pack'); return openPack(P, ripReal(p, f === 'dlx'), { pack: 1, market: 1 }); }
+    const n = f === 'b10' ? 10 : 20, all = []; for (let i = 0; i < n; i++) all.push(...ripReal(p)); const half = p.c.slice(0, Math.ceil(p.c.length / 2)), top = f === 'b20' ? half[rnd(half.length)] : drawFrom(p); num('pack', n); openPack(P, all.concat(top), { box: n, top, market: 1 });
   }
 });
 
@@ -168,9 +174,16 @@ const Show = {
   face(c, i, big) { const q = gq(c); return `<div class="fc ${isTop(c) ? 'top g-' + q : ''} ${big ? 'bigc' : ''}" data-i="${i}" tabindex="0" role="button" aria-label="Reveal card ${i + 1}" style="--c:${GEMS[q][1]};--d:${i * 70}ms"><div class="in"><div class="bk"></div><div class="ft"></div></div></div>`; },
   // Turns one face-down card over. Top cards play their cutscene first.
   async turn(e, c, isNew, quick) {
-    if (e.dataset.on) return; e.dataset.on = 1; const q = gq(c), r = () => { const b = e.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; };
-    if (isTop(c) && !quick && (S.cut || 'full') !== 'off') { this.busy = true; await this.cut(c, isNew); this.busy = false; } else if (!quick) this.play(isTop(c) ? `pack-player-reveal-${{ pink: 'pink-diamond', opal: 'galaxy-opal', dark: 'dark-matter' }[q] || q}-hide` : ['gold', 'emerald', 'sapphire', 'ruby'].includes(q) ? `pack-player-flip-${q}` : 'pack-flip-card-generic', { v: .8 });
-    e.querySelector('.ft').innerHTML = c.item ? Gear.face(c) + (c.look && isNew ? '<em class="nw">New</em>' : '') : card(c, { a: 'nop' }) + (isNew ? '<em class="nw">New</em>' : ''); if(!c.item)wantArt([c]); e.classList.add('on'); e.classList.remove('top'); if (!quick || isTop(c)) { const [x, y] = r(); setTimeout(() => Fx.burst(x, y, pal(q), quick ? 14 : GO.indexOf(q) > 4 ? 46 : 20, { v: 420, s: 7, k: 1 }), 180); }
+    if (e.dataset.on) return; e.dataset.on = 1; const mk = this.mk?.[+e.dataset.i] || '', foil = /h/.test(mk), q = gq(c), r = () => { const b = e.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; };
+    if (isTop(c) && !quick && (S.cut || 'full') !== 'off') { this.busy = true; await this.cut(c, isNew, '', mk); this.busy = false; } else if (!quick) this.play(isTop(c) ? `pack-player-reveal-${{ pink: 'pink-diamond', opal: 'galaxy-opal', dark: 'dark-matter' }[q] || q}-hide` : ['gold', 'emerald', 'sapphire', 'ruby'].includes(q) ? `pack-player-flip-${q}` : 'pack-flip-card-generic', { v: .8 });
+    e.querySelector('.ft').innerHTML = c.item ? Gear.face(c) + (c.look && isNew ? '<em class="nw">New</em>' : '') : card(c, { a: 'nop', mk }) + (isNew ? '<em class="nw">New</em>' : ''); if(!c.item)wantArt([c]); e.classList.add('on'); if (foil) e.classList.add('hol'); e.classList.remove('top'); if (!quick || isTop(c)) { const [x, y] = r(); setTimeout(() => Fx.burst(x, y, pal(q), quick ? 14 : GO.indexOf(q) > 4 ? 46 : 20, { v: 420, s: 7, k: 1 }), 180); }
+    if (foil && !quick) { this.busy = true; if (!calm()) await nap(420); await this.holo(c, mk); this.busy = false; }
+  },
+  // A Holo gets a moment of its own.
+  holo(c, mk) {
+    const d = document.createElement('div'); d.className = 'hmo'; d.innerHTML = `<div class="hmo-c">${card(c, { a: 'nop', cls: 'big', mk })}</div><h1>Holo</h1><p>${c.o} ${esc(c.n)}. One in ${Math.round(100 / Mark.HOLO)} players from packs and rewards comes out like this.</p><button class="skp" data-pad="o">Continue</button>`; this.el.append(d); wantArt([c]);
+    const s = this.play('universal-reward', { v: .7 }), P = ['#ff7ad0', '#7fe8ff', '#ffe98a', '#b69cff', '#ffffff']; this.flash('#ffb8f0'); [0, 260, 620].forEach((t, i) => setTimeout(() => d.isConnected && Fx.burst(innerWidth / 2, innerHeight * .42, P, 90, { v: 700 + i * 260, k: 2, s: 11, l: 1.7 }), t));
+    return new Promise(done => { let out = false; const end = this.skip = () => { if (out) return; out = true; s.end(300); d.classList.add('bye'); setTimeout(() => d.remove(), 300); this.skip = null; if (this.rearm) this.rearm(); done(); }; d.addEventListener('click', e => { e.stopPropagation(); end(); }); });
   },
   async cards(p, cards, news, o) {
     const n = cards.length, box = n > 10; this.theme(p); const idx = cards.map((_, i) => i), top = box ? idx.filter(i => isTop(cards[i])) : idx, low = box ? idx.filter(i => !isTop(cards[i])) : [];
@@ -187,27 +200,27 @@ const Show = {
   },
   sum(p, cards, news) {
     const players=cards.filter(c=>!c.item), items=cards.length-players.length; if(!players.length)return `<span><b>${items} cards added to your locker.</b></span><button class="go" data-k="done" data-pad="o">Done</button>`; const b = players.sort((a, c) => c.o - a.o || sum(c) - sum(a))[0], dup = cards.filter((c, i) => !news[i]), a = p.again, can = a && S.mt >= costs(p)[a.dataset.f] && a.dataset.f !== 'opt';
-    return `<span><b>Best pull: ${b.o} ${esc(b.n)}, ${GEMS[b.g][0]}.</b> <span class="dim">${news.filter((x, i) => x && !cards[i].item).length} new players · ${items} other cards.</span></span><span class="row">${dup.length ? `<span class="dim">${dup.length} you already have: you choose which copy to keep next.</span>` : ''}${can ? `<button data-k="more" data-pad="s">Open another, ${fmt(costs(p)[a.dataset.f])} MT</button>` : ''}<button class="go" data-k="done" data-pad="o">Done</button></span>`;
+    return `<span><b>Best pull: ${b.o} ${esc(b.n)}, ${GEMS[b.g][0]}.</b> <span class="dim">${news.filter((x, i) => x && !cards[i].item).length} new players · ${items} other cards.${(k => k ? ` ${k} Holo${k > 1 ? 's' : ''}!` : '')(cards.filter((c, i) => /h/.test(this.mk?.[i] || '')).length)}</span></span><span class="row">${dup.length ? `<span class="dim">${dup.length} you already have: you choose which copy to keep next.</span>` : ''}${can ? `<button data-k="more" data-pad="s">Open another, ${fmt(costs(p)[a.dataset.f])} MT</button>` : ''}<button class="go" data-k="done" data-pad="o">Done</button></span>`;
   },
   bind(p, cards, done) {
     const u = this.ui, b = k => u.querySelector(`[data-k=${k}]`); b('done').onclick = () => done(); b('done').focus();
     if (b('more')) b('more').onclick = () => { done('more'); };
   },
   async run(p, cards, o = {}) {
-    if (this.on) return; this.on = true; const seen = {}; this.news = cards.map(c => { if(c.look){const h=Looks.has(c.look,c.id)||seen[c.key];seen[c.key]=1;return !h;} if(c.item)return true; const had = (S.own[c.id] || 0) > 0 || seen[c.id]; seen[c.id] = 1; return !had; }); cards.forEach(c=>c.item?Gear.collect(c):add(c)); save(); hud(); let r; this.up();
+    if (this.on) return; this.on = true; const seen = {}; this.news = cards.map(c => { if(c.look){const h=Looks.has(c.look,c.id)||seen[c.key];seen[c.key]=1;return !h;} if(c.item)return true; const had = (S.own[c.id] || 0) > 0 || seen[c.id]; seen[c.id] = 1; return !had; }); this.mk = cards.map(c => Mark.pull(c, o.market)); cards.forEach((c, i) => c.item ? Gear.collect(c) : add(c, this.mk[i], 1)); const foil = this.mk.filter(m => /h/.test(m)).length; if (foil) num('holo', foil); save(); hud(); let r; this.up();
     try { if (o.box) await this.box(p, o.box, o.top); else if (o.pack) await this.pack(p); r = await this.cards(p, cards, this.news, o); } finally { this.on = false; this.next = null; this.down(); go(view); }
     Keep.check(() => { if (r === 'more') A.buyreal(p.again); });
   },
   async option(p, three) {
-    this.on = true; this.up(); try {
+    this.on = true; this.mk = three.map(c => Mark.pull(c, true)); this.up(); try {
       await this.pack(p); this.theme(p); this.st.innerHTML = `<div class="hand">${three.map((c, i) => this.face(c, i, 1)).join('')}</div>`; this.play('option-pack-open-show', { len: 4 }); await nap(700); for (const e of this.st.querySelectorAll('.fc')) { const c = three[+e.dataset.i]; await this.turn(e, c, !S.own[c.id], 1); this.play('pack-flip-card-generic'); await nap(380); }
       this.st.querySelectorAll('.fc').forEach(e => e.classList.add('selectable'));
-      this.ui.innerHTML = '<b>Choose the card you want to keep.</b>'; const c = await new Promise(r => { const f = e => { const x = e.target.closest('.fc'); if (x) { this.click = null; r(three[+x.dataset.i]); } }; this.click = f; this.rearm = () => { this.click = f; }; }); this.play('option-pack-card-redemption'); const isNew = !S.own[c.id]; add(c); save(); this.ui.innerHTML = ''; if (isTop(c) && (S.cut || 'full') !== 'off') await this.cut(c, isNew); toast(`${c.o} ${c.n} added to your collection.`);
+      this.ui.innerHTML = '<b>Choose the card you want to keep.</b>'; const c = await new Promise(r => { const f = e => { const x = e.target.closest('.fc'); if (x) { this.click = null; r(three[+x.dataset.i]); } }; this.click = f; this.rearm = () => { this.click = f; }; }); this.play('option-pack-card-redemption'); const isNew = !S.own[c.id], mk = this.mk[three.indexOf(c)]; add(c, mk); if (/h/.test(mk)) num('holo'); save(); this.ui.innerHTML = ''; if (isTop(c) && (S.cut || 'full') !== 'off') await this.cut(c, isNew, '', mk); toast(`${c.o} ${c.n} added to your collection.`);
     } finally { this.on = false; this.down(); go(view); }
   },
   // ---------- cutscene ----------
   // Runs along the game's own reveal sound: a hit, hints that build up for ten seconds, silence, then the card.
-  cut(c, isNew, title) {
+  cut(c, isNew, title, mk) {
     const q = CUTS.includes(gq(c)) ? gq(c) : 'amethyst', full = (S.cut || 'full') === 'full' && !calm(), from = full ? 0 : 7.35, HIT = 9.95, B = CUTBG[q], P = pal(q), X = innerWidth / 2, Y = innerHeight / 2, best = SHOW.map(i => [c.a[i], ATT[i]]).sort((a, b) => b[0] - a[0]).slice(0, 5), d = document.createElement('div');
     d.className = `cut g-${q}`; d.style.setProperty('--c', GEMS[q][1]); d.innerHTML = `<div class="c1" style="background-image:url(look/fx/${B[0]}.webp)"></div><div class="c2" style="background-image:url(look/fx/${B[1]}.webp)"></div><div class="c3"></div><div class="c4"></div><div class="crt"></div><div class="vig"></div>${Studio.jumbo(c, TH(c))}<div class="crk"></div><div class="rv"></div><button class="skp" data-pad="o">Skip</button>`; this.el.append(d);
     const clu = d.querySelector('.clu'), say = (h, k = '') => { clu.innerHTML = `<div class="${k}">${h}</div>`; }, snd = this.play(`pack-player-reveal-${{ pink: 'pink-diamond', opal: 'galaxy-opal', dark: 'dark-matter' }[q] || q}-show`, { at: from }), nm = c.n.indexOf(' ');
@@ -215,7 +228,7 @@ const Show = {
       const T = []; let t0 = performance.now() - from * 1000, out = false, shown = false, raf = 0; const at = (s, f) => T.push([s, f]), kick = () => { d.classList.remove('kick'); void d.offsetWidth; d.classList.add('kick'); };
       const show = () => {
         if (shown) return; shown = true; d.classList.add('open'); clu.innerHTML = ''; this.flash(P[0]); kick();
-        d.querySelector('.rv').innerHTML = `<div class="rvn"><small>${title ? esc(title) : GEMS[c.g][0]}</small><span>${esc(nm < 0 ? '' : c.n.slice(0, nm))}</span><b style="font-size:min(${(52 / Math.max(8, c.n.length - nm - 1)).toFixed(1)}vw,96px)">${esc(c.n.slice(nm + 1))}</b><p>${esc(TH(c))}${isNew === undefined ? '' : isNew ? ', new in your collection' : ', you had this one'}</p></div><div class="rvc">${card(c, { a: 'nop', cls: 'big' })}</div><div class="rvs">${best.map(([v, n], i) => `<div style="--i:${i}"><span>${n}</span><b>${v}</b><i style="--v:${v}%"></i></div>`).join('')}</div>`; d.querySelector('.skp').textContent = 'Continue'; wantArt([c]);
+        d.querySelector('.rv').innerHTML = `<div class="rvn"><small>${title ? esc(title) : GEMS[c.g][0]}</small><span>${esc(nm < 0 ? '' : c.n.slice(0, nm))}</span><b style="font-size:min(${(52 / Math.max(8, c.n.length - nm - 1)).toFixed(1)}vw,96px)">${esc(c.n.slice(nm + 1))}</b><p>${esc(TH(c))}${isNew === undefined ? '' : isNew ? ', new in your collection' : ', you had this one'}</p></div><div class="rvc">${card(c, { a: 'nop', cls: 'big', mk })}</div><div class="rvs">${best.map(([v, n], i) => `<div style="--i:${i}"><span>${n}</span><b>${v}</b><i style="--v:${v}%"></i></div>`).join('')}</div>`; d.querySelector('.skp').textContent = 'Continue'; wantArt([c]);
         Fx.burst(X, Y, P, 190, { v: 1300, k: 2, s: 15, l: 1.9, dr: 1.2 }); if (q === 'dark') this.shatter(d); if (c.o >= 99 || q === 'opal') [0, 1, 2, 3, 4].forEach(i => setTimeout(() => !out && Fx.burst(innerWidth * (.14 + .72 * Math.random()), innerHeight * (.15 + .3 * Math.random()), P, 60, { v: 520, s: 7, l: 1.6, g: 180 }), 500 + i * 520));
       };
       const end = () => { if (out) return; out = true; cancelAnimationFrame(raf); snd.end(350); this.play(`pack-player-reveal-${{ pink: 'pink-diamond', opal: 'galaxy-opal', dark: 'dark-matter' }[q] || q}-hide`, { v: .6 }); d.classList.add('bye'); setTimeout(() => d.remove(), 320); this.skip = null; if (this.rearm) this.rearm(); done(); };

@@ -271,7 +271,7 @@ const Missions = (() => {
       (book().bonus||={})[id]=1;
       if(id!=='K2362904')book().endChoice=id;
       const nw=!has(id);
-      add(BY[id]);save();go('missions');
+      add(BY[id],'n');save();go('missions');
       Rw.show([{k:'card',n:1,c:BY[id],nw}],{title:BY[id].n,sub:'Reward copy · Non-auctionable'});
     });
   };
@@ -287,11 +287,11 @@ const Missions = (() => {
     grant(id);
   };
   // For Collect: takes a reward whose goal is met, without its own show.
-  function take(id){if(!status(id,counts()).ready)return false;book().claimed[id]=1;add(BY[id]);return true;}
+  function take(id){if(!status(id,counts()).ready)return false;book().claimed[id]=1;add(BY[id],'n');return true;}
   function grant(id){
     const t=status(id,counts());
     if(t.r.kind==='takeover')progress()[id]=1;
-    book().claimed[id]=1;add(BY[id]);save();go(view);
+    book().claimed[id]=1;add(BY[id],'n');save();go(view);
     if(t.r.kind==='collect'&&t.r.ids.length>1)return Collect.show([id],t.r.ids);
     Rw.show([{k:'card',n:1,c:BY[id],nw:true}],{title:BY[id].n,sub:t.r.group+' · Added to collection'});
   };

@@ -78,15 +78,16 @@ const CourtUI = (() => {
       if (key === 'dupes') {
         let amount = 0, count = 0;
         for (const [id,n] of Object.entries(S.own)) if (n > 1 && BY[id]) {
-          amount += (n - 1) * Math.round(price(BY[id]) * QS); count += n - 1;
+          const k = Mark.read(id).slice(1).filter(m => !Mark.special(m)).length;   // Holo and graded copies stay
+          amount += k * Math.round(price(BY[id]) * QS); count += k;
         }
         if (!count) return toast('No duplicates to sell.');
-        return review('Sell all duplicates?', count + ' extra copies will leave your collection.', amount, 'Sell duplicates', run);
+        return review('Sell all duplicates?', count + ' extra copies will leave your collection. Holo and graded ones stay.', amount, 'Sell duplicates', run);
       }
       if (key === 'quick' || key === 'cloudQuickSell') {
         const c = BY[d.id];
         if (!c || !S.own[c.id]) return;
-        return review('Quick sell this card?', c.o + ' OVR · ' + c.n + ' · ' + (S.own[c.id] === 1 ? 'Last copy' : S.own[c.id] + ' owned'), Math.round(price(c)*QS), 'Sell one copy', run);
+        return review('Quick sell this card?', c.o + ' OVR · ' + c.n + ' · ' + (S.own[c.id] === 1 ? 'Last copy' : S.own[c.id] + ' owned') + (m => (/h/.test(m) ? ' · This copy is a Holo' : '') + (Mark.gradeOf(m) ? ` · Graded ${Mark.gradeOf(m)}` : ''))(Mark.at(c.id, Mark.spare(c.id))), Math.round(price(c)*QS), 'Sell one copy', run);
       }
       if (key === 'buyreal' || key === 'buy') {
         const promo = key === 'buyreal', p = promo ? pk(d.k) : PACKS.find(x => x.id === d.k);
@@ -96,7 +97,7 @@ const CourtUI = (() => {
       const l = key === 'bid' ? S.market.L[+d.i] : {id:d.card,p:+d.cost};
       if (!l || !BY[l.id]) return;
       const c = BY[l.id];
-      return review('Buy this card?', c.o + ' OVR · ' + c.n + ' · ' + TH(c), -l.p, 'Buy now', () => {
+      return review('Buy this card?', c.o + ' OVR · ' + c.n + ' · ' + TH(c) + (/h/.test(l.m || '') ? ' · Holo' : '') + (Mark.gradeOf(l.m || '') ? ' · Graded ' + Mark.gradeOf(l.m) : ''), -l.p, 'Buy now', () => {
         if (key === 'bid' && S.market.L[+d.i] !== l) return toast('The market changed. Select the card again.',1);
         run();
       });

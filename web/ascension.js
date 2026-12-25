@@ -77,7 +77,7 @@ const Asc = {
     else if (x.k === 'x') { s.x = Math.min(6, s.x * x.n); s.p++; r.say = `x${x.n} multiplier and a free pick`; }
     else if (x.k === 'foul') { s.f = (s.f || 0) + 1; r.say = 'Foul'; if (s.f >= FOULS) { s.f = 0; s.x = 1; r.out = true; r.say = 'Sixth foul'; } }
     else if (x.k === 'up') { s.lv++; s.p++; s.b = null; s.op = []; r.say = `Ascended to level ${s.lv + 1}, with a free pick`; }
-    else if (x.k === 'top') { const g = r.grand = ascGrand(); r.nw = !S.own[g.id]; add(g); S.tok += 100; payPrize({ pack: 3 }); (s.won = s.won || []).push(g.id); s.n++; s.lv = 0; s.b = null; s.op = []; s.x = 1; s.f = 0; r.say = `Grand prize: ${g.o} ${g.n}`; }
+    else if (x.k === 'top') { const g = r.grand = ascGrand(); r.nw = !S.own[g.id]; add(g, 'n'); S.tok += 100; payPrize({ pack: 3 }); (s.won = s.won || []).push(g.id); s.n++; s.lv = 0; s.b = null; s.op = []; s.x = 1; s.f = 0; r.say = `Grand prize: ${g.o} ${g.n}`; }
     if (x.a) r.say += ', +1 pick'; save(); return r;
   },
   async pick(f) {
