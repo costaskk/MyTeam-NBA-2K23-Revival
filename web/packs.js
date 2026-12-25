@@ -12,11 +12,11 @@ const Snd = {
   warm(...L) { if (this.vol()) L.forEach(n => this.load(n)); },
   // Returns a handle at once. at: start inside the sound, stop after: len seconds.
   // SNDG evens out the files. A sound that comes late starts from its beginning, or not at all; only the long ones with a picture running along jump in.
-  play(n, { at = 0, v = 1, len = 0, fade = .4 } = {}) {
+  play(n, { at = 0, v = 1, len = 0, fade = .4, rate = 1 } = {}) {
     const h = { g: null, off: false, end(ms = 300) { this.off = true; if (this.g) { const t = Snd.ctx.currentTime; this.g.gain.cancelScheduledValues(t); this.g.gain.setValueAtTime(this.g.gain.value, t); this.g.gain.linearRampToValueAtTime(0, t + ms / 1000); this.s.stop(t + ms / 1000 + .05); } } };
     if (!this.vol()) return h; const asked = performance.now();
     this.load(n).then(async b => { if (!b || h.off) return; const c = this.on(); if (c.state !== 'running') { await Promise.race([c.resume().catch(() => { }), new Promise(r => setTimeout(r, 250))]); if (c.state !== 'running' || h.off) return; }
-      const late = (performance.now() - asked) / 1000, long = b.duration > 6; if (!long && late > .7) return; const s = h.s = c.createBufferSource(), g = h.g = c.createGain(), V = this.vol() * v * ((window.SNDG || {})[n] || 1); s.buffer = b; g.gain.value = V; s.connect(g).connect(this.out); const o = at + (long && late > .15 ? Math.min(1.5, late) : 0); if (o >= b.duration) return; s.start(0, o); this.last = n; if (len) { g.gain.setValueAtTime(V, c.currentTime + Math.max(0, len - fade)); g.gain.linearRampToValueAtTime(0, c.currentTime + len); s.stop(c.currentTime + len + .05); } }); return h;
+      const late = (performance.now() - asked) / 1000, long = b.duration > 6; if (!long && late > .7) return; const s = h.s = c.createBufferSource(), g = h.g = c.createGain(), V = this.vol() * v * ((window.SNDG || {})[n] || 1); s.buffer = b; s.playbackRate.value = rate; g.gain.value = V; s.connect(g).connect(this.out); const o = at + (long && late > .15 ? Math.min(1.5, late) : 0); if (o >= b.duration) return; s.start(0, o); this.last = n; if (len) { g.gain.setValueAtTime(V, c.currentTime + Math.max(0, len - fade)); g.gain.linearRampToValueAtTime(0, c.currentTime + len); s.stop(c.currentTime + len + .05); } }); return h;
   }
 };
 
@@ -89,7 +89,7 @@ const pk = id => realPacks().find(p => p.id === id);
 function packCard(x) {
   const p = x.p, c = costs(p), own = p.c.filter(y => S.own[y.id]).length;
   return `<article class="pk" style="--a:${p.w[0]};--b:${p.w[1]}"><div class="pkw">${wrapArt(p)}${x.f.includes('b10') ? boxArt(p, 10, 'mini') : ''}${x.f.includes('b20') ? boxArt(p, 20, 'mini') : ''}</div><div class="pkt"><div class="row"><span class="live ${x.fresh ? 'new' : ''}">${x.tag}</span>${clock(x.end)}</div><h2>${esc(p.n)}</h2><p>Season ${p.se}, ${p.c.length} cards, ${p.c[p.c.length - 1].o === p.c[0].o ? p.c[0].o : `${p.c[p.c.length - 1].o} to ${p.c[0].o}`} overall. You own ${own}.</p>
-  <div class="pkb">${x.f.map(f => `<button class="${f === 'one' || f === 'opt' ? 'go' : ''}" data-a="buyreal" data-k="${esc(p.id)}" data-f="${f}" ${S.mt < c[f] ? 'disabled' : ''} title="${esc(FORM[f][1](p))}"><b>${FORM[f][0]}</b><span>${fmt(c[f])} MT</span></button>`).join('')}</div>${packPrize(p)}<button class="lnk" data-a="pkset" data-k="${esc(p.id)}">Odds and all ${p.c.length} cards</button></div></article>`;
+  <div class="pkb">${x.f.map(f => `<button class="${f === 'one' || f === 'opt' ? 'go' : ''}" data-a="buyreal" data-k="${esc(p.id)}" data-f="${f}" ${S.mt < c[f] ? 'disabled' : ''} title="${esc(FORM[f][1](p))}"><b>${FORM[f][0]}</b><span>${fmt(c[f])} MT</span></button>`).join('')}</div>${packPrize(p)}${Drop.chip(p)}<button class="lnk" data-a="pkset" data-k="${esc(p.id)}">Odds and all ${p.c.length} cards</button></div></article>`;
 }
 let calOpen = false;
 const heldBtn = ([k, n]) => `<button class="wtb" data-a="heldopen" data-k="${k}">${wrapArt(heldArt(heldP(k)), 'xs')}<span><b>${n} ${esc(heldName(heldP(k)))}${n > 1 ? 's' : ''} earned</b>Open one</span></button>`;
@@ -135,7 +135,7 @@ const CUTBG = { amethyst: ['gem_amethyst', 'tx_gem'], diamond: ['gem_diamond', '
 const Show = {
   el: null, busy: false, click: null,
   up() {
-    if (!this.el) { const d = document.createElement('div'); d.id = 'show'; d.innerHTML = '<div class="sbg"></div><div class="sst"></div><canvas></canvas><div class="sui"></div>'; document.body.append(d); this.el = d; Fx.c = d.querySelector('canvas'); Fx.x = Fx.c.getContext('2d'); addEventListener('resize', () => Fx.size()); d.addEventListener('click', e => { if (e.target.closest('.sui')) return; if (this.click) this.click(e); }); d.addEventListener('pointermove', e => { d.style.setProperty('--mx', (e.clientX / innerWidth - .5).toFixed(3)); d.style.setProperty('--my', (e.clientY / innerHeight - .5).toFixed(3)); }); }
+    if (!this.el) { const d = document.createElement('div'); d.id = 'show'; d.innerHTML = '<div class="sbg"></div><div class="sst"></div><canvas></canvas><div class="sui"></div>'; document.body.append(d); this.el = d; Fx.c = d.querySelector('canvas'); Fx.x = Fx.c.getContext('2d'); addEventListener('resize', () => Fx.size()); d.addEventListener('click', e => { if (!e.target.isConnected || e.target.closest('.sui')) return; if (this.click) this.click(e); }); d.addEventListener('pointermove', e => { d.style.setProperty('--mx', (e.clientX / innerWidth - .5).toFixed(3)); d.style.setProperty('--my', (e.clientY / innerHeight - .5).toFixed(3)); }); }
     this.el.hidden = false; this.el.className = ''; document.body.classList.add('noscroll'); Fx.size(); this.st = this.el.querySelector('.sst'); this.ui = this.el.querySelector('.sui'); this.bg = this.el.querySelector('.sbg'); this.ui.innerHTML = ''; this.st.innerHTML = ''; this.bg.innerHTML = ''; this.room = ''; this.click = null; this.leave = null; this.quick = false; Snd.on();
   },
   down() { if (!this.el) return; this.el.hidden = true; document.body.classList.remove('noscroll'); this.st.innerHTML = ''; this.click = null; this.leave = null; this.quick = false; Fx.L = []; (this.snd || []).forEach(s => s.end(200)); this.snd = []; },

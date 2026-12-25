@@ -57,5 +57,5 @@ const Dom = (() => {
   A.dtier = e => { tier = +e.dataset.k; again(); };
   // What the next win over this team is worth, for the matchup page and the loading screen.
   function next(t) { const k = Math.floor(t / 100), i = t % 100; if (S.dom[t]) return ''; const d = DIV.find(d => d[2].includes(i)), left = 5 - beat(k, d[2]); return left === 1 ? `Win and the ${d[0]} Division is yours` : `${left} ${d[0]} Division teams to go`; }
-  return { page, settle, due, next, DIV, CONF, golds, beat, teamsOf };
+  return { div: t => DIV.find(d => d[2].includes(t))?.[0], page, settle, due, next, DIV, CONF, golds, beat, teamsOf };
 })();

@@ -25,7 +25,7 @@
 | 🏀 **All the modes** | Triple Threat, the Rooftop, Clutch Time, Unlimited, Limited, Draft, Domination, challenges and boss games, played in NBA 2K23 with your cards on the court. |
 | 🎁 **Packs and boxes** | Single, deluxe, 10 and 20 packs with openings, odds and lock-in rewards. |
 | 🪜 **Ascension** | Three boards, one above the other, with a grand prize at the top. |
-| 📅 **Events and agendas** | Eleven seasonal events on their own dates, plus daily, weekly and career goals. |
+| 📅 **Events and agendas** | Eleven seasonal events on their own dates, an agenda for every week and every new pack, plus daily, weekly and career goals. |
 | 📺 **Live tracker** | Score, clock, player stats and goals over the game, with real four-pointers in Clutch Time. |
 | 👕 **Your own club** | Name, logo, jerseys, courts, balls and shoes that show up in the game. |
 | ⚔️ **Head to Head** | Find an opponent and play through Steam Remote Play Together. |
@@ -204,7 +204,7 @@ Revival sets difficulty and quarter length in NBA 2K23 before every game.
 
 | Mode | Game | Difficulty |
 | --- | --- | --- |
-| Triple Threat | First to 21 | Your choice, up to what the season ladder has opened |
+| Triple Threat | First to 21 | A season starts on Rookie, one level more every 25 wins |
 | The Rooftop | First to 21, run of ten wins or three losses | Pro, harder every three wins |
 | Clutch Time | One 5-minute quarter, four-point line, sudden death | Semi-Pro, rises with the ten tiers |
 | Unlimited | 5-minute quarters | Rises with your tier |
@@ -213,7 +213,9 @@ Revival sets difficulty and quarter length in NBA 2K23 before every game.
 | Domination, Legends | 5-minute quarters | One, two or three stars |
 | Challenges | Shown on each challenge | Shown on each challenge |
 
-2K published only some of these: the Clutch Time format, Limited's lineup rules, and Semi-Pro for Pick-Up games. The rest are Revival settings.
+2K published only some of these: the Clutch Time format, Limited's lineup rules, and Semi-Pro for Pick-Up games. The 25 wins per Triple Threat level come from people who played it. The rest are Revival settings.
+
+**Limited's rules** include the ones a card alone cannot answer: drafted in the 90s, from outside the USA, a top five pick, picked after 30th or undrafted. Draft year, pick, school and country of more than 1,100 players are in `app/history.js`, built by `tools/build_history.py` from an NBA player table and Wikidata. Seven of the 24 rule sets use them; the 90s rule ran in March 2023, the Pacific Division rule in NBA 2K22, the others are Revival's own.
 
 </details>
 
@@ -221,6 +223,14 @@ Revival sets difficulty and quarter length in NBA 2K23 before every game.
 <summary><b>Collection rewards, Takeover, the Vault and tokens</b></summary>
 
 **Rewards → Collection rewards** lists every set that ends in a player no pack holds. Collect the other cards, choose **Lock in and claim**, and the player joins you. Locked cards can still play, but not be sold.
+
+**Triple Threat's ladder** starts again every season and ends at 250 wins. The steps grow from one win to fifty. Eight ladders take turns, one for each season of NBA 2K23, with that season's packs. Lamar Odom, Chris Kaman, Jerry Lucas and Elton Brand wait at 250 wins as they did in 2K23; the other last players and the steps between are Revival's own.
+
+**Prizes change.** Clutch Time, Limited, Unlimited and Draft change them with the season, the Rooftop boards, the wheel and the Weekend League every week, Flash Challenges every six hours.
+
+**Agendas** arrive with something new: a themed one every Monday, and one with every pack that goes on sale, for as long as the pack stays. Finish all goals for the last prize. What you finished but did not collect is paid when an agenda ends.
+
+**Card grading** (Collection → Grading): send 1, 3 or 10 cards in for MT. They come back in a case after one to three games with a grade from 7 to 10. Graded cards in the lineup raise the MT of a game by the amounts players recorded in NBA 2K23. Prices, chances and waiting times are Revival settings.
 
 **The wheel** gives one spin for every Clutch Time win and one for the daily login. Its odds are on the screen. The golden field is the Takeover captain of the week.
 

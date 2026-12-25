@@ -32,7 +32,7 @@ Tested in a browser with a pretend launcher. Not yet seen in a real game.
 - **`app/draft.js`** (`S.draft`, `S.dt` tickets, `S.dtw` week of the free one), **`app/rooftop.js`** (`S.roof`), **`app/wheel.js`** (`S.wheel`, one count for Clutch Time and one for the login). Prizes are decided and saved before the animation. Odds, prizes and the length of a Draft run are ours; 2K never published them.
 - **`app/badge-lab.js`** (`BadgeLab`): eligibility still comes from `Gear.can` / `Gear.allowed`. `apply` pays and saves, `scene` only shows.
 - **`app/hub.js`** (`Hub`): the stage of the Play page (`Hub.modes`), the quick menu (`A.hub`, Options), rumble (`S.rumble`). `gamepad.js` remembers the cursor per page (`mem`).
-- **Limited**: `limT()` is always open until Monday. New rule sets go to the END of `LRULE`, else the running week changes. The rule "drafted in the 90s" is missing because cards carry no draft year. **Clutch Time**: `ctTier()` is `S.ct.full`, at most 9.
+- **Limited**: `limT()` is always open until Monday. Changing the order of `LRULE` before the current week's index changes the running week. `need` is one `[count, text, test, ownOnly]` or a list of them (`needsOf`); `ownOnly` (graded cards) is not asked of rivals. Rules by draft year, pick or country use `hist(c)`, `decade`, `abroad`, `drafted`, `lateOne` from `app/history.js` (generated, see `tools/build_history.py`; hand corrections are in `SET`, `ABROAD`, `HOME`). **Clutch Time**: `ctTier()` is `S.ct.full`, at most 9.
 - **Test**: `node tools/verify_modes.js [rules chance roof draft chal badges stage]`.
 
 ## Added 24 December 2026: collection rewards, Takeover, the Vault (v1.10.0)
@@ -149,10 +149,14 @@ Tested with recorded and pretend screens, in a browser with a pretend launcher, 
 Finished and tested in a browser with a fake game. Not yet seen with the real game: the closing step after a real Triple Threat or Clutch Time game.
 - **After a game (`ended`)**: `follow()` gets `final` from `auto.ps1`, stores the result in `S.pend.r` (a reload brings the page back) and opens a page with the score, the box score and "Close NBA 2K23 now?". Same page for five-on-five, Triple Threat and Clutch Time. Both buttons call `finish(..., { asked, closing })`. `S.exit`: `ask`, `close` (closes by itself), `stay`. Clutch Time keeps its four-pointer correction on that page.
 - **Reward screen (`Rw.show`)**: `snap()` before, `gained(b)` after, one animated tile per thing added. Wrapped around `finish`, agendas, season levels, login, sets. `Rw.extra` takes extra tiles. New ways to pay need no extra work as long as they change `S` between the two calls.
-- **Triple Threat page (`V.tt`)**: `TTL` = ladder by season wins (`since('s','tt')`, restarts monthly, paid flags `S.per.s.got['t'+n]`). `TTD` = six difficulty levels: wins needed, opponent overall against the trio, points added to every rating (`lifted`, at most 4), pay. The names are the game's own difficulty levels and are set in the game. `S.ttd` = a lower level chosen by hand.
+- **Prizes that change** are all in `app/rotation.js` (`Rot`): ladder, Clutch Time, rings, Unlimited, Draft, boards, wheel, Weekend League, Flash. `TTL()`, `CTP()` and `LRING()` are functions. Prize kinds `pk` (a pack by id) and `spin` are paid in `payMore`.
+- **Agendas of the week and of packs** are in `app/agendas.js` (`Drop`), saved in `S.drop[key]` with key `w<week>` or `p<pack id>@<end day>`. The goals use `Take.G`; `Take.finish` calls `Drop.played`. Ended ones are paid and removed by `Drop.tidy`.
+- **Grading** is in `app/grade.js`: `S.grade[id]`, orders in `S.gradeq`. The bonus is added in `finish()`.
+- `Show` ignores clicks whose button has left the page. Without that a click on Spin would also end the spin.
+- **Triple Threat page (`V.tt`)**: `TTL()` = ladder by season wins (`since('s','tt')`, restarts monthly, paid flags `S.per.s.got['t'+n]`). `TTD` = six difficulty levels: wins needed, opponent overall against the trio, points added to every rating (`lifted`, at most 4), pay. The names are the game's own difficulty levels and are set in the game. `S.ttd` = a lower level chosen by hand.
 - **Vault**: replaced in v1.10.0, see `app/vault.js` above.
 - **Ascension** moved to `app/ascension.js` in v1.6.0, see above.
-- The Clutch Time run prizes are in `CTP` (`modes.js`), opponents get 2 rating points per 3 wins in the run.
+- The Clutch Time run prizes are in `Rot.ct()` (`rotation.js`), opponents get 2 rating points per 3 wins in the run.
 - The game's own difficulty is set by `auto.ps1`, see the next section.
 - Pictures `asc_*`, `vault`, `coins_*`, `prize`, `trophy`: `tools/art/fx2.py`, `fx3.py`. Previous version: `tools/old/before_ascension`, save copy `save/collection_before_ascension.json`.
 

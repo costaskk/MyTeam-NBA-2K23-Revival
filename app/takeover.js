@@ -14,7 +14,8 @@ const Take = (() => {
   const WHO = { any: ['one player', () => true] }; const POSN = ['a point guard', 'a shooting guard', 'a small forward', 'a power forward', 'a center'], POSP = ['point guards', 'shooting guards', 'small forwards', 'power forwards', 'centers'], ST = { pts: 'points', reb: 'rebounds', ast: 'assists', stl: 'steals', blk: 'blocks', tp: 'threes', two: 'two-pointers' };
   const val = (r, k) => k === 'two' ? Math.max(0, (r.fgm || 0) - (r.tp || 0) - (r.fpm || 0)) : r[k] || 0, an = n => /^[AEIOU]/.test(n) ? 'an' : 'a', one1 = t => TEAMS[t] === 'Trail Blazers' ? 'Trail Blazer' : TEAMS[t];
   // who: {t: franchise} or {p: position} or nothing
-  const is = w => r => !w || (w.t === undefined || teamOf(r.c) === w.t) && (w.p === undefined || r.c.p === w.p || r.c.q === w.p), a1 = w => !w ? 'one player' : w.t !== undefined ? `${an(TEAMS[w.t])} ${TEAMS[w.t]} player` : POSN[w.p], all1 = w => !w ? 'your team' : w.t !== undefined ? `${TEAMS[w.t]} players` : POSP[w.p];
+  // or {f: which cards, a: 'a rookie', all: 'rookies'}
+  const is = w => r => !w || w.f ? !w || w.f(r.c) : (w.t === undefined || teamOf(r.c) === w.t) && (w.p === undefined || r.c.p === w.p || r.c.q === w.p), a1 = w => !w ? 'one player' : w.a ? w.a : w.t !== undefined ? `${an(TEAMS[w.t])} ${TEAMS[w.t]} player` : POSN[w.p], all1 = w => !w ? 'your team' : w.all ? w.all : w.t !== undefined ? `${TEAMS[w.t]} players` : POSP[w.p];
   const game = (w, S1) => ({ t: `Get ${Object.entries(S1).map(([k, n]) => `${n} ${ST[k]}`).join(' and ')} with ${a1(w)} in a game`, g: 1, f: x => +x.rows.some(r => is(w)(r) && Object.entries(S1).every(([k, n]) => val(r, k) >= n)), go: 'lineup' });
   const sum = (w, k, n) => ({ t: `${{ pts: 'Score', reb: 'Grab', ast: 'Record', stl: 'Get', blk: 'Block', tp: 'Make', two: 'Make' }[k]} ${n} ${k === 'blk' ? 'shots' : ST[k]} with ${all1(w)}`, g: n, f: x => x.rows.filter(is(w)).reduce((a, r) => a + val(r, k), 0), go: 'play' });
   const wins = (t, n, k) => ({ t: `Win ${n} games with ${k} ${TEAMS[t]} players in your lineup`, g: n, f: x => +(x.win && x.me.filter(c => teamOf(c) === t).length >= k), go: 'lineup' });
@@ -58,7 +59,7 @@ const Take = (() => {
   function finish(G, win) {
     const x = { k: G.m.k, win, me: G.me.cards, rows: rows.map(r => ({ ...r, c: BY[r.id] })).filter(r => r.c) }, say = []; rows = []; own();
     for (const id of live()) { const s = run(id), was = due(id).length; jobs(BY[id]).forEach((j, i) => { const n = j.f(x); if (n && !full(id, i)) s.n[i] = (s.n[i] || 0) + n; }); if (done(id) === jobs(BY[id]).length) Missions.progress()[id] = 1; const n = due(id).length - was; if (n > 0) say.push(`${BY[id].n} Takeover: ${n} goal${n > 1 ? 's' : ''} complete.`); }
-    return say.length ? ' ' + say.join(' ') : '';
+    const more = Drop.played(x); if (more) say.push(more); return say.length ? ' ' + say.join(' ') : '';
   }
   // A captain for the end of a Clutch Time run: this week's, or the next one still missing.
   const spare = () => { const L = list(), i = L.indexOf(cap()); for (let k = 0; k < L.length; k++) { const c = L[modn(i + k, L.length)]; if (!S.own[c.id]) return c; } return null; };
@@ -89,5 +90,5 @@ const Take = (() => {
     takegoal: e => { const id = e.dataset.id, i = +e.dataset.i; if (!run(id) || !due(id).includes(i)) return; const b = snap(), j = jobs(BY[id])[i]; if (cap().id === id) own(); run(id).got[i] = 1; payPrize(j.r); Missions.xp(150); S.xp += 150; save(); softGo(view); Rw.show(gained(b), { title: 'Takeover goal', sub: j.t, quick: 1 }); },
     takepick: e => { const id = e.dataset.id; if (old() || run(id) || S.own[id] || !BY[id]) return; CourtUI.review(`Pick up the agenda of ${BY[id].n}?`, `Costs ${TICKET} tokens. You have seven days for its goals.`, null, 'Pick it up', () => { if (old() || !spend(TICKET)) return; own().o = { id, end: Date.now() + 7 * DAY, n: {}, got: {} }; save(); hud(); $('#modal').hidden = true; Prizes.open('takeover'); }); }
   });
-  return { list, of, cap, jobs, teamOf, box, finish, run, have, full, done, due, count, live, spare, page, strip, status: id => ({ v: done(id), n: jobs(BY[id]).length, live: !!run(id) }) };
+  return { G: { game, sum, wins, mode, dbl }, list, of, cap, jobs, teamOf, box, finish, run, have, full, done, due, count, live, spare, page, strip, status: id => ({ v: done(id), n: jobs(BY[id]).length, live: !!run(id) }) };
 })();
