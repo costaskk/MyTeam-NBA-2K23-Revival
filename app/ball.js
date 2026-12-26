@@ -57,7 +57,7 @@ const Ball = (() => {
     w(out, o, 0x06054b50, 4); w(out, o + 8, L.length, 2); w(out, o + 10, L.length, 2); w(out, o + 12, o - start, 4); w(out, o + 16, start, 4); if (o + 22 !== size) throw new Error('This ball does not fit.');
     const back = unzip(out, pako); if (end(out) !== size || back.length !== L.length || back.some((e, i) => str(e.name) !== str(L[i].name))) throw new Error('The rebuilt file could not be read back.'); return out;
   }
-  const build = (src, size, slot, pako) => pack(unzip(src, pako), size, slot, pako);
+  const build = (src, size, slot, pako, change) => { const L = unzip(src, pako); change?.(L); return pack(L, size, slot, pako); };
   return { build, pack, unzip, thin, end };
 })();
 if (typeof module !== 'undefined') module.exports = Ball;

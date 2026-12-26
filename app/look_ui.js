@@ -61,12 +61,12 @@ const UID = {}, AID = {}, BID = {}, LID = {}; UNI.forEach(u => UID[u[1]] = u); A
 const look = () => S.look = S.look || {}, LIMG = { uni: u => `look/u/${u}.webp`, arena: s => `look/a/f${s.slice(1)}.webp`, ball: b => `look/b/${b}.webp`, logo: l => `look/l/${l}.webp` };
 const HOMES = ['s000', 's001', 's003', 's004', 's005', 's006', 's008', 's009', 's010', 's031', 's012', 's013', 's014', 's015', 's016', 's017', 's018', 's019', 's020', 's011', 's021', 's022', 's023', 's025', 's026', 's024', 's027', 's028', 's029', 's002'];
 const ownUni = t => (UNI.find(u => u[4] === 0 && u[1].startsWith('u' + HOMES[t].slice(1)) && /_current_home$/.test(u[1])) || [])[1];
-const lookNow = t => { const L = look(); return { uni: UID[L.uni] ? L.uni : ownUni(t), arena: AID[L.arena] ? L.arena : HOMES[t], ball: BID[L.ball] ? L.ball : 'nba_official', logo: LID[L.logo] ? L.logo : '' }; };
+const lookNow = t => { const L = look(); return { uni: UID[L.uni] ? L.uni : ownUni(t), arena: AID[L.arena] ? L.arena : HOMES[t], ball: Pb.on() || (BID[L.ball] ? L.ball : 'nba_official'), logo: LID[L.logo] ? L.logo : '' }; };
 const crest = () => { const l = look().logo; if (l === 'own' && S.team?.png) return S.team.png; return LID[l] ? LIMG.logo(l) : 'art/myteam.png'; };
-const LNAME = { uni: u => `${UID[u][2]} ${UID[u][3]}`, arena: s => AID[s] ? AID[s][2] : '', ball: b => BID[b][1] + ' ball', logo: l => LID[l] ? LID[l][1] + ' logo' : l === 'own' || !l && look().logo === 'own' ? 'My own logo' : 'MyTEAM logo' };
+const LNAME = { uni: u => `${UID[u][2]} ${UID[u][3]}`, arena: s => AID[s] ? AID[s][2] : '', ball: b => Pb.on() === b ? `${Pb.name(b)}, ${Pb.pct(Pb.chance(b))}` : BID[b][1] + ' ball', logo: l => LID[l] ? LID[l][1] + ' logo' : l === 'own' || !l && look().logo === 'own' ? 'My own logo' : 'MyTEAM logo' };
 const stage = (n, o = {}) => `<div class="stage ${o.cls || ''}"><img class="floor" src="${LIMG.arena(n.arena)}" alt="${esc(LNAME.arena(n.arena))} court"><img class="kit" src="${LIMG.uni(n.uni)}" alt="${esc(LNAME.uni(n.uni))} jersey"><img class="rock" src="${LIMG.ball(n.ball)}" alt="${esc(LNAME.ball(n.ball))}"></div>`;
 const lookLine = (t, clutch) => { const n = lookNow(t); return `<div class="lks">${['uni', 'arena', 'ball'].map(k => clutch && k === 'arena' ? '<span><img alt="" src="look/fx/m_clutchtime.webp">Clutch Time arena</span>' : `<span><img alt="" src="${LIMG[k](n[k])}">${esc(LNAME[k](n[k]))}</span>`).join('')}</div>`; };
-const LT = [['uni', 'Jerseys'], ['arena', 'Home courts'], ['ball', 'Balls'], ['logo', 'Logos']], LGR = { uni: ['Current', 'Classic', 'All-Star and WNBA', 'MyTEAM and special', 'College, school and USA', 'Practice'], arena: ['NBA', 'Classic', 'All-Star', 'MyTEAM', 'Expansion cities', 'WNBA', 'College and summer'], ball: ['Official', 'Season and event', 'MyTEAM', 'Teams'], logo: ['Current', 'Classic', 'WNBA and expansion'] };
+const LT = [['uni', 'Jerseys'], ['arena', 'Home courts'], ['ball', 'Balls'], ['logo', 'Logos']], LGR = { uni: ['Current', 'Classic', 'All-Star and WNBA', 'MyTEAM and special', 'College, school and USA', 'Practice'], arena: ['NBA', 'Classic', 'All-Star', 'MyTEAM', 'Expansion cities', 'WNBA', 'College and summer'], ball: ['Official', 'Season and event', 'MyTEAM', 'Teams', 'Colors and patterns', 'Animals and faces', 'Holidays', 'Countries', 'Sports and fun'], logo: ['Current', 'Classic', 'WNBA and expansion'] };
 let lkTab = 'uni', lkMine = false, lkQ = '', lkG = { uni: 0, arena: 0, ball: '', logo: 0 };
 const lkRows = { uni: () => UNI.map(u => [u[1], u[2], u[3], u[4]]), arena: () => ARENA.map(a => [a[1], a[2], a[3], a[4]]), ball: () => BALLS.map(b => [b[0], b[1], '', b[2]]), logo: () => LOGOS.map(l => [l[0], l[1], '', l[2]]) };
 function lkGrid() {
@@ -75,22 +75,22 @@ function lkGrid() {
   $('#lkg').innerHTML = L.map(([i, a, b]) => `<button class="lk ${lkTab} ${Looks.has(lkTab, i) ? '' : 'no'}" style="--lv:${GEMS[Looks.level(lkTab, i)][1]}" data-a="lkopen" data-k="${lkTab}" data-id="${esc(i)}" aria-pressed="${i === cur}"><i class="lkv">${GEMS[Looks.level(lkTab, i)][0]}</i><img alt="" loading="lazy" src="${LIMG[lkTab](i)}"><b>${esc(a)}</b>${b ? `<small>${esc(b)}</small>` : ''}</button>`).join('') || '<p>Nothing matches.</p>'; $('#lkg').className = 'lkg ' + lkTab; $('#lkn').textContent = `${L.length} shown`;
 }
 V.look = () => {
-  const n = lookNow(S.host), L = look(), own = { uni: !L.uni, arena: !L.arena, ball: !L.ball, logo: !L.logo }, reset = { uni: `Wear the ${TEAMS[S.host]} jerseys`, arena: `Play at ${LNAME.arena(HOMES[S.host])}`, ball: 'Use the official ball', logo: 'Use the MyTEAM logo' };
+  const n = lookNow(S.host), L = look(), own = { uni: !L.uni, arena: !L.arena, ball: !L.ball && !Pb.on(), logo: !L.logo }, reset = { uni: `Wear the ${TEAMS[S.host]} jerseys`, arena: `Play at ${LNAME.arena(HOMES[S.host])}`, ball: 'Use the official ball', logo: 'Use the MyTEAM logo' };
   return `${LP()}<div class="lkhero"><div>${stage(n)}</div><div><h1>${esc(S.name)}</h1><div class="lkc">${LT.map(([k]) => `<button data-a="lkt" data-k="${k}"><img alt="" src="${k === 'logo' ? crest() : LIMG[k](n[k])}"><span><b>${esc(LNAME[k](n[k]))}</b><small>${{ uni: 'Jersey', arena: 'Home court', ball: 'Ball', logo: 'Logo' }[k]}</small></span></button>`).join('')}</div><p>Jersey, court, ball and logo go into NBA 2K23 the next time you press Play this game. You are always the home team. Triple Threat uses the game's own.</p></div></div>
   <div class="row tabs mt" role="tablist">${LT.map(([k, t]) => `<button role="tab" aria-selected="${lkTab === k}" data-a="lkt" data-k="${k}">${t} <span class="dim">${Looks.count(k)} / ${lkRows[k]().length}</span></button>`).join('')}</div>
-  <div class="row"><input id="lkq" placeholder="Search team, city or year" aria-label="Search" value="${esc(lkQ)}"><select id="lkf" aria-label="Group"><option value="">Everything</option>${LGR[lkTab].map((g, i) => `<option value="${i}" ${lkG[lkTab] === i ? 'selected' : ''}>${g}</option>`).join('')}</select><label class="row" style="gap:7px"><input type="checkbox" id="lkm" ${lkMine ? 'checked' : ''}> Only mine</label><span class="dim" id="lkn"></span><button data-a="lkown" ${own[lkTab] ? 'disabled' : ''}>${esc(reset[lkTab])}</button></div>${lkTab === 'arena' ? '<p>MyTEAM courts come from modes other than five-on-five. If the game does not load one, go back to an NBA court.</p>' : ''}<div id="lkg" class="lkg"></div>`;
+  <div class="row"><input id="lkq" placeholder="Search team, city or year" aria-label="Search" value="${esc(lkQ)}"><select id="lkf" aria-label="Group"><option value="">Everything</option>${LGR[lkTab].map((g, i) => `<option value="${i}" ${lkG[lkTab] === i ? 'selected' : ''}>${g}</option>`).join('')}</select><label class="row" style="gap:7px"><input type="checkbox" id="lkm" ${lkMine ? 'checked' : ''}> Only mine</label><span class="dim" id="lkn"></span>${lkTab === 'ball' ? '<button data-a="go" data-k="balls">Prize balls</button>' : ''}<button data-a="lkown" ${own[lkTab] ? 'disabled' : ''}>${esc(reset[lkTab])}</button></div>${lkTab === 'arena' ? '<p>MyTEAM courts come from modes other than five-on-five. If the game does not load one, go back to an NBA court.</p>' : ''}<div id="lkg" class="lkg"></div>`;
 };
 Object.assign(After, {
   look: () => { $('#lkq').oninput = e => { lkQ = e.target.value; lkGrid(); }; $('#lkf').onchange = e => { lkG[lkTab] = e.target.value === '' ? '' : +e.target.value; lkQ = ''; $('#lkq').value = ''; lkGrid(); }; $('#lkm').onchange = e => { lkMine = e.target.checked; lkGrid(); }; lkGrid(); },
   coach: () => [['cs', 's'], ['cg', 'g'], ['co', 'o']].forEach(([i, k]) => { $('#' + i).onchange = e => { CF[k] = e.target.value; softGo('coach'); $('#' + i).focus(); }; })
 });
 Object.assign(A, {
-  lkt: e => { lkTab = e.dataset.k; lkQ = ''; softGo('look'); }, lkset: e => { const k = e.dataset.k || lkTab, id = e.dataset.id; if (!Looks.has(k, id)) return Looks && A.lkopen(e); look()[k] = id; save(); $('#modal').hidden = true; softGo('look'); if (k === 'logo') hud(); toast(`${LNAME[k](id)} selected.`); }, lkown: () => { delete look()[lkTab]; save(); softGo('look'); hud(); }
+  lkt: e => { lkTab = e.dataset.k; lkQ = ''; softGo('look'); }, lkset: e => { const k = e.dataset.k || lkTab, id = e.dataset.id; if (!Looks.has(k, id)) return Looks && A.lkopen(e); if (k === 'ball') Pb.wear(id); else look()[k] = id; save(); $('#modal').hidden = true; softGo('look'); if (k === 'logo') hud(); toast(`${LNAME[k](id)} selected.`); }, lkown: () => { if (lkTab === 'ball') Pb.wear('nba_official'); delete look()[lkTab]; save(); softGo('look'); hud(); }
 });
 // What patch.js writes for the host team. Nothing chosen: the team keeps its own.
 const lookJob = (t, court) => { const L = look(), r = { team: t }; if (UID[L.uni]) r.uni = UID[L.uni][0]; if (court !== undefined) r.arena = court; else if (AID[L.arena]) r.arena = AID[L.arena][0]; return r.uni === undefined && r.arena === undefined ? undefined : r; };
 async function useBall(five) {
-  const want = BID[look().ball] ? look().ball : 'nba_official';
+  const want = lookNow(S.host).ball, paint = BALLDEF.D[want];   // painted balls go onto a ball file of the game
   const {slots} = await api('ball?mode=' + (five ? 'five' : 'regular'));
   if (!slots) throw new Error('Restart MyTEAM Revival to update the ball selector.');
   if (want === 'nba_official') {
@@ -100,7 +100,7 @@ async function useBall(five) {
   if (slots.some(s => !s.cur)) throw new Error('A different mod changed a game ball. The files were left alone.');
   const pending = slots.filter(s => s.cur !== want || !s.ok);
   if (!pending.length) return;
-  const src = await api('ballsrc?name=' + want, undefined, true);
+  const src = await api('ballsrc?name=' + (paint ? paint.m === 'gem' ? 'gemball_default' : 'default' : want), undefined, true);
   // Finish all size conversions before touching the archive.
   const worker = new Worker('ball-worker.js');
   try {
@@ -118,7 +118,7 @@ async function useBall(five) {
         progress();
         if (done === pending.length) resolve();
       };
-      worker.postMessage({ src, want, slots: pending }, [src.buffer]);
+      worker.postMessage({ src, want, paint: !!paint, slots: pending }, [src.buffer]);
     });
   } finally { worker.terminate(); }
   for (const slot of pending) {

@@ -22,7 +22,7 @@
 | | |
 | --- | --- |
 | 🃏 **3,284 cards** | Every edition with its own ratings, badges, tendencies and animations, sorted by season and set. |
-| 🏀 **All the modes** | Triple Threat, the Rooftop, Clutch Time, Unlimited, Limited, Draft, Domination, challenges and boss games, played in NBA 2K23 with your cards on the court. |
+| 🎮 **All the modes** | Triple Threat, the Rooftop, Clutch Time, Unlimited, Limited, Draft, Domination, challenges and boss games, played in NBA 2K23 with your cards on the court. |
 | 🎁 **Packs and boxes** | Single, deluxe, 10 and 20 packs with openings, odds and lock-in rewards. |
 | 🪜 **Ascension** | Three boards, one above the other, with a grand prize at the top. |
 | 📅 **Events and agendas** | Eleven seasonal events on their own dates, an agenda for every week and every new pack, plus daily, weekly and career goals. |
@@ -31,6 +31,7 @@
 | 🏆 **Trophy Case and Exchange** | 450 trophies of 30 franchises, and a place to trade spare cards for better ones. |
 | 🎴 **Option packs** | All cards lie open and you keep the ones you want: players, Hall of Fame badges, Trophy Case. |
 | 📺 **Live tracker** | Score, clock, player stats and goals over the game, with real four-pointers in Clutch Time. |
+| 🏀 **Prize balls** | 91 balls that crack while you play and burst open after a win, an ornament for every team, and the way to the Fire ball. |
 | 👕 **Your own club** | Name, logo, jerseys, courts, balls and shoes that show up in the game. |
 | ⚔️ **Head to Head** | Find an opponent and play through Steam Remote Play Together. |
 | ☁️ **Online, if you like** | A free cloud profile, a player-run auction house and a companion for your phone. |
@@ -378,6 +379,33 @@ The Windows launcher prepares the selected ball for the standard, Spalding, defa
 </details>
 
 <details>
+<summary><b>Prize balls and team ornaments</b></summary>
+
+Lineup, then Prize balls. Set one as the ball of your franchise and play any mode. Each finished game raises the chance, and only a win breaks the ball. Afterwards you take the prize and choose the next ball.
+
+| Ball | First win | More per game |
+| --- | --- | --- |
+| Bronze, Silver | 30% | 12% |
+| Gold | 26% | 11% |
+| Emerald | 24% | 10% |
+| Sapphire | 22% | 9% |
+| Ruby | 20% | 8% |
+| Amethyst | 18% | 7% |
+| Diamond | 16% | 6% |
+| Pink Diamond | 14% | 5% |
+| Galaxy Opal | 12% | 4% |
+| Dark Matter | 10% | 3.5% |
+
+- **Inside**: a player of the ball's gem, team, country or event, packs, tokens or MT. Each ball's page lists its contents with their chances.
+- **Where from**: rings, ladders and events, the daily Ball market, packs, and one free ball a day around the holidays.
+- **Team ornaments**: one free prize version per team from 12 December to 4 January. The one to keep comes from Ornament Basketball Packs, sold in the season and won in five winter challenges. All thirty bring the Snowy Snowflake ball.
+- **Fire, Holographic, Unicorn and Snowy Snowflake** come from ball collections alone.
+
+The way a prize ball works is on record for NBA 2K23. The chances, contents and prices are Revival's own.
+
+</details>
+
+<details>
 <summary><b>Auction house</b></summary>
 
 - List a card you own with a starting bid and a 4, 12, or 24 hour duration.
@@ -448,7 +476,7 @@ Before a game starts, Revival reopens its prepared roster and checks players, ra
 
 Run `node tools/update-card-library.js` from the project root after new scans. It exports the shared card fields to the app's catalog. The companion runs the app's own pages: `python web/build_assets.py` copies scripts, styles, pictures and catalogs from `app/` to `web/` and writes `web/index.html` and `web/sw.js`. Run it after every change in `app/`. Only `web.js`, `web.css`, `sw.in.js`, `badge-links.js`, the manifest and the icon are written by hand in `web/`. Run `node tools/verify_web.js` and `node tools/verify_cloud.js` with Playwright and PostgreSQL 16 to check companion, app and database together. Run `python tools/verify_collection.py` with Python Playwright and Chromium for the offline UI and inventory checks. Write the player-facing changes in `packaging/notes/vX.Y.Z.md`. The workflow also includes the commit history since the preceding version. Review and commit both catalogs with the new `packaging/VERSION` on main. The release workflow builds the Windows installer and attaches it to the new tag. Local scans are private until the maintainer publishes a catalog update.
 
-Run `node tools/verify_career.js` for the career, levels, Beyond Level 40, Trophy Case, Exchange and evolutions, and `node tools/verify_reveal.js` for the openings. Run `node tools/verify_modes.js` for the modes, the wheel and the Badge Lab. Run `node tools/verify_app.js` and `node tools/verify_events.js` and `node tools/verify_rewards.js` for a whole Clutch Time game and for the events, token market and rewards. `tools/simstats.ps1` checks the live stats reader.
+Run `node tools/verify_career.js` for the career, levels, Beyond Level 40, Trophy Case, Exchange and evolutions, and `node tools/verify_reveal.js` for the openings. Run `node tools/verify_modes.js` for the modes, the wheel and the Badge Lab, and `node tools/verify_balls.js` for the prize balls. Run `node tools/verify_app.js` and `node tools/verify_events.js` and `node tools/verify_rewards.js` for a whole Clutch Time game and for the events, token market and rewards. `tools/simstats.ps1` checks the live stats reader.
 
 Run `python tools/verify_matchups.py` with Playwright, Chromium and the launcher's original roster backup to exercise all modes offline.
 

@@ -44,9 +44,9 @@
 .k-photo.old i{border-color:#5b3a1b;filter:sepia(.65)}
 .k-photo i b{flex:1 1 0;min-width:0;height:100%;overflow:hidden}.k-photo i img{height:170%;margin-left:-55%;object-fit:cover;object-position:top}
 .k-photo .tc-l{position:absolute;width:26px;height:26px;bottom:2px;right:4px}
-.k-ball i{position:absolute;width:76px;height:76px;border-radius:50%;top:2px;background:radial-gradient(circle at 34% 26%,#fff,#ffd97a 26%,#c6871d 62%,#5d3505)}
-.k-ball u{position:absolute;bottom:0;width:60px;height:24px;background:linear-gradient(#3b2a18,#120b04);clip-path:polygon(18% 0,82% 0,100% 100%,0 100%);box-shadow:inset 0 2px #ffcf7a}
-.k-ball .tc-l{width:44px;height:44px;margin-top:-22px}
+.tc-a.k-ball i{position:absolute;width:76px;height:76px;border-radius:50%;top:2px;background:radial-gradient(circle at 34% 26%,#fff,#ffd97a 26%,#c6871d 62%,#5d3505)}
+.tc-a.k-ball u{position:absolute;bottom:0;width:60px;height:24px;background:linear-gradient(#3b2a18,#120b04);clip-path:polygon(18% 0,82% 0,100% 100%,0 100%);box-shadow:inset 0 2px #ffcf7a}
+.tc-a.k-ball .tc-l{width:44px;height:44px;margin-top:-22px}
 /* agendas */
 .tc-j h2{margin:0 0 2px}.tc-j>p{margin:0 0 10px}
 .tc-j ol,.tc-l2{list-style:none;margin:0;padding:0;display:grid;gap:7px}

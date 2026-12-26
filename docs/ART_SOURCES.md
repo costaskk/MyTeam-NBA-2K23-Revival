@@ -13,6 +13,10 @@ The pictures in `app/look/real/` are cut from pictures that 2K published for NBA
 
 `s_` and `w_` files make the whole picture of a set: `s_` is the background and `w_` its lettering. Both are drawn for Revival by `tools/set_art.js` after the colors and motifs of the original cards and packs, because most sets were only published with a banner. They contain no photo and no logo.
 
+## Painted basketballs
+
+The `rv_*` balls are drawn by `app/ball-paint.js` in this project. Small signs come from `tools/art/balls.js`; the Lunar New Year signs and the turkey are cut out of Noto Color Emoji (SIL Open Font License), the snake is drawn. Team ornaments use the team logos that are already in the app.
+
 ## Not found
 
 - Set logos: Limitless, Intensity, Pioneers, Pioneers of the Game, S2: Eerie, New Frontier, World Showcase, Deck the Hall, New Year's Resolution, Out of Orbit, All-Star Showcase, All-Star Saturday 2023, New Edition, Elemental, Hero, Titans, Generational, Splash Zone, Glorious, Encore, Moments and a few reward sets. The app shows the wordmark from their cards, or a drawn one.

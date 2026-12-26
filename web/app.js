@@ -13,7 +13,7 @@ const nowD = () => { const d = new Date(); return typeof S !== 'undefined' && S 
 const AV = () => S?.career ? Car.avail() : ALL;   // the cards that are out: all of them, in a career those released so far
 const rnd = n => Math.floor(Math.random() * n), today = () => nowD().toLocaleDateString('sv'), fmt = n => Math.round(n).toLocaleString('en-US');
 
-const VIEW_KEY = 'mtr.local.view.v1', VALID_VIEWS = ['home','play','vs','events','asc','lineup','coll','gear','sets','packs','market','auction','tokens','agenda','missions','set','club','career','trophy','exch','prizes'];
+const VIEW_KEY = 'mtr.local.view.v1', VALID_VIEWS = ['home','play','vs','events','asc','lineup','coll','gear','sets','packs','market','auction','tokens','agenda','missions','set','club','career','trophy','exch','prizes','balls'];
 var S, ALL = [], BY = {}, view = (() => { try { const v = performance.getEntriesByType('navigation')[0]?.type==='reload' && sessionStorage.getItem(VIEW_KEY); return VALID_VIEWS.includes(v) ? v : 'home'; } catch { return 'home'; } })(), busy = false;
 const fresh = () => ({ v: 2, name: 'MyTEAM', mt: 5000, tok: 0, xp: 0, own: {}, line: Array(13).fill(null), tt: [null, null, null], w: 0, l: 0, dom: {}, leg: {}, ttw: 0, ct: { w: 0, l: 0 }, lim: { wk: '', w: 0 }, daily: '', ag: {}, cnt: {}, sets: {}, market: null, lst: [], started: false, host: 13, free: 0 });
 let saving=Promise.resolve();
@@ -213,6 +213,7 @@ function setup(m) {
 }
 const NM = { tt: 'Triple Threat', ct: 'Clutch Time', unl: 'Unlimited', lim: 'Limited', dom: 'Domination', leg: 'Legends Domination', spot: 'Spotlight event', flash: 'Flash event', wk: 'Weekend League', boss: 'Boss game', fest: 'Seasonal event' };
 function preview(m) {
+  if (Pb.must() || Pb.waiting()) return Pb.next().then(() => Pb.must() || preview(m));   // a broken prize ball first: open it, choose the next one
   const X = More[m.k], stop = X?.block(m); if (stop) { toast(stop, 1); if (X.page) go(X.page); return; }
   if ((m.k === 'tt' || X?.size?.(m) === 3) && m.k !== 'try') { if (S.tt.some(i => !BY[i])) { toast('Pick three players for Triple Threat first.', 1); lnTab = 'tt'; go('lineup'); return; } } else if (!X?.team && !ready(m.k)) return;
   if (m.k === 'lim') { const t = limT(); if (!t.open || !limOk(limRule(), limLine())) { toast('Your Limited lineup does not follow this week\'s rules yet.', 1); go('lim'); return; } }
@@ -375,7 +376,7 @@ const have = x => x.c.filter(c => S.own[c.id]).length; let openSet = '';
 
 // ---------- views ----------
 const NAV = [['home', 'Home'], ['play', 'Play'], ['vs', 'Head to Head'], ['events', 'Events'], ['comm', 'Community'], ['lineup', 'Lineup'], ['sets', 'Collection'], ['packs', 'Packs'], ['market', 'Marketplace'], ['auction', 'Auction House'], ['tokens', 'Tokens'], ['agenda', 'Agendas'], ['prizes', 'Rewards'], ['set', 'Settings']], SUB = { team: 'lineup', duos: 'lineup', look: 'lineup', coach: 'lineup', coll: 'sets', gear: 'sets', badges: 'sets', rebuild: 'sets', evo: 'sets', exch: 'sets', trophy: 'prizes', career: 'home' };
-const pages = (...L) => `<div class="row tabs" style="margin-top:0">${L.map(([k, n]) => `<button data-a="go" data-k="${k}" aria-selected="${view === k}">${n}</button>`).join('')}</div>`, LP = () => pages(['lineup', 'My lineup'], ['coach', 'Head coach'], ['look', 'Jersey, court and ball'], ['team', 'Team name and logo'], ['duos', 'Dynamic duos']), CP = () => pages(['sets', 'Seasons and sets'], ['coll', 'All my cards'], ['evo', 'Evolutions'], ['badges', 'Badge Lab'], ['gear', 'Shoe Lab'], ['grade', 'Grading'],['rebuild', 'Add cards I had']);
+const pages = (...L) => `<div class="row tabs" style="margin-top:0">${L.map(([k, n]) => `<button data-a="go" data-k="${k}" aria-selected="${view === k}">${n}</button>`).join('')}</div>`, LP = () => pages(['lineup', 'My lineup'], ['coach', 'Head coach'], ['look', 'Jersey, court and ball'], ['balls', 'Prize balls'], ['team', 'Team name and logo'], ['duos', 'Dynamic duos']), CP = () => pages(['sets', 'Seasons and sets'], ['coll', 'All my cards'], ['evo', 'Evolutions'], ['badges', 'Badge Lab'], ['gear', 'Shoe Lab'], ['grade', 'Grading'],['rebuild', 'Add cards I had']);
 function hud() {
   tick0(); const due = claimable().length + seasonDue().length + Drop.count() + Life.count() + Begin.due() + Tc.dueAll() + (S.log && !S.log.got ? 1 : 0), pk = S.free + Object.values(S.held || {}).reduce((a, b) => a + b, 0), badge = k => (k === 'agenda' ? due : k === 'packs' ? pk : k === 'sets' ? evoReady().length : k === 'events' ? Fest.badge() + Star.badge() : k === 'comm' ? Comm.badge() : k === 'prizes' ? Prizes.due() : 0) || navDot(k);
   const lv = Math.floor(S.xp / 1000) + 1, y = $('#top nav')?.scrollTop || 0;

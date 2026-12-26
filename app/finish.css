@@ -40,7 +40,7 @@ button:is(:hover,:focus-visible) .sl.real .rl{scale:1.07}
 .pk .pkw .sh::after{animation:gleam 6.5s ease-in-out infinite}.pk:nth-child(2n) .pkw .sh::after{animation-delay:1.4s}.pk:nth-child(3n) .pkw .sh::after{animation-delay:2.7s}
 @keyframes gleam{0%,62%{transform:translateX(-90%)}88%,to{transform:translateX(90%)}}
 .wrp.real.k-badges .wc,.wrp.real.k-rush .wc{left:2%;bottom:2.4%;width:51%;height:36%}.wrp.real.k-playoffs .wc{width:43%}
-.pball{display:block;width:104px;height:auto;filter:drop-shadow(0 10px 14px #000a)}
+
 
 /* ---------- events ---------- */
 .fsign{position:relative;display:block;width:min(330px,82%);height:96px;margin:12px 0 2px}.fsign .rb{display:none}.fsign .rl{object-position:left center;width:auto;max-width:100%;border-radius:9px;box-shadow:0 10px 26px #000a}

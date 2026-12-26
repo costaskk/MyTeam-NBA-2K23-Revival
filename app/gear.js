@@ -36,12 +36,13 @@ const Gear=(()=>{
     const all=players.slice();
     while(all.length<count){
       const x=Math.random();
-      all.push(x<.16?Looks.draw():draw(x<.5?'boost':x<.82?'badge':'shoe'));
+      all.push(x<.02?Pb.find():x<.17?Looks.draw():draw(x<.5?'boost':x<.82?'badge':'shoe'));
     }
     for(let i=all.length-1;i>0;i--){const j=rnd(i+1);[all[i],all[j]]=[all[j],all[i]];}
     return all;
   }
   function collect(c){
+    if(c.pb)return Pb.gain(c.pb);
     if(c.look)return Looks.collect(c);
     const inv=bag().stock;
     inv[c.key]=(inv[c.key]||0)+1;
@@ -57,6 +58,7 @@ const Gear=(()=>{
   const metalSvg=(type,lv)=>'<svg class="sv sv-'+type+'" aria-hidden="true" viewBox="'+(type==='boost'?'30 0 100 100':'8 4 150 92')+'"><defs><linearGradient id="mt-'+lv+'" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--m1)"/><stop offset=".45" stop-color="var(--m2)"/><stop offset=".56" stop-color="var(--m1)"/><stop offset="1" stop-color="var(--m3)"/></linearGradient></defs>'+drawn[type].replaceAll('#ID','#mt-'+lv)+'</svg>';
   const ABBR={7:'3PT',5:'CLOSE',6:'MID'};
   function face(c){
+    if(c.pb)return Pb.face(c);
     if(c.look)return Looks.face(c);
     const lv=c.type==='badge'?LEVEL[c.r]:c.r===4?'diamond':LEVEL[c.r],kind=c.type==='badge'?['Finishing','Shooting','Playmaking','Defense'][c.i>>4]+' badge':c.desc;
     if(c.type==='shoe'){
@@ -98,13 +100,14 @@ const Gear=(()=>{
     boost:['Shoe Boost Pack','5 attribute boosts',r=>'<span class="em one lv-'+LVN[r]+'">'+metalSvg('boost',LVN[r])+'</span>',r=>[draw('boost',r),...Array.from({length:4},()=>draw('boost'))]],
     five:['Shoe Boost Pack','5 boosts of one level',r=>'<span class="em one lv-'+LVN[r]+'">'+metalSvg('boost',LVN[r])+'</span>',r=>Array.from({length:5},()=>draw('boost',r))],
     fa:['Free Agent Pack','1 free agent, 5 games',()=>svgI(ICO.card?'card':'badge'),()=>{const L=ALL.filter(c=>c.g==='fa'&&(!S.career||Car.out(c))&&c.id!=='K2361226');return [L[rnd(L.length)]];}],
+    orn:['Ornament Basketball Pack','1 ornament ball to keep',()=>'<span class="em one orn"><img alt="" src="'+LIMG.ball(Pb.ORN[12])+'"></span>',()=>{const L=Pb.ORN.filter(i=>!Looks.has('ball',i)),P=L.length&&Math.random()<.6?L:Pb.ORN;return [Looks.item('ball',P[rnd(P.length)]),draw('boost'),draw('badge')];}],
     arena:['Arena Pack','Courts, jerseys, balls',()=>svgI('arena'),r=>[Looks.draw(LKM[r]),...Array.from({length:4},()=>Looks.draw())]]
   };
   // Skill packs: badges of one trade only.
   const SKN={fin:['Finisher',0],shot:['Shot Creator',1],sharp:['Sharpshooter',1],play:['Playmaker',2],rim:['Rim Protector',3],reb:['Rebounding',3],post:['Post Scorer',0]};
   for(const [k,[n,cat]] of Object.entries(SKN)){const i=()=>k==='reb'?60+rnd(3):cat*16+rnd(16),b=r=>item('badge:'+r+':'+i());GK['sk-'+k]=[n+' Pack','3 '+['finishing','shooting','playmaking','defense'][cat]+' badges',()=>svgI('badge'),r=>[b(r),b(Math.random()<.5?2:1),b(Math.random()<.35?r:1)]];}
   const held=k=>{const [,kind,lv]=k.split(':'),[n,top,art,roll]=GK[kind]||GK.badge,r=Math.min(3,Math.max(1,+lv||1));
-    return {id:'gear',gear:1,kind,lv:r,count:kind==='fa'?1:kind==='badge'||/^sk-/.test(kind)?3:5,se:0,c:null,n:kind==='fa'?n:/^sk-/.test(kind)?(r>2?'Deluxe ':'')+n:tiers[r]+' '+n,short:n,top,w:[['','#b3743c','#aeb6c4','#e3b03a'][r],['','#3a2110','#23262f','#5b3a0c'][r],'planks'+r],art:'<span class="solo">'+art(r)+'</span>',roll:()=>roll(r)};};
+    return {id:'gear',gear:1,kind,lv:r,count:kind==='fa'?1:kind==='badge'||kind==='orn'||/^sk-/.test(kind)?3:5,se:0,c:null,n:kind==='fa'||kind==='orn'?n:/^sk-/.test(kind)?(r>2?'Deluxe ':'')+n:tiers[r]+' '+n,short:n,top,w:kind==='orn'?['#e5323f','#0f5a34','planks1']:[['','#b3743c','#aeb6c4','#e3b03a'][r],['','#3a2110','#23262f','#5b3a0c'][r],'planks'+r],art:'<span class="solo">'+art(r)+'</span>',roll:()=>roll(r)};};
   const packs=()=>'<div class="row sp mt"><h2>Locker packs</h2><button data-a="go" data-k="gear">My consumables</button></div><div class="pks mt locker">'+
     Object.entries(bundles).filter(([k])=>!free[k]||!bag()[free[k]]).map(([k,[title,cost,desc]])=>'<article class="pk core" style="--a:'+WR[k].w[0]+';--b:'+WR[k].w[1]+'"><div class="pkw">'+wrapArt(wrap(k))+'</div><div class="pkt"><h3>'+title+'</h3><p>'+desc+'</p><button class="go" data-a="gearPack" data-k="'+k+'" '+(cost>S.mt?'disabled':'')+'>'+(cost?fmt(cost)+' MT':'Claim free')+'</button></div></article>').join('')+'</div>';
   A.gearPack=e=>{

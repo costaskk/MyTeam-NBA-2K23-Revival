@@ -25,6 +25,15 @@ NBA 2K23's servers closed on 31 December 2024, which removed MyTEAM. The owner (
 | Head coaches | 103 coaches, eight systems, bonuses by gem. Applied in the launcher and written into the ratings |
 | Batch add | Rebuild page: filter, then "Add all matching cards" |
 
+## Added 26 December 2026: prize balls, team ornaments, 181 painted balls (v1.16.0)
+Tested in a browser. How the painted balls look on the court is **not yet seen in the game**.
+- **`app/prize-balls.js`** (`Pb`): state `S.pb = {own, g (games per ball), on, open (broken, unpaid), pick, n, free, c (claimed collections), wf (winter challenges)}`. `Pb.played(x)` runs after every game, `Pb.next()` opens what is broken and then asks for the next ball, `preview()` waits for it. `Pb.on()` wins over the ball chosen on the look page. Chances are in `ODDS`, contents in `table(i)`, collections in `COL`. `{ball:'diamond'}` and `{pb:'rv_elf'}` are prizes for `payPrize`. `LOCK` balls never lie in packs or the store.
+- **`app/ball-data.js`** describes the painted balls (`BALLDEF`), **`app/ball-paint.js`** paints them onto the shape of the game's ball (`app/ball-mesh.js`), **`app/ball-3d.js`** draws and breaks them with WebGL. Without WebGL the scene uses the pictures. New ball: a line in `ball-data.js`, then `node tools/art/balls.js <name>`.
+- **In the game**: `ball-worker.js` paints the ball and `BallPaint.into` writes it over the color picture of `gemball_default` or `default`, then `Ball.build` fits it into the slots as before.
+- **Styles**: ball rules of the Trophy Case are now bound to `.tc-a`, because they also hit every `.k-ball` card.
+- **On record and ours**: see the head of `prize-balls.js`. The server needs no new SQL.
+- **Tests**: `node tools/verify_balls.js [data|play|winter|file]`. `verify_binder.js` takes parts too. `verify_layout.js`, `verify_matchups.py` and `verify_versions.js` need the machine for themselves.
+
 ## Added 26 December 2026: Beyond Level 40, Series 2 Domination, one set of window buttons (v1.15.0)
 Tested in a browser with a pretend launcher. Not yet seen in a real game or in a real Edge window.
 - **`app/beyond.js`** (`Beyond`): Season 3 only. Groups in `G`, progress in `S.by` (`<group>_<agenda>`, `g<group>` when paid), which never resets. `S.n.beyond` is what Shawn Kemp's rule reads. Event Cards sit in `S.evc[event]`. `Beyond.need(r)` tells the collection rules how many are wanted. `Beyond.played(x)` counts a game for both.

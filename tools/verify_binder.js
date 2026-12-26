@@ -1,5 +1,5 @@
 // One of each, locking in, looks as cards, the binder, ways to get a card and the pack boxes against a pretend launcher.
-// Needs Node with Playwright and a Chromium. Run: node tools/verify_binder.js
+// Needs Node with Playwright and a Chromium. Run: node tools/verify_binder.js [rules|looks|pages|boxes]
 const {chromium}=require('playwright');
 const http=require('http'),fs=require('fs'),path=require('path');
 const APP=path.resolve(__dirname,'../app');
@@ -67,6 +67,6 @@ let fail=0;const ok=(n,c,x='')=>{if(!c)fail++;console.log(c?'ok  ':'FAIL',n,c?''
    if(k.kp){await p.evaluate(()=>document.querySelector('[data-a=keepall][data-k=sell],[data-a=keeplook],.kp-s.new [data-a=keepsell]').click());if(await p.isVisible('.trade-review .go'))await yes(p);await p.waitForTimeout(300);}
   }
   await p.close();};
- const R=await Promise.allSettled([rules(),looks(),pages(),boxes()]);R.forEach(r=>{if(r.status==='rejected'){fail++;console.log('FAIL',r.reason.stack.slice(0,700));}});
+ const P={rules,looks,pages,boxes},only=process.argv.slice(2),R=await Promise.allSettled(Object.keys(P).filter(k=>!only.length||only.includes(k)).map(k=>P[k]()));R.forEach(r=>{if(r.status==='rejected'){fail++;console.log('FAIL',r.reason.stack.slice(0,700));}});
  console.log('errors',errs,fail||errs.length?'SOMETHING FAILED':'all good');await b.close();srv.close();process.exit(fail||errs.length?1:0);
 })();
