@@ -22,7 +22,7 @@ function Get-LiveCounters($s, $c) {
     $hold.win = 1; $hold.real = 1
     if ($d -ge 15) { $hold.by15 = 1 }
     if ($d -le 5) { $hold.close = 1 }
-    if ($kind -in 'dom','leg') { $hold.dom = 1 }
+    if ($kind -in 'dom','leg','dom2') { $hold.dom = 1 }
     if ($kind -in 'tt','ct') { $hold[$kind] = 1 }
     if ($event) { $hold.evw = 1 }
     if ($kind -eq 'ct' -and $now.fp -gt 0) { $hold.fpw = 1 }

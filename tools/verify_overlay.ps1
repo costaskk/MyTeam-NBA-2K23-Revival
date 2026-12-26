@@ -33,9 +33,10 @@ foreach ($k in 'toast','theirs','sudden','four','win','loss') {
 # One result for every kind of mode, then the loading screen with the lineups of -Deck (a saved presentation file).
 $fins = [ordered]@{
   star3 = '{"kind":"stars","need":[1,6,12],"max":3,"had":1,"note":"Playing for 3 stars on Superstar"}'; star1 = '{"kind":"stars","need":[1,6,12],"max":3,"had":0,"note":"Playing for 3 stars on Superstar"}'; starless = '{"kind":"stars","need":[1,6,12],"max":2,"had":1,"note":"Playing for 2 stars on All-Star"}'
+  one = '{"kind":"stars","need":[8],"max":1,"had":0,"one":"97 Shawn Kemp is yours","note":"Win by 8 for the card"}'; oneless = '{"kind":"stars","need":[8],"max":1,"had":0,"one":"97 Shawn Kemp is yours","note":"Win by 8 for the card"}'
   bar = '{"kind":"bar","label":"Season Points","from":620,"floor":400,"goal":900,"goalText":"Sapphire tier","win":{"base":200,"per":3,"cap":60},"loss":{"base":80,"plus":40,"per":-2,"cap":40},"note":"Up to 60 more for your grade"}'
   pips = '{"kind":"pips","label":"Clutch Time run","size":10,"from":4,"marks":[2,3,5,6,8,10],"note":"5 wins: 1 Ascension pick","bad":"1 more loss in a row ends the run."}'; reset = '{"kind":"pips","label":"Clutch Time run","size":10,"from":4,"marks":[2,3,5,6,8,10],"reset":true,"note":"","bad":"Three losses in a row. The run starts over."}' }
-$ends = @{ star3=@(101,88); star1=@(94,91); starless=@(80,97); bar=@(110,99); pips=@(21,17); reset=@(12,18) }
+$ends = @{ star3=@(101,88); star1=@(94,91); starless=@(80,97); one=@(101,88); oneless=@(90,87); bar=@(110,99); pips=@(21,17); reset=@(12,18) }
 $act = [Windows.Threading.DispatcherTimer]::new(); $act.Interval = [TimeSpan]::FromMilliseconds(60); $act.Add_Tick({ Step-Acts }); $act.Start()
 foreach ($k in $fins.Keys) {
   $e = $ends[$k]; [void](Show-Final (@{ win=$e[0] -gt $e[1]; home=$e[0]; away=$e[1]; title='Domination'; fin=(J $fins[$k]) } + $me)); Wait-Ui 4600; (Get-Part 'KeyA').Text = 'Exit and collect my rewards  (Enter)'; Start-Move (Get-Part 'Keys') $Op 0 1 200; Wait-Ui 500

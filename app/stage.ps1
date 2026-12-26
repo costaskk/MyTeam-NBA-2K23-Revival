@@ -110,7 +110,7 @@ function Show-Panel($f, [int]$d, [int]$start = 1300) {
   if ($f.kind -eq 'stars') {
     # The star in the middle counts the margin. Every mark it passes lights one more star.
     $row = [Windows.Controls.StackPanel]::new(); $row.Orientation = 'Horizontal'; $row.HorizontalAlignment = 'Center'; $row.VerticalAlignment = 'Top'; $need = @($f.need); $views = @{}
-    foreach ($i in 1, 0, 2) { $v = New-StarView $(if ($i) { 126 } else { 190 }) ($i -lt [int]$f.had); $v.box.Margin = '10,0,10,0'; $v.box.VerticalAlignment = 'Bottom'; if ($i -ge [int]$f.max) { $v.box.Opacity = .35 }; [void]$row.Children.Add($v.box); $views[$i] = $v }
+    foreach ($i in $(if ($f.one) { 0 } else { 1, 0, 2 })) { $v = New-StarView $(if ($i) { 126 } else { 190 }) ($i -lt [int]$f.had); $v.box.Margin = '10,0,10,0'; $v.box.VerticalAlignment = 'Bottom'; if ($i -ge [int]$f.max) { $v.box.Opacity = .35 }; [void]$row.Children.Add($v.box); $views[$i] = $v }
     $no = New-Label $(if ($win) { '0' } else { "$d" }) 58 $(if ($win) { '#FFFFFFFF' } else { '#FFFF8F9D' }); $no.Margin = '0,14,0,0'; [void]$views[0].box.Children.Add($no); [void]$box.Children.Add($row)
     $note = New-Label "$($f.note)" 24 '#FFD9D3F2' $false; $note.VerticalAlignment = 'Bottom'; [void]$box.Children.Add($note); if (-not $win) { return $start + 400 }
     $top = [math]::Min($d, 40); $got = @($need | Where-Object { $d -ge $_ }).Count; $got = [math]::Min($got, [int]$f.max); $ms = $start
@@ -118,7 +118,7 @@ function Show-Panel($f, [int]$d, [int]$start = 1300) {
       $val = $(if ($p -eq $top) { $d } else { $p }); $star = [array]::IndexOf($need, $p); $lit = $star -ge 0 -and $star -lt [int]$f.max
       $view = $(if ($lit) { $views[$star] }); Add-Act $ms { $no.Text = "+$val"; if ($view) { if ($star -eq 0) { $no.Foreground = New-Brush '#FF3A2300' }; Show-Star $view } }.GetNewClosure(); $ms += $(if ($lit) { 620 } else { 95 })
     }
-    $say = "$got star$(if ($got -ne 1) { 's' })"; if ($got -lt [int]$f.max) { $say += ".  Win by $($need[$got]) for $($got + 1)." }; Add-Act $ms { $note.Text = $say; $note.FontWeight = 'Bold'; $note.Foreground = New-Brush '#FFFFD45B' }.GetNewClosure(); return $ms + 300
+    $say = "$got star$(if ($got -ne 1) { 's' })"; if ($got -lt [int]$f.max) { $say += ".  Win by $($need[$got]) for $($got + 1)." }; if ($f.one) { $say = $(if ($got) { "$($f.one)" } else { "Win by $($need[0]) for the card." }) }; Add-Act $ms { $note.Text = $say; $note.FontWeight = 'Bold'; $note.Foreground = New-Brush '#FFFFD45B' }.GetNewClosure(); return $ms + 300
   }
   $col = [Windows.Controls.StackPanel]::new(); $col.Width = 900; $col.VerticalAlignment = 'Center'; $col.HorizontalAlignment = 'Center'; [void]$box.Children.Add($col)
   if ($f.kind -eq 'bar') {

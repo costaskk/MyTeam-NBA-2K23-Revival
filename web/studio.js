@@ -34,7 +34,16 @@ const Studio = (() => {
   }
 
   // The arena screen. The hints of a top card run on it, in the player's team colours.
-  const jumbo = (c, set) => { const [a, b] = c.t < 30 && GameArt.TEAMC[c.t] || ['#33409a', '#12163a'], n = upper(set).slice(0, 18); return `<div class="jum" style="--ja:${a};--jb:${b}"><div class="jtop"><span><i>FLS</i><i>TOL</i></span><b>:</b><span><i>FLS</i><i>TOL</i></span></div><div class="jscr clu"></div><div class="jrib"><b>${n}</b>${n.length > 11 ? '' : `<b>${n}</b>`}</div>${[0, 1, 2].map(i => `<u style="--i:${i}"></u><u class="r" style="--i:${i}"></u>`).join('')}<s></s><s class="r"></s></div>`; };
-  return { supply, hexGreen, room, box, jumbo, flat };
+  const jumbo = (c, set) => { const [a, b] = GameArt.TEAMC[Take.teamOf(c)] || ['#33409a', '#12163a'], n = upper(set); return `<div class="jum" style="--ja:${a};--jb:${b}"><div class="jtop"><span><i>FLS</i><i>TOL</i></span><b>:</b><span><i>FLS</i><i>TOL</i></span></div><div class="jscr clu"></div><div class="jrib" style="--fit:${Math.min(1, 17 / n.length).toFixed(2)}"><b>${n}</b>${n.length > 11 ? '' : `<b>${n}</b>`}</div>${[0, 1, 2].map(i => `<u style="--i:${i}"></u><u class="r" style="--i:${i}"></u>`).join('')}<s></s><s class="r"></s></div>`; };
+  // The hints on that screen: each is made for the screen's size, and one that is still too big gets smaller instead of cut off.
+  const POSF = ['Point guard', 'Shooting guard', 'Small forward', 'Power forward', 'Center'];
+  const posHint = c => { const L = [c.p, c.q].filter(p => p !== undefined); return `<small>${L.length > 1 ? 'Positions' : 'Position'}</small><div class="jpos">${L.map(p => `<span><b>${POS[p]}</b><em>${POSF[p]}</em></span>`).join('')}</div>`; };
+  const teamHint = c => {
+    const t = Take.teamOf(c); if (t < 0) return `<div class="jteam none"><div><small>Special guest</small><b>${esc(TH(c))}</b></div></div>`;
+    return `<div class="jteam"><img class="gh" alt="" src="art/logo${t}.png"><img alt="" src="art/logo${t}.png"><div><small>Plays for</small><i>${CITY[t]}</i><b style="--n:${Math.max(6, TEAMS[t].length)}">${TEAMS[t]}</b></div></div>`;
+  };
+  const setHint = c => { const n = TH(c), g = SN(c).split(' / ')[0], w = Real.word(n, g) || Real.logo(n, g); return w ? `<small>From</small><img class="jset" alt="" src="${w}">${/^(Season|S)\W?\d/.test(n) ? `<small class="jn">${esc(n)}</small>` : ''}` : `<small>From</small>${esc(n)}`; };
+  const fitHint = el => { const e = el.firstElementChild; if (!e || e.className === 'hteam') return; e.style.zoom = ''; const r = Math.min(el.clientWidth * .92 / e.scrollWidth, el.clientHeight * .94 / e.scrollHeight); if (r < 1) e.style.zoom = r; };
+  return { supply, hexGreen, room, box, jumbo, flat, posHint, teamHint, setHint, fitHint };
 })();
 const boxArt = (p, n, cls) => Studio.box(p, n, cls);

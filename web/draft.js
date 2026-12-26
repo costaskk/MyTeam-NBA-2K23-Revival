@@ -8,7 +8,9 @@ const Draft = (() => {
   const dS = () => { S.draft = S.draft || { run: null, best: 0, n: 0 }; const id = monthKey(); if (S.draft.id !== id) { S.draft.id = id; S.draft.sw = 0; } if (S.dtw !== week()) { S.dtw = week(); if (!S.dt) S.dt = 1; } return S.draft; };
   const run = () => dS().run, ready = () => run()?.line?.length === 13, any = L => L[rnd(L.length)];
   const some = (L, n, not = []) => { const r = []; for (let i = 0; i < 400 && r.length < n; i++) { const c = any(L); if (!r.some(x => x.n === c.n) && !not.includes(c.n)) r.push(c); } return r; };
-  const pool = (g, p) => (L => L.length > 4 ? L : AV().filter(c => c.o >= 80 && c.p === p && !RewardCards[c.id]))(AV().filter(c => c.g === g && c.p === p && !RewardCards[c.id]));
+  // From Season 3 on the Takeover and Trophy Case players could be drafted too.
+  const inn = c => { const r = RewardCards[c.id]; return !r || r.group === 'Takeover' && r.club !== undefined && (!S.career || Car.D() >= 84) || r.group === 'Trophy Case' && (!S.career || Car.D() >= 84); };
+  const pool = (g, p) => (L => L.length > 4 ? L : AV().filter(c => c.o >= 80 && c.p === p && inn(c)))(AV().filter(c => c.g === g && c.p === p && inn(c)));
   // The whole kit is drawn once and saved, so leaving the draft does not bring other cards.
   function kit() {
     const G = GEM5.map(g => [Math.random(), g]).sort((a, b) => a[0] - b[0]).map(x => x[1]), used = [], K = G.map((g, p) => { const L = some(pool(g, p), 5, used); used.push(...L.map(c => c.n)); return { p, g, ids: L.map(c => c.id) }; });

@@ -58,9 +58,9 @@ const Take = (() => {
   const count = () => live().reduce((n, id) => n + due(id).length + (!S.own[id] && done(id) === jobs(BY[id]).length ? 1 : 0), 0);
   let rows = []; const box = R => { rows = R; };
   function finish(G, win, d = 0) {
-    const x = { k: G.m.k, m: G.m, win, d, me: G.me.cards, rows: rows.map(r => ({ ...r, c: BY[r.id] })).filter(r => r.c) }, say = []; rows = []; own();
+    const x = { k: G.m.k === 'dom2' ? 'dom' : G.m.k, m: G.m, win, d, me: G.me.cards, rows: rows.map(r => ({ ...r, c: BY[r.id] })).filter(r => r.c) }, say = []; rows = []; own();
     for (const id of live()) { const s = run(id), was = due(id).length; jobs(BY[id]).forEach((j, i) => { const n = j.f(x); if (n && !full(id, i)) s.n[i] = (s.n[i] || 0) + n; }); if (done(id) === jobs(BY[id]).length) Missions.progress()[id] = 1; const n = due(id).length - was; if (n > 0) say.push(`${BY[id].n} Takeover: ${n} goal${n > 1 ? 's' : ''} complete.`); }
-    const more = [Drop.played(x), Star.played(x), Life.played(x), Tc.played(x)].filter(Boolean).join(' '); if (more) say.push(more); return say.length ? ' ' + say.join(' ') : '';
+    const more = [Drop.played(x), Star.played(x), Life.played(x), Beyond.played(x), Tc.played(x)].filter(Boolean).join(' '); if (more) say.push(more); return say.length ? ' ' + say.join(' ') : '';
   }
   // A captain for the end of a Clutch Time run: this week's, or the next one still missing.
   const spare = () => { const L = list(), i = L.indexOf(cap()); for (let k = 0; k < L.length; k++) { const c = L[modn(i + k, L.length)]; if (!S.own[c.id]) return c; } return null; };

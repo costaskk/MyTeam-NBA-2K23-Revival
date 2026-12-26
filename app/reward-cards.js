@@ -637,7 +637,7 @@ window.RewardCards={
 "K2361836":{"group":"Takeover","kind":"takeover","goal":1,"text":"Finish this captain’s Takeover Agenda, or find them in the Vault, at the end of a Clutch Time run or in the Limited Option Pack.","adapted":true,"club":16},
 "K2361849":{"group":"Takeover","kind":"takeover","goal":1,"text":"Finish this captain’s Takeover Agenda, or find them in the Vault, at the end of a Clutch Time run or in the Limited Option Pack.","adapted":true,"club":7},
 "K2361850":{"group":"Takeover","kind":"takeover","goal":1,"text":"Finish this captain’s Takeover Agenda, or find them in the Vault, at the end of a Clutch Time run or in the Limited Option Pack.","adapted":true,"club":28},
-"K2361851":{"group":"Events","kind":"collect","goal":12,"text":"Collect the players in Season 3 / S3 Takeover Rewards.","adapted":true,"ids":["K2361644","K2361695","K2361704","K2361707","K2361710","K2361763","K2361775","K2361778","K2361783","K2361836","K2361849","K2361850"]},
+"K2361851":{"group":"Season XP","kind":"beyond","goal":4,"text":"Season 3 · Reach level 40, then finish the four groups of Beyond Level 40.","adapted":false,"season":3},
 "K2361852":{"group":"Moments","kind":"moments","goal":2,"text":"Any edition · Hit each target in one game. Separate games count.","adapted":true,"stats":{"pts":32,"ast":8},"series":false},
 "K2361853":{"group":"Happy Holidays","kind":"play","goal":1,"text":"Finish a game.","adapted":false,"event":"xmas"},
 "K2361854":{"group":"Happy Holidays","kind":"tenReb","goal":1,"text":"Grab 10 team rebounds in one game.","adapted":false,"event":"xmas"},
@@ -656,7 +656,7 @@ window.RewardCards={
 "K2361867":{"group":"Collector","kind":"count","goal":1250,"text":"Own 1,250 distinct player cards.","adapted":true},
 "K2361868":{"group":"Events","kind":"evw","goal":26,"text":"Win 26 event games.","adapted":true},
 "K2361879":{"group":"Takeover","kind":"takeover","goal":1,"text":"Beat this captain in Triple Threat on All-Star or pick them in Limited.","adapted":true,"event":"lunar"},
-"K2361880":{"group":"Events","kind":"collect","goal":10,"text":"Collect the players in Season 4 / S4 Takeover Rewards.","adapted":true,"ids":["K2361879","K2361923","K2361924","K2361925","K2361926","K2361928","K2361929","K2361930","K2361931","K2361932"],"event":"lunar"},
+"K2361880":{"group":"Events","kind":"collect","goal":10,"text":"Lock in the ten Takeover players of the Lunar New Year and earn the five Event Cards.","adapted":false,"ids":["K2361879","K2361923","K2361924","K2361925","K2361926","K2361928","K2361929","K2361930","K2361931","K2361932"],"event":"lunar"},
 "K2361923":{"group":"Takeover","kind":"takeover","goal":1,"text":"Beat this captain in Triple Threat on All-Star or pick them in Limited.","adapted":true,"event":"lunar"},
 "K2361924":{"group":"Takeover","kind":"takeover","goal":1,"text":"Beat this captain in Triple Threat on All-Star or pick them in Limited.","adapted":true,"event":"lunar"},
 "K2361925":{"group":"Takeover","kind":"takeover","goal":1,"text":"Beat this captain in Triple Threat on All-Star or pick them in Limited.","adapted":true,"event":"lunar"},
@@ -671,7 +671,7 @@ window.RewardCards={
 "K2361964":{"group":"Crossover","kind":"cross","goal":1,"text":"Beat Jalen Ramsey in Triple Threat · Semi-Pro · First to 21.","adapted":true},
 "K2361965":{"group":"Crossover","kind":"cross","goal":1,"text":"Beat Deebo Samuel in Triple Threat · Semi-Pro · First to 21.","adapted":true},
 "K2361966":{"group":"Moments","kind":"moments","goal":2,"text":"Any edition · Hit each target in one game. Separate games count.","adapted":true,"stats":{"pts":34,"ast":8},"series":false},
-"K2362010":{"group":"Events","kind":"collect","goal":10,"text":"Collect the players in Season 4 / S4 Takeover Rewards II.","adapted":true,"ids":["K2362011","K2362012","K2362013","K2362014","K2362015","K2362016","K2362017","K2362018","K2362019","K2362020"],"event":"orbit"},
+"K2362010":{"group":"Events","kind":"collect","goal":10,"text":"Lock in the ten Takeover players of Out of Orbit and earn the five Event Cards.","adapted":false,"ids":["K2362011","K2362012","K2362013","K2362014","K2362015","K2362016","K2362017","K2362018","K2362019","K2362020"],"event":"orbit"},
 "K2362011":{"group":"Takeover","kind":"takeover","goal":1,"text":"Beat this captain in Triple Threat on All-Star or pick them in Limited.","adapted":true,"event":"orbit"},
 "K2362012":{"group":"Takeover","kind":"takeover","goal":1,"text":"Beat this captain in Triple Threat on All-Star or pick them in Limited.","adapted":true,"event":"orbit"},
 "K2362013":{"group":"Takeover","kind":"takeover","goal":1,"text":"Beat this captain in Triple Threat on All-Star or pick them in Limited.","adapted":true,"event":"orbit"},
@@ -747,7 +747,7 @@ window.RewardCards={
 "K2362083":{"group":"Galactic","kind":"collect","goal":2,"text":"Collect Kyrie Irving and Andrew Wiggins from Galactic Conquerors.","adapted":false,"ids":["K2362081","K2362082"]},
 "K2362084":{"group":"Moments","kind":"moments","goal":5,"text":"Any edition · Hit each target in one game. Separate games count.","adapted":true,"stats":{"pts":23,"ast":1,"reb":15,"blk":2,"stl":2},"series":false},
 "K2362085":{"group":"Moments","kind":"moments","goal":2,"text":"Any edition · Hit each target in one game. Separate games count.","adapted":true,"stats":{"pts":37,"ast":8},"series":false},
-"K2362101":{"group":"Events","kind":"collect","goal":10,"text":"Collect the players in Season 4 / S4 Takeover Rewards III.","adapted":true,"ids":["K2362147","K2362148","K2362149","K2362150","K2362151","K2362152","K2362153","K2362154","K2362155","K2362156"],"event":"allstar"},
+"K2362101":{"group":"Events","kind":"collect","goal":10,"text":"Lock in the ten Takeover players of the All-Star Showcase and earn the five Event Cards.","adapted":false,"ids":["K2362147","K2362148","K2362149","K2362150","K2362151","K2362152","K2362153","K2362154","K2362155","K2362156"],"event":"allstar"},
 "K2362145":{"group":"Moments","kind":"moments","goal":2,"text":"Any edition · Hit each target in one game. Separate games count.","adapted":true,"stats":{"pts":33,"reb":8},"series":false},
 "K2362146":{"group":"Moments","kind":"moments","goal":2,"text":"Any edition · Hit each target in one game. Separate games count.","adapted":true,"stats":{"pts":32,"reb":8},"series":false},
 "K2362147":{"group":"Takeover","kind":"takeover","goal":1,"text":"Beat this captain in Triple Threat on All-Star or pick them in Limited.","adapted":true,"event":"allstar"},
@@ -906,7 +906,7 @@ window.RewardCards={
 "K2362501":{"group":"Season XP","kind":"xp","goal":13400,"text":"Season 6 · Earn 13,400 XP.","adapted":false,"season":6},
 "K2362502":{"group":"Season XP","kind":"xp","goal":6100,"text":"Season 6 · Earn 6,100 XP.","adapted":false,"season":6},
 "K2362503":{"group":"Season XP","kind":"xp","goal":2550,"text":"Season 6 · Earn 2,550 XP.","adapted":false,"season":6},
-"K2362504":{"group":"Season wins","kind":"seasonWin","goal":39,"text":"Season 6 · Win 39 games.","adapted":true,"season":6,"mode":"win"},
+"K2362504":{"group":"Season XP","kind":"join","goal":1,"text":"Season 6 · Activate this season to claim the Level 1 player.","adapted":false,"season":6},
 "K2362528":{"group":"Crossover","kind":"cross","goal":1,"text":"Beat Lil Yachty in Triple Threat · Semi-Pro · First to 21.","adapted":true},
 "K2362600":{"group":"Collector","kind":"count","goal":2200,"text":"Own 2,200 distinct player cards.","adapted":false},
 "K2362824":{"group":"Vault","kind":"vault","goal":1,"text":"Win Triple Threat or Unlimited and open the Vault while this card is one of its prizes.","adapted":false},
@@ -1009,7 +1009,9 @@ window.RewardCards={
 "K2362195":{"group":"Collection rewards","kind":"collect","goal":10,"text":"Lock in the other 10 cards of All-Star Saturday. In 2023 you chose one of the four winners, here all four are yours.","adapted":true,"ids":["K2362183","K2362184","K2362185","K2362186","K2362187","K2362188","K2362189","K2362190","K2362191","K2362192"]},
 "K2362196":{"group":"Collection rewards","kind":"collect","goal":10,"text":"Lock in the other 10 cards of All-Star Saturday. In 2023 you chose one of the four winners, here all four are yours.","adapted":true,"ids":["K2362183","K2362184","K2362185","K2362186","K2362187","K2362188","K2362189","K2362190","K2362191","K2362192"]},
 "K2362598":{"group":"Collection rewards","kind":"collect","goal":15,"text":"Lock in the 15 Friday Heroes.","adapted":true,"ids":["K2362508","K2362512","K2362517","K2362530","K2362535","K2362541","K2362552","K2362558","K2362563","K2362575","K2362577","K2362581","K2362587","K2362589","K2362593"]},
-"K2362599":{"group":"Collection rewards","kind":"collect","goal":10,"text":"Lock in the 10 Tuesday Heroes.","adapted":true,"ids":["K2362523","K2362525","K2362546","K2362548","K2362569","K2362571","K2362583","K2362585","K2362595","K2362597"]}
+"K2362599":{"group":"Collection rewards","kind":"collect","goal":10,"text":"Lock in the 10 Tuesday Heroes.","adapted":true,"ids":["K2362523","K2362525","K2362546","K2362548","K2362569","K2362571","K2362583","K2362585","K2362595","K2362597"]},
+"K2363005":{"group":"Season XP","kind":"join","goal":1,"text":"Season 8 · Activate this season to claim the Level 1 player.","adapted":false,"season":8},
+"K2362999":{"group":"Season XP","kind":"xp","goal":89850,"text":"Season 8 · Earn 89,850 XP.","adapted":false,"season":8}
 };
 
 window.RewardReserve=(save,id)=>Number(save?.archive?.bonus?.[id]===1);

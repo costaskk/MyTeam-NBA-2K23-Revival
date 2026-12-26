@@ -10,7 +10,7 @@ const Collect = (() => {
     return [...M.values()].map(e => { const ids = [...new Set(e.steps.flatMap(s => s.ids))], own = ids.filter(i => S.own[i]).length, R = e.steps.flatMap(s => s.R); return { ...e, ids, own, lock: ids.filter(i => Keep.locked(i)).length, R, done: R.every(x => x.done), can: R.filter(can).length }; });
   }
   // Everything is owned, so locking in is all that is left.
-  const can = x => !x.done && !x.shut && x.r.ids.every(i => S.own[i]) && (x.r.team === undefined || S.dom[x.r.team] > 0);
+  const can = x => !x.done && !x.shut && x.r.ids.every(i => S.own[i]) && (!Beyond.need(x.r) || Beyond.cards(x.r.event) > 4) && (x.r.team === undefined || S.dom[x.r.team] > 0);
   const count = T => list(T).filter(e => e.can).length;
   const btn = e => e.can ? `<button class="go" data-a="collclaim" data-k="${e.x.i}">${e.ids.some(i => S.own[i] && !Keep.locked(i)) ? 'Lock in and claim' : `Claim ${e.can > 1 ? `${e.can} players` : 'player'}`}</button>` : '';
   const state = e => e.done ? '<b class="ok">Collected</b>' : `<b>${e.own} of ${e.ids.length}</b><span class="dim">${e.lock} locked in</span>`;

@@ -131,8 +131,10 @@ const Missions = (() => {
         if(r.rematch){playable=value===goal;goal++;value+=p[id]||0;}
         else if(r.team!==undefined){goal++;value+=dom();}
         details=r.ids.filter(i=>!has(i)).slice(0,3).map(i=>BY[i].n).join(' · ');
+        if(Beyond.need(r)){goal+=5;value+=Beyond.cards(r.event);}
         if(details)details='Missing '+details;
         else if(locks.length)details='All collected. Lock them in to finish.';
+        else if(value<goal&&Beyond.need(r))details='Event Cards to go: '+(goal-value);
         break;
       case 'join':value=Number(a.season===r.season);break;
       case 'xp':value=a.xp[r.season]||0;break;

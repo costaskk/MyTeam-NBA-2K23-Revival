@@ -205,6 +205,8 @@ The buttons on the **Career** page jump to the next release, a week ahead or to 
 
 **Season levels.** Every season has 40 levels with the MyTEAM rewards and XP of NBA 2K23, 150,000 XP in all. Outside a career, the track of the nine seasons changes each month.
 
+**Beyond Level 40** follows in Season 3. After level 40, four groups of agendas open one week apart. Each pays 30 tokens, all four bring 97 Shawn Kemp. Season 3, the reward and the first group are on record, the other groups are Revival's own.
+
 </details>
 
 <details>
@@ -252,7 +254,7 @@ On record are the packs, that they could not be auctioned, most of their levels 
 
 The companion shows acquisition hints. Play and claim on Windows. The roster and any existing collections stay intact. The board distinguishes documented goals from offline adaptations. **Revival rules** include custom team challenges, alternate stat goals and substitutes for retired online requirements. Opponents and secondary prizes can differ even when a classic target matches. A manually entered final score cannot supply player stats.
 
-The catalog reserves 1,010 edition IDs, including Series 1, for reward or token paths. A mixed-source reward reserves just one copy. Before hosting your own auction service, apply the [auction restriction](supabase/migrations/20261222_reward_cards.sql), [cloud claim migration](supabase/migrations/20261222_reward_claims.sql) and [profile migration](supabase/migrations/20261223_v14_profile.sql) , [collection rewards](supabase/migrations/20261224_collection_rewards.sql) and [events and starters](supabase/migrations/20261226_events_starters.sql) after the other market migrations. Run `python tools/build_rewards.py` and `python web/build_assets.py` together when the catalog changes.
+The catalog reserves 1,012 edition IDs, including Series 1, for reward or token paths. A mixed-source reward reserves just one copy. Before hosting your own auction service, apply the [auction restriction](supabase/migrations/20261222_reward_cards.sql), [cloud claim migration](supabase/migrations/20261222_reward_claims.sql) and [profile migration](supabase/migrations/20261223_v14_profile.sql) , [collection rewards](supabase/migrations/20261224_collection_rewards.sql) and [events and starters](supabase/migrations/20261226_events_starters.sql) after the other market migrations. Run `python tools/build_rewards.py` and `python web/build_assets.py` together when the catalog changes.
 
 Historical references include the [Crossover](https://www.gamepur.com/guides/nba-2k23-how-to-unlock-j-cole-jack-harlow-in-myteam), [Galactic waves](https://www.gamepur.com/guides/nba-2k23-how-to-complete-galactic-conquerors-spotlight-challenges-and-get-98-ovr-kevin-garnett-in-myteam), [college challenges](https://www.gamepur.com/guides/nba-2k23-how-to-complete-bracket-busters-skill-challenges-and-get-98-ovr-pete-maravich), [holiday collection](https://www.gamepur.com/guides/nba-2k23-how-to-complete-happy-holidays-agenda-challenges-and-get-all-rewards-in-myteam), [Embiid objectives](https://www.gamepur.com/guides/nba-2k23-how-to-get-96-ovr-moments-joel-embiid-in-myteam), [Trophy Case](https://www.planetsport.com/basketball/news/nba-2k23-myteam-guide-every-trophy-case-agenda-30-teams), [Bird upgrade](https://www.reddit.com/r/MyTeam/comments/144jjz6) and [collector milestones](https://www.gamepur.com/guides/nba-2k23-all-collector-rewards-in-myteam).
 
@@ -274,7 +276,7 @@ The Halloween, Thanksgiving, holiday, Lunar New Year, Out of Orbit, All-Star and
 <details>
 <summary><b>Domination, collection and packs</b></summary>
 
-**Domination** is split into divisions and conferences as in NBA 2K23. Each team you beat gives its reward player. Clearing a division, a conference and all 30 teams gives a better one each time.
+**Domination** is split into divisions and conferences as in NBA 2K23. Each team you beat gives its reward player. Clearing a division, a conference and all 30 teams gives a better one each time. From Season 5, **Series 2** is a tier of its own: beat a team by the margin on its tile and you get one of its Series 2 cards. The margins are Revival's own.
 
 **Collection** opens by season, then by set, with their original logos. Cards you don't own are grey; select one to see every way to get it. Complete sets and seasons turn gold. Once you own a whole set you can lock it in for its collection reward. Locked cards can no longer be sold.
 
@@ -389,7 +391,7 @@ The Windows launcher prepares the selected ball for the standard, Spalding, defa
 <details>
 <summary><b>Window, lineup and replay cards</b></summary>
 
-A fresh desktop window opens on Home on your primary display. Use **Alt + Enter** or the expand button for fullscreen. The × beside it saves and closes Revival. Closing the launcher stops its tracker and leaves NBA 2K23 running.
+A fresh desktop window opens on Home on your primary display. Use **Alt + Enter** or the button at the foot of the menu for fullscreen. The window has its own buttons at the top right. In fullscreen, move the pointer to the top edge to see them. Closing the window saves and closes Revival. Closing the launcher stops its tracker and leaves NBA 2K23 running.
 
 Both clients include all **3,284 player editions** with edition-specific ratings, badges, animation names, tendencies, hot zones and artwork links. Remote images need an internet connection. Open **Collection** on the [web companion](https://myteam-nba-2k23-revival.vercel.app/) to browse without signing in. Your own collection and auction actions require a profile.
 
@@ -446,7 +448,7 @@ Before a game starts, Revival reopens its prepared roster and checks players, ra
 
 Run `node tools/update-card-library.js` from the project root after new scans. It exports the shared card fields to the app's catalog. The companion runs the app's own pages: `python web/build_assets.py` copies scripts, styles, pictures and catalogs from `app/` to `web/` and writes `web/index.html` and `web/sw.js`. Run it after every change in `app/`. Only `web.js`, `web.css`, `sw.in.js`, `badge-links.js`, the manifest and the icon are written by hand in `web/`. Run `node tools/verify_web.js` and `node tools/verify_cloud.js` with Playwright and PostgreSQL 16 to check companion, app and database together. Run `python tools/verify_collection.py` with Python Playwright and Chromium for the offline UI and inventory checks. Write the player-facing changes in `packaging/notes/vX.Y.Z.md`. The workflow also includes the commit history since the preceding version. Review and commit both catalogs with the new `packaging/VERSION` on main. The release workflow builds the Windows installer and attaches it to the new tag. Local scans are private until the maintainer publishes a catalog update.
 
-Run `node tools/verify_career.js` for the career, levels, Trophy Case, Exchange and evolutions. Run `node tools/verify_modes.js` for the modes, the wheel and the Badge Lab. Run `node tools/verify_app.js` and `node tools/verify_events.js` and `node tools/verify_rewards.js` for a whole Clutch Time game and for the events, token market and rewards. `tools/simstats.ps1` checks the live stats reader.
+Run `node tools/verify_career.js` for the career, levels, Beyond Level 40, Trophy Case, Exchange and evolutions, and `node tools/verify_reveal.js` for the openings. Run `node tools/verify_modes.js` for the modes, the wheel and the Badge Lab. Run `node tools/verify_app.js` and `node tools/verify_events.js` and `node tools/verify_rewards.js` for a whole Clutch Time game and for the events, token market and rewards. `tools/simstats.ps1` checks the live stats reader.
 
 Run `python tools/verify_matchups.py` with Playwright, Chromium and the launcher's original roster backup to exercise all modes offline.
 

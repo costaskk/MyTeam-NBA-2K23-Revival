@@ -61,7 +61,7 @@ const Shell = (() => {
 const LIVEC = ['pts', 'reb', 'ast', 'tp', 'fp', 'fpg', 'fpw', 'p25', 'dd', 'play', 'realplay', 'win', 'real', 'by15', 'close', 'dom', 'tt', 'ct', 'ev', 'evw'];
 // Every open agenda and evolution this game can move. The tracker over the game reads them from the save.
 function liveGoals(G) {
-  tick0(); const k = G.m.k, ev = ['spot', 'flash', 'wk', 'boss'].includes(k), can = c => LIVEC.includes(c) && (c !== 'dom' || k === 'dom' || k === 'leg') && (!['tt', 'ct'].includes(c) || c === k) && (!['fp', 'fpg', 'fpw'].includes(c) || k === 'ct') && (!['ev', 'evw'].includes(c) || ev);
+  tick0(); const k = G.m.k, ev = ['spot', 'flash', 'wk', 'boss'].includes(k), can = c => LIVEC.includes(c) && (c !== 'dom' || ['dom', 'leg', 'dom2'].includes(k)) && (!['tt', 'ct'].includes(c) || c === k) && (!['fp', 'fpg', 'fpw'].includes(c) || k === 'ct') && (!['ev', 'evw'].includes(c) || ev);
   const ag = [['d', daily()], ['w', weekly()]].flatMap(([p, L]) => L.map(a => perItem(p, a)).filter(x => !x.got && x.v < x.m && can(x.counter)).map(x => ({ kind: 'agenda', id: x.id, period: p, label: x.t, counter: x.counter, target: x.m, season: S.per[p].id })));
   const evo = G.me.cards.map(c => { const p = S.own[c.id] && BY[c.id] && evoProg(BY[c.id]); return p && !p.full ? { kind: 'evo', card: c.id, label: `${c.n} evolution`, targetOvr: p.to, goals: p.L.map(x => ({ key: x.k, label: STN[x.k], start: (csOf(c.id)[x.k] || 0) - x.v, target: x.n })) } : null; }).filter(Boolean);
   return ag.concat(Fest.goals(can), evo);
@@ -71,7 +71,7 @@ function liveCount(G, s) {
   const now = { pts: s.home || 0, reb: 0, ast: 0, tp: 0, fp: 0, fpg: 0, p25: 0, dd: 0 }, k = G.m.k, d = s.home - s.away, ev = ['spot', 'flash', 'wk', 'boss'].includes(k);
   Object.values(s.players || {}).forEach(r => { ['reb', 'ast', 'tp', 'fp'].forEach(x => now[x] += r[x] || 0); if (r.pts >= 25) now.p25 = 1; if (['pts', 'reb', 'ast', 'stl', 'blk'].filter(x => r[x] >= 10).length > 1) now.dd = 1; });
   if (s.team) ['reb', 'ast', 'tp', 'fp'].forEach(x => now[x] = Math.max(now[x], s.team[x] || 0)); now.fpg = +(now.fp >= 3);
-  const hold = { play: 1, realplay: 1, ev: +ev }; if (d > 0) Object.assign(hold, { win: 1, real: 1, by15: +(d >= 15), close: +(d <= 5), dom: +(k === 'dom' || k === 'leg'), tt: +(k === 'tt'), ct: +(k === 'ct'), evw: +ev, fpw: +(k === 'ct' && now.fp > 0) });
+  const hold = { play: 1, realplay: 1, ev: +ev }; if (d > 0) Object.assign(hold, { win: 1, real: 1, by15: +(d >= 15), close: +(d <= 5), dom: +['dom', 'leg', 'dom2'].includes(k), tt: +(k === 'tt'), ct: +(k === 'ct'), evw: +ev, fpw: +(k === 'ct' && now.fp > 0) });
   return s.result ? { now: Object.assign(now, hold), hold: {} } : { now, hold };
 }
 function liveObjectives(G, s) {

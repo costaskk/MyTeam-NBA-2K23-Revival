@@ -40,7 +40,7 @@ const Dom = (() => {
   A.domclaim = () => { const b = snap(), n = due(); if (!n.length) return; toast.mute = true; try { settle(); save(); go(view); } finally { toast.mute = false; } Rw.show(gained(b), { title: 'Domination rewards', sub: n.map(x => x.n).slice(0, 4).join(', ') }); };
 
   // ---------- the page ----------
-  let tier = 0;
+  let tier = 0; const S2 = 3, tabs = n => `<div class="row sp"><div class="row tabs" role="tablist">${TIERS.map(([t], k) => `<button role="tab" aria-selected="${tier === k}" data-a="dtier" data-k="${k}">${t} <span class="dim">${domWon(k)}/30</span></button>`).join('')}<button role="tab" aria-selected="${tier === S2}" data-a="dtier" data-k="${S2}">Series 2 <span class="dim">${Dom2.count()}/30</span></button></div>${n ? `<button class="go" data-a="domclaim">Claim ${n} reward${n > 1 ? 's' : ''}</button>` : ''}</div>`;
   const flat = h => h.replace('<button', '<div').replace(/<\/button>$/, '</div>'), still = (id, o = {}) => card(BY[id], { a: 'view', cls: 'mini ' + (o.cls || '') }), pct = (a, b) => Math.round(a / b * 100);
   const prize = (x, k, cls = '') => { const n = beat(k, x.L), done = full(x, k), taken = done && got(x) && has(x.id); return `<div class="dm-prize ${cls} ${taken ? 'got' : done ? 'due' : ''}">${x.id ? still(x.id, { cls: has(x.id) ? '' : 'no' }) : `<span class="dm-pack">${wrapArt(heldArt(heldP(x.r.pack)), 'xs')}</span>`}<div><small>${taken ? 'Won' : done ? 'Ready' : `${n} of ${x.L.length}`}</small><b>${x.id ? esc(BY[x.id].n) : esc(PACKS[x.r.pack].n)}</b><em>${fmt(x.r.mt)} MT · ${x.r.tok} tokens${x.id ? ` · ${PACKS[x.r.pack].n}` : ''}</em><i class="dm-bar"><u style="width:${pct(n, x.L.length)}%"></u></i></div></div>`; };
   const team = (t, k) => {
@@ -48,10 +48,11 @@ const Dom = (() => {
     return `<button class="dm-team ${s ? 'won' : ''} s${s}" data-a="mode" data-k="dom" data-t="${key}" ${o ? '' : 'disabled'} aria-label="${esc(TEAMS[t])}, ${s} of 3 stars"><img class="dm-logo" src="art/logo${t}.png" alt="">${g ? `<span class="dm-gold ${has(g) ? '' : 'no'}">${flat(mini(BY[g]))}</span>` : ''}<b>${TEAMS[t]}</b><span class="dim">${o ? lineOvr(squad(t, k).cards) + ' OVR' : 'Locked'}${best ? ` · Best ${fmt(best)}` : ''}</span>${stars(s)}</button>`;
   };
   function page() {
+    if (tier === S2) return `<div class="dm" data-tier="3"><div class="dm-top"><div><img class="dm-mark" alt="Domination" src="look/fx/m_domination.webp"><p>${Dom2.open() ? 'All thirty teams with their Series 2 cards. Win by enough and one of them is yours.' : `Opens with Season 5, ${Car.say(168)}.`}</p></div>${Dom2.head()}</div>${tabs(due().length)}${Dom2.page()}</div>`;
     const L = steps(tier), whole = L[8], n = due().length, st = every.reduce((a, t) => a + (S.dom[domKey(t, tier)] || 0), 0);
     return `<div class="dm" data-tier="${tier}"><div class="dm-top"><div><img class="dm-mark" alt="Domination" src="look/fx/m_domination.webp"><p>${TIERS[tier][1]}. ${tier ? `Beat a team's ${TIERS[tier - 1][0]} squad to open this one.` : 'Beat a team for its player, a division for the next one, then the conference and all thirty.'}</p></div>
     <div class="dm-count"><b>${st}</b><span>of 90 stars</span></div>${prize(whole, tier, 'big')}<div class="dm-prize big ${has('K2362207') ? 'got' : ''}">${still('K2362207', { cls: has('K2362207') ? '' : 'no' })}<div><small>${domStars()} of 270 stars</small><b>${esc(BY.K2362207.n)}</b><em>Every star in all three tiers</em><i class="dm-bar"><u style="width:${pct(domStars(), 270)}%"></u></i></div></div></div>
-    <div class="row sp"><div class="row tabs" role="tablist">${TIERS.map(([t], k) => `<button role="tab" aria-selected="${tier === k}" data-a="dtier" data-k="${k}">${t} <span class="dim">${domWon(k)}/30</span></button>`).join('')}</div>${n ? `<button class="go" data-a="domclaim">Claim ${n} reward${n > 1 ? 's' : ''}</button>` : ''}</div>
+    ${tabs(n)}
     <div class="dm-confs">${CONF.map(([name], c) => `<section class="dm-conf c${c}"><header><h2>${name}</h2>${prize(L[6 + c], tier)}</header>${L.slice(0, 6).filter(x => x.conf === c).map(x => `<div class="dm-div ${full(x, tier) ? 'clear' : ''}"><h3>${esc(x.n)}</h3><div class="dm-teams">${x.L.map(t => team(t, tier)).join('')}</div>${prize(x, tier)}</div>`).join('')}</section>`).join('')}</div></div>`;
   }
   A.dtier = e => { tier = +e.dataset.k; again(); };

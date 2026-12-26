@@ -19,7 +19,7 @@ const Tc = (() => {
     's||blk|12|1;g|Muggsy Bogues|ast|19|1;g||pip|10|3;g|LaMelo Ball|tp|5|3;t||reb|30|1;g||pts|60|1;s||dunk|30|1;s||ast|150|1;s||pts|500|1;s||tp|15|1|m',
     'g||td|1|1;g||blk|2|3;s||dd|5|1;g||pts|40|2;g|PG|pts|68|1;g||ast|21|1;s||tp|30|1;s||reb|50|1;s||pts|500|1;s||dunk|20|1|m',
     'g||blk|2|3;g||tp|5|3;g|PG|ast|10|3;g||pts|30|3;g|Domantas Sabonis|dd|1|1;g||pts|51|1;s||pts|500|1;s||dunk|30|1;s||reb|50|1;s||pts|75|1|m',
-    'g|John Starks|tp|3|3;g|C|blk|2|3;g||pip|10|3;g||pts|62|1;g|RJ Barrett|dd|1|1;s||tp|30|1;s||pts|500|1;s||ast|150|1;s||reb|50|1;s||reb|20|1|m',
+    'g|John Starks|tp|3|3;g|C|blk|2|3;g||pip|10|3;g||pts|62|1;g|R.J. Barrett|dd|1|1;s||tp|30|1;s||pts|500|1;s||ast|150|1;s||reb|50|1;s||reb|20|1|m',
     's|Jerry West|ast|30|1;g||pts|20|3;g||dunk|3|3;g|LeBron James|ast|10|2;s||dd|5|1;g|Kobe Bryant|pts|81|1;s||tp|30|1;s||reb|50|1;s||pts|500|1;s||reb|20|1|m',
     'g|Scott Skiles|ast|30|1;g||pts|20|3;g||dunk|3|3;s|Wendell Carter Jr.|pip|30|1;s||dd|3|1;g|SG|pts|50|1;s||tp|30|1;s||pts|500|1;s||blk|30|1;s||reb|20|1|m',
     'g||pts|20|3;g||dunk|3|3;g||pip|10|3;s|Luka Doncic|tp|20|1;s|Luka Doncic|dd|2|1;g|Dirk Nowitzki|tp|3|3;s||tp|30|1;s||pts|500|1;s||reb|50|1;s||ast|30|1|m',

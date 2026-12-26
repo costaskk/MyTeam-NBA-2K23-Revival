@@ -70,6 +70,8 @@ async function run(b,port,w,h,part,parts){
   for(const [n,f] of [['card',()=>A.view({dataset:{id:lineC()[0].id}})],['find',()=>A.find()],['pick',()=>{go('lineup');document.querySelector('#main [data-a=pick]').click();}]]){
    await shut();await p.evaluate(()=>go('home'));await p.evaluate(f);await see('dialog '+n,'#modal');}
   await shut();await p.evaluate(()=>go('home'));await p.waitForTimeout(200);
+  const wt=await p.evaluate(()=>{const e=[...document.querySelectorAll('button')].filter(b=>b.getClientRects().length&&/(exit|close|quit|minimi|maximi|full.?screen)/i.test((b.getAttribute('aria-label')||'')+' '+b.id+' '+b.textContent)),t=document.querySelector('#window-tools').getBoundingClientRect();return{top:e.filter(b=>{const r=b.getBoundingClientRect();return r.top<innerHeight/3&&r.right>innerWidth*.6;}).map(b=>b.id||b.textContent),n:document.querySelectorAll('#window-tools').length,foot:t.left<240&&t.bottom<=innerHeight&&t.top>innerHeight*.6};});
+  ok(`${tag} the window's own buttons are the only ones at the top right`,!wt.top.length&&wt.n===1&&wt.foot,wt);
   const d=await p.evaluate(()=>{const m=document.querySelector('#main'),f=[...document.querySelectorAll('.dash .fan .card')].map(e=>[e.offsetLeft,e.offsetLeft+e.offsetWidth]),g=[...document.querySelectorAll('.dash .mode')].map(e=>e.style.getPropertyValue('--bg'));
    return{more:m.scrollHeight-m.clientHeight,apart:f.every((x,i)=>!i||x[0]>=f[i-1][1]),art:g.length===5&&g.every(x=>/mural_/.test(x))&&new Set(g).size===5};});
   ok(`${tag} Home fits without scrolling`,d.more<=2,d.more+'px');ok(`${tag} the five cards lie side by side`,d.apart);ok(`${tag} every mode has a picture of its own`,d.art);

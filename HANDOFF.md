@@ -25,6 +25,16 @@ NBA 2K23's servers closed on 31 December 2024, which removed MyTEAM. The owner (
 | Head coaches | 103 coaches, eight systems, bonuses by gem. Applied in the launcher and written into the ratings |
 | Batch add | Rebuild page: filter, then "Add all matching cards" |
 
+## Added 26 December 2026: Beyond Level 40, Series 2 Domination, one set of window buttons (v1.15.0)
+Tested in a browser with a pretend launcher. Not yet seen in a real game or in a real Edge window.
+- **`app/beyond.js`** (`Beyond`): Season 3 only. Groups in `G`, progress in `S.by` (`<group>_<agenda>`, `g<group>` when paid), which never resets. `S.n.beyond` is what Shawn Kemp's rule reads. Event Cards sit in `S.evc[event]`. `Beyond.need(r)` tells the collection rules how many are wanted. `Beyond.played(x)` counts a game for both.
+- **`app/series2.js`** (`Dom2`, mode `dom2`): open from Season 5 and outside a career. `S.d2[team]` is the card it gave, `S.d2.all` the prize for thirty. Counts as Domination in agendas, never in the 270 stars.
+- **`app/card-teams.js`**: team of the cards whose data names none. `Take.teamOf(c)` reads it.
+- **`app/desktop.js`**: the top right corner belongs to the window. `#window-tools` sits at the foot of the menu, the exit button shows only without a title bar.
+- **Results with one star** (`fin.one` in `app/match.js` and `app/stage.ps1`).
+- **SQL**: `20261228_beyond.sql`, made by `tools/build_rewards.py`. The owner runs it after `20261227_trophy_case.sql`.
+- **Tests**: `node tools/verify_career.js beyond`, `node tools/verify_reveal.js`, window buttons in `tools/verify_layout.js`.
+
 ## Added 26 December 2026: career, Trophy Case, Exchange, 40 levels (v1.14.0)
 Tested in a browser with a pretend launcher. Not yet seen in a real game.
 - **The clock**: every page asks `nowD()`/`NOW()` (`app/app.js`), never `Date` itself. `S.career = { s: club day on r, r: real day number, pace, seen }` moves it. `carD()` is the day since 9 September 2022. `AV()` are the cards that are out: use it wherever cards are drawn, sold or shown as opponents.

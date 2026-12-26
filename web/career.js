@@ -18,7 +18,7 @@ const Car = (() => {
     'Season 8': { 'End Game': [294, 301, 308, 315, 322, 329, 336, 343, 350], Invincible: [298, 305, 312, 319, 326, 333, 340, 347, 354], 'Season 8': 301 }
   }, PO = [221, 228];
   // The Super Packs that are on record, and the two base packs that grew the pool.
-  const EXTRA = [[168, 'base:s2'], [236, 'super:playoffs'], [249, 'super:6'], [252, 'base:at'], [280, 'super:promo']];
+  const EXTRA = [[77, 'super:2'], [168, 'base:s2'], [236, 'super:playoffs'], [249, 'super:6'], [252, 'base:at'], [280, 'super:promo']];
   // Reward cards outside the season sets came with the season their number belongs to. All-Time players come up with the level of the seasons.
   const EDGE = [2361405, 2361642, 2361866, 2362197, 2362489, 2362827, 2362988], ATS = [[89, 0], [91, 42], [94, 84], [96, 126], [97, 168], [99, 252]];
   let relC; function rel() {
@@ -42,7 +42,7 @@ const Car = (() => {
   let tlC; const timeline = () => tlC || (tlC = (() => { const T = {}, put = (d, x) => (T[d] ||= []).push(x); everyPack().forEach(p => [...new Set(p.c.map(relDay))].sort((a, b) => a - b).forEach((d, i, A) => put(d, { p, part: A.length > 1 ? i + 1 : 0, of: A.length }))); EXTRA.forEach(([d, id]) => put(d, { p: anyPack(id), part: 0, of: 1 })); return Object.entries(T).map(([d, L]) => ({ d: +d, L: L.sort((a, b) => a.p.theme - b.p.theme) })).sort((a, b) => a.d - b.d); })());
   const next = (d = D()) => timeline().find(x => x.d > d), first = p => Math.min(...p.c.map(relDay)), latest = p => Math.max(...p.c.map(relDay).filter(d => d <= D()));
   // The season so far in one pack, for the Tuesdays without a new set.
-  const superOf = s => { const c = everyPack().filter(p => p.se === s && !p.theme).flatMap(p => p.c).filter(out).sort((a, b) => b.o - a.o || sum(b) - sum(a)); return c.length > 2 ? { id: 'super:s' + s, n: `Season ${s} Super Pack`, se: s, sup: 1, theme: false, w: (Binder.look('Season ' + s) || ['#8f6bff', '#12083a']).slice(0, 2).concat('lightning'), c } : null; };
+  const superOf = s => { const c = everyPack().filter(p => p.se === s && !p.theme).flatMap(p => p.c).concat(s === 2 ? ALL.filter(c => SN(c) === 'Season 2 / Special Edition') : []).filter(out).sort((a, b) => b.o - a.o || sum(b) - sum(a)); return c.length > 2 ? { id: 'super:s' + s, n: `Season ${s} Super Pack`, se: s, sup: 1, theme: false, w: (Binder.look('Season ' + s) || ['#8f6bff', '#12083a']).slice(0, 2).concat('lightning'), c } : null; };
 
   // ---------- the shelf ----------
   // New sets stay two weeks, base packs until the next one takes over, Super Packs from Tuesday to Thursday, older seasons on weekends.

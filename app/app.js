@@ -225,8 +225,8 @@ function preview(m) {
   <div class="box"><div><h3>Coach it here</h3><p>${G.ct ? 'One quarter, four-point shots, sudden death if it is level.' : G.size === 3 ? 'First to 21, baskets count one and two.' : 'Four quarters from the real card ratings. You set the tactics each quarter.'}</p></div><button data-a="sim">Tip off</button></div></div></div>`);
   A.sim = () => live(G); A.ingame = () => ingame(G); A.score = () => manual(G);
 }
-const hostFor = m => m.k === 'on' ? m.home.seat : m.k === 'dom' && m.t % 100 === S.host ? (S.host + 1) % 30 : S.host;
-const awayFor = m => m.k === 'on' ? m.away.seat : m.k === 'dom' ? m.t % 100 : [28, 4, 1].find(t => t !== hostFor(m));
+const hostFor = m => m.k === 'on' ? m.home.seat : ['dom', 'dom2'].includes(m.k) && m.t % 100 === S.host ? (S.host + 1) % 30 : S.host;
+const awayFor = m => m.k === 'on' ? m.away.seat : ['dom', 'dom2'].includes(m.k) ? m.t % 100 : [28, 4, 1].find(t => t !== hostFor(m));
 const CTCOURT = 202;   // row of the Clutch Time arena in the game's own arena table
 const ttFill = L => pickBy(dayNo(), AV().filter(c => c.o <= 74 && c.r >= 0 && !L.some(x => x.n === c.n)), 7);   // seven low cards, so the six chosen ones lead the list on the Blacktop screen
 const gameJob = (G, id, x) => Object.assign(G.size === 3 ? { id, mode: 'tt', left: 0, right: 0, me: G.me.cards.map(c => c.n), opp: G.opp.cards.map(c => c.n) } : { id, mode: G.ct ? 'ct' : '', qlen: G.ql, left: awayFor(G.m), right: hostFor(G.m), teamName: hostName(G.m), foeName: G.m.k === 'on' ? G.opp.name : undefined, guest: G.m.k === 'on' ? G.m.away.handle : undefined, me: ((S.pend && S.pend.id === id && S.pend.me) || (More[G.m.k] ? G.raw.map(c => c.id) : lineFor(G.m.k))).map(i => BY[i]).filter(Boolean).map(c => c.n), opp: G.opp.cards.map(c => c.n) }, { diff: G.lv, lineup: G.me.cards.map(c => ({id:c.id,n:c.n})), foes: G.opp.cards.map(c => ({id:c.id,n:c.n})) }, x || {});

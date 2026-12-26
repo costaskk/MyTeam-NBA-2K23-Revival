@@ -43,11 +43,11 @@
 @keyframes crUp{from{opacity:0;transform:translateY(60px)}}@keyframes crFlip{from{opacity:0;transform:perspective(600px) rotateX(90deg)}}@keyframes crZoom{from{transform:scale(1.12)}}
 /* season track with pictures */
 .track .lv-i{display:grid;place-items:center;height:92px;width:100%;overflow:hidden}.track .lv-i>*{max-height:92px}.track .lv-i>.card{width:66px!important}.track .lv-i .opf{transform:scale(.55)}
-.lv-all ol{list-style:none;margin:14px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(142px,1fr));gap:9px}
-.lv-all li{position:relative;display:grid;justify-items:center;align-content:start;gap:4px;padding:12px 8px;border-radius:9px;background:#ffffff0c;text-align:center;min-height:178px}
-.lv-all li>span{height:104px;display:grid;place-items:center;overflow:hidden;width:100%}.lv-all li>span>*{max-height:104px}.lv-all li>span .card{width:74px!important}.lv-all li .opf{transform:scale(.62)}
-.lv-all li em{position:absolute;left:7px;top:5px;font-style:normal;font-weight:800;z-index:2}.lv-all li b{font-size:13.500px;line-height:1.2}.lv-all li small{color:var(--dim)}
-.lv-all li.big{background:linear-gradient(160deg,#4a3b7a88,#ffffff0c)}.lv-all li.got{box-shadow:inset 0 0 0 2px #5fd04f}
+.lv-all>ol{list-style:none;margin:14px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(142px,1fr));gap:9px}
+.lv-all>ol>li{position:relative;display:grid;justify-items:center;align-content:start;gap:4px;padding:12px 8px;border-radius:9px;background:#ffffff0c;text-align:center;min-height:178px}
+.lv-all>ol>li>span{height:104px;display:grid;place-items:center;overflow:hidden;width:100%}.lv-all>ol>li>span>*{max-height:104px}.lv-all>ol>li>span .card{width:74px!important}.lv-all>ol>li .opf{transform:scale(.62)}
+.lv-all>ol>li em{position:absolute;left:7px;top:5px;font-style:normal;font-weight:800;z-index:2}.lv-all>ol>li b{font-size:13.500px;line-height:1.2}.lv-all>ol>li small{color:var(--dim)}
+.lv-all>ol>li.big{background:linear-gradient(160deg,#4a3b7a88,#ffffff0c)}.lv-all>ol>li.got{box-shadow:inset 0 0 0 2px #5fd04f}
 /* evolution */
 .evb{position:absolute;right:2.500%;top:38%;display:grid;gap:2px;z-index:4;pointer-events:none}.evb svg{width:9px;height:13px;fill:#0b0f19;stroke:#ffd24a;stroke-width:1.400;filter:drop-shadow(0 1px 2px #000)}.evb svg.on{fill:#ffd24a}
 .evb.big{position:static;display:inline-flex;margin-right:9px;vertical-align:-3px}.evb.big svg{width:14px;height:21px}

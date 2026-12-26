@@ -144,7 +144,7 @@ with sync_playwright() as pw:
  check(Object.keys(S.own).filter(i=>RewardCards[i]).length===1,'starter extras');
  S.tt=S.line.slice(0,3);
  go('missions');
- check(list.length===1010 && !RewardCards.K2362883 && RewardCards.K2362828,'edition flags');
+ check(list.length===1012 && RewardCards.K2361851.kind==="beyond" && !RewardCards.K2362883 && RewardCards.K2362828,'edition flags');
  check(list.every(i=>BY[i] && (RewardCards[i].ids||[]).every(k=>BY[k]&&k!==i)),'dependencies');
  check(realPacks().every(p=>p.c.every(c=>!RewardCards[c.id])),'pack leak');
  check(market().every(l=>!RewardCards[l.id]),'local listing');
