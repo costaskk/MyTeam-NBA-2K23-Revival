@@ -7,7 +7,7 @@ BIN = Path(os.environ.get('PGBIN', '/usr/lib/postgresql/16/bin'))
 ORDER = '''profiles_auction private_rpc auction_bidding auction_settlement_permissions auction_tie_break auction_public_columns
 auction_unlimited_bids auction_limits_and_private_policy auction_buyout_escrow auction_claim_queue auction_starting_bid_cap
 auction_live_bid_refunds auction_legacy_rpc_compat'''.split()
-FILES = ['20261219_%s.sql' % n for n in ORDER] + ['20261222_reward_cards.sql', '20261222_reward_claims.sql', '20261223_v14_profile.sql', '20261223_versus.sql', '20261224_collection_rewards.sql']
+FILES = ['20261219_%s.sql' % n for n in ORDER] + ['20261222_reward_cards.sql', '20261222_reward_claims.sql', '20261223_v14_profile.sql', '20261223_versus.sql', '20261224_collection_rewards.sql', '20261226_events_starters.sql']
 missing = {p.name for p in (root / 'supabase/migrations').glob('*.sql')} ^ set(FILES)
 assert not missing, missing
 tmp = Path(tempfile.mkdtemp(prefix='mtpg')); port = '54399'

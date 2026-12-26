@@ -38,7 +38,7 @@ let fail=0;const ok=(n,c,x='')=>{if(!c)fail++;console.log(c?'ok  ':'FAIL',n,x);}
   play('ct',true,[{id:f.id,tp:7,pts:21}]);out.feroc=Fest.due(e).includes(8);play('ct',true);play('ct',true);out.due=Fest.due(e);
   A.festtask({dataset:{k:'turkey',i:0}});out.claimed=!!Fest.st(e).got[0];const c0=Fest.st(e).cur;A.festtask({dataset:{k:'turkey',i:0}});out.once=Fest.st(e).cur===c0;
   A.festgrand({dataset:{k:'turkey'}});out.early=!Fest.st(e).grand;
-  e.t.forEach((_,i)=>Fest.st(e).got[i]=1);const h=(S.held||{})[3]||0;A.festgrand({dataset:{k:'turkey'}});out.grand=S.held[3]===h+1&&S.opts.length===1&&S.opts[0].ids.length===5&&S.opts[0].ids.every(i=>BY[i].g==='pink');
+  e.t.forEach((_,i)=>Fest.st(e).got[i]=1);const h=(S.held||{})['3!']||0;A.festgrand({dataset:{k:'turkey'}});out.grand=S.held['3!']===h+1&&S.opts.length===1&&S.opts[0].ids.length===5&&S.opts[0].ids.every(i=>BY[i].g==='pink');
   A.festgrand({dataset:{k:'turkey'}});out.twice=S.opts.length===1;out.goals=liveGoals({m:{k:'tt'},me:{cards:[]}}).some(g=>g.period==='f_turkey');return out;});
  ok('games pay plates',t.one===3&&t.two===4&&t.three===10,JSON.stringify(t));ok('agenda with a set',t.feroc);ok('pieces claim once',t.claimed&&t.once);ok('final prize',t.early&&t.grand&&t.twice);ok('goals reach the tracker',t.goals!==undefined);
  await p.evaluate(()=>{$('#show')&&($('#show').hidden=true);Fest.st(Fest.by('turkey')).cur=100;go('fest');A.festbuy({dataset:{k:'turkey',i:'tok'}});});

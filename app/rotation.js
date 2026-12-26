@@ -28,10 +28,10 @@ const Rot = (() => {
   const ct = () => [2, 3, 5, 6, 8].map((n, i) => [n, name(CT[modn(MON(), 4)][i], MON() * 5 + i)]).concat([[10, ctTop(ctTier())]]);
   // Limited: six rings a season, the option pack stays the last one.
   const RINGS = [[{ tok: 15 }, { promo: 1 }, { ball: 'diamond' }, { tok: 100 }, { mt: 25000 }], [{ mt: 6000 }, { item: 3 }, { promo: 1, pick: 2 }, { ball: 'pink' }, { tok: 120 }], [{ pick: 2 }, { pack: 2 }, { dt: 1, tok: 40 }, { promo: 2 }, { ball: 'pink', mt: 10000 }]];
-  const rings = () => RINGS[modn(limWk().s, 3)].map((r, i) => name(r, limWk().s * 7 + i)).concat([{ opt: 1, pack: 3 }]);
+  const rings = () => RINGS[modn(limWk().s, 3)].map((r, i) => ({ ...name(r, limWk().s * 7 + i), ...(i === 2 ? { hof: 1 } : {}) })).concat([{ opt: 1, pack: 3 }]);
   // Unlimited: the table in limited.js in one season, these in the next ones. The two reward players stay where they are.
   const UNL = [0, [0, { tok: 12 }, { item: 2 }, { mt: 6000, pick: 1 }, { pack: 2 }, { promo: 1, tok: 10 }, { ball: 'diamond' }, { dt: 1, tok: 50 }, 0, { promo: 1, tok: 20 }, { mt: 15000 }, { ball: 'pink' }, { pack: 3, pick: 4 }], [0, { pick: 1, mt: 1500 }, { tok: 15 }, { promo: 1 }, { boost: 3 }, { pack: 2, tok: 10 }, { mt: 12000 }, { ball: 'pink' }, 0, { pack: 3 }, { tok: 60 }, { promo: 2 }, { ball: 'opal' }]];
-  const unl = i => { const L = UNL[modn(MON(), 3)], r = L && L[i]; return r ? name(r, MON() * 11 + i) : UT[i][4]; };
+  const unl = i => { const L = UNL[modn(MON(), 3)], r = L && L[i]; const h = { 6: 1, 11: 3 }[i], z = r ? name(r, MON() * 11 + i) : UT[i][4]; return h && z ? { ...z, hof: h } : z; };   // 75 wins one badge, 200 wins three
   // Draft, by season.
   const DR = [[{ tok: 5 }, { item: 3 }, { pack: 1 }, { pack: 2, tok: 10 }, { promo: 1 }, { pack: 3, pick: 3 }, { take: 1, pack: 3, tok: 80 }], [{ mt: 1500 }, { pack: 1 }, { boost: 3 }, { promo: 1 }, { tok: 30, pick: 2 }, { ball: 'diamond', pack: 2 }, { take: 1, promo: 2, tok: 60 }], [{ pick: 1 }, { tok: 12 }, { promo: 1 }, { item: 3 }, { pack: 2, mt: 4000 }, { promo: 1, tok: 40 }, { take: 1, ball: 'pink', dt: 1 }]];
   const draft = () => [1, 2, 3, 5, 7, 9, 12].map((n, i) => [n, name(DR[modn(MON(), 3)][i], weekNo() * 7 + i)]);

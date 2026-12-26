@@ -32,12 +32,12 @@ const Mark = (() => {
   // na: the round sticker with the crossed out gavel, oo: Original Owner. A card has one of them, as there is one place for it.
   const seal = (id, m, mine = true) => RewardCards[id] || /n/.test(m) ? 'na' : mine && !/b/.test(m) ? 'oo' : '', first = id => S.own[id] > 0 && !bought(id), free = (id, i = 0) => !RewardCards[id] && !/n/.test(at(id, i));
   const special = m => /h/.test(m) || !!gradeOf(m), worth = (c, m = '') => price(c) * (/h/.test(m) ? 2.5 : 1) * (UP[gradeOf(m)] || 1);
-  // From the Pack Market: can be auctioned. From rewards, tokens and free packs: stays yours. Now and then a Holo.
+  // From the Pack Market or a pack won in a mode: can be auctioned. From agendas, rewards, tokens and free packs: stays yours. Now and then a Holo.
   // The game's own text: Holos come "in market packs and even rewards".
   const pull = (c, market) => c.item ? '' : (market ? '' : 'n') + ((!market || !RewardCards[c.id]) && c.g !== 'fa' && Math.random() * 100 < HOLO ? 'h' : '');
   // For the market: other people's cards, some of them Holo or in a case.
   const offer = c => (c.g !== 'fa' && Math.random() * 100 < FOIL ? 'h' : '') + (c.g !== 'fa' && Math.random() * 100 < CASED ? Grade.roll() : '');
-  const say = (id, m, mine) => { const L = [], s = seal(id, m, mine); if (/h/.test(m)) L.push(['holo', 'Holo', 'The same player with a holographic finish. Any player from a pack or a reward can come out as one.']); if (s === 'oo') L.push(['oo', 'Original Owner', 'You are the first and only owner of this card.']); if (s === 'na') L.push(['na', 'Not for auction', RewardCards[id] ? 'A reward card. It cannot be sold in the auctions.' : 'It came from a reward, tokens or a free pack, so it cannot be sold in the auctions.']); if (!s && mine) L.push(['no', 'Bought', 'It had an owner before you.']); return L; };
+  const say = (id, m, mine) => { const L = [], s = seal(id, m, mine); if (/h/.test(m)) L.push(['holo', 'Holo', 'The same player with a holographic finish. Any player from a pack or a reward can come out as one.']); if (s === 'oo') L.push(['oo', 'Original Owner', 'You are the first and only owner of this card.']); if (s === 'na') L.push(['na', 'Not for auction', RewardCards[id] ? 'A reward card. It cannot be sold in the auctions.' : 'It came from an agenda, a reward, tokens or a free pack, so it cannot be sold in the auctions.']); if (!s && mine) L.push(['no', 'Bought', 'It had an owner before you.']); return L; };
   const chips = (id, m, mine = true) => say(id, m, mine).map(([k, t, d]) => `<li class="mkc ${k}" title="${esc(d)}"><i class="seal ${k}"></i><span><b>${t}</b>${esc(d)}</span></li>`).join('');
 
   // ---------- pictures ----------

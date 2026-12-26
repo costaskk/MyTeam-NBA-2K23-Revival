@@ -208,7 +208,7 @@ const Gear=(()=>{
     if(!s||!compatible(c,s))return;
     CourtUI.review('Equip shoes on '+c.n+'?',note(s)+(bag().worn[id]?' This replaces the existing shoe permanently.':''),null,'Equip',()=>{
       if(s!==bag().made[i]||!compatible(c,s))return;
-      bag().worn[id]=bag().made.splice(+i,1)[0];save();equip(id);toast('Shoe equipped for your next game.');
+      bag().worn[id]=bag().made.splice(+i,1)[0];num('shoe');save();equip(id);toast('Shoe equipped for your next game.');
     });
   };
   A.consumeBadge=e=>{

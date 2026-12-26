@@ -26,6 +26,8 @@
 | 🎁 **Packs and boxes** | Single, deluxe, 10 and 20 packs with openings, odds and lock-in rewards. |
 | 🪜 **Ascension** | Three boards, one above the other, with a grand prize at the top. |
 | 📅 **Events and agendas** | Eleven seasonal events on their own dates, an agenda for every week and every new pack, plus daily, weekly and career goals. |
+| 🌟 **A real start** | Choose one of five starters, open a 30-card kit, and evolve your way through the Starter agendas. |
+| 🎴 **Option packs** | All cards lie open and you keep the ones you want: players, Hall of Fame badges, Trophy Case. |
 | 📺 **Live tracker** | Score, clock, player stats and goals over the game, with real four-pointers in Clutch Time. |
 | 👕 **Your own club** | Name, logo, jerseys, courts, balls and shoes that show up in the game. |
 | ⚔️ **Head to Head** | Find an opponent and play through Steam Remote Play Together. |
@@ -148,6 +150,36 @@ The tracker reads the scoreboard and visible player totals. Leave the box score 
 </details>
 
 <details>
+<summary><b>The first team and the Starter agendas</b></summary>
+
+A new club chooses one of five starters, tries them in a Triple Threat game if it likes, takes a name and opens a 30-card kit with a full lineup. **Agendas → Starters** then opens another starter each time one is fully evolved, up to all five.
+
+| | From the original | Revival's own |
+| --- | --- | --- |
+| Starters | Ja Morant, Jimmy Butler and Joel Embiid at 80 overall, a try-out in Triple Threat, another starter for evolving the first | Devin Booker and Zion Williamson, after the five starters of NBA 2K21 and 2K22 |
+| Kit | 30 cards with players, customization and enhancements | Which cards are in it |
+| Agendas | Evolving starters | The other goals and prizes, and the five Starter packs with players of an earlier NBA 2K |
+
+**Lifetime** has goals without an end date, by mode, players, club and team. **This season** runs for a month. Clubs from before v1.13.0 have all of them.
+
+</details>
+
+<details>
+<summary><b>Option packs</b></summary>
+
+An option pack opens with all its cards face up. Select a card to see what it brings, keep as many as the pack allows, or leave it for later: it waits on the **Packs** page.
+
+| Pack | You keep | Where from |
+| --- | --- | --- |
+| Player option pack | 1 of up to 5 | On sale at weekends and as a flash pack, Limited with all rings, events |
+| Hall of Fame Badge Option Pack | 1, 2, 3, 5 or 10 of up to 15 | Season levels, Limited with three rings, Unlimited at 75 and 200 wins, agendas |
+| Trophy Case Option Pack | 1 of 5 | Season level |
+
+On record are the packs, that they could not be auctioned, most of their levels and win counts, and the picks of 1, 2, 3, 5 and 10. The layout of the screen, the prices and the size of the small badge packs are Revival's own.
+
+</details>
+
+<details>
 <summary><b>Missions and the reward archive</b></summary>
 
 **Agendas → Open Missions** opens the reward board. Choose an active season for new XP and wins. Each of the eight seasons keeps its own progress alongside the monthly ladder. Review player cards to see how to earn them. Use the group menu for special goals such as the Trophy Case Bird upgrade and the All-Time option pack.
@@ -163,7 +195,7 @@ The tracker reads the scoreboard and visible player totals. Leave the box score 
 
 The companion shows acquisition hints. Play and claim on Windows. The roster and any existing collections stay intact. The board distinguishes documented goals from offline adaptations. **Revival rules** include custom team challenges, alternate stat goals and substitutes for retired online requirements. Opponents and secondary prizes can differ even when a classic target matches. A manually entered final score cannot supply player stats.
 
-The catalog reserves 1,010 edition IDs, including Series 1, for reward or token paths. A mixed-source reward reserves just one copy. Before hosting your own auction service, apply the [auction restriction](supabase/migrations/20261222_reward_cards.sql), [cloud claim migration](supabase/migrations/20261222_reward_claims.sql) and [profile migration](supabase/migrations/20261223_v14_profile.sql) and [collection rewards](supabase/migrations/20261224_collection_rewards.sql) after the other market migrations. Run `python tools/build_rewards.py` and `python web/build_assets.py` together when the catalog changes.
+The catalog reserves 1,010 edition IDs, including Series 1, for reward or token paths. A mixed-source reward reserves just one copy. Before hosting your own auction service, apply the [auction restriction](supabase/migrations/20261222_reward_cards.sql), [cloud claim migration](supabase/migrations/20261222_reward_claims.sql) and [profile migration](supabase/migrations/20261223_v14_profile.sql) , [collection rewards](supabase/migrations/20261224_collection_rewards.sql) and [events and starters](supabase/migrations/20261226_events_starters.sql) after the other market migrations. Run `python tools/build_rewards.py` and `python web/build_assets.py` together when the catalog changes.
 
 Historical references include the [Crossover](https://www.gamepur.com/guides/nba-2k23-how-to-unlock-j-cole-jack-harlow-in-myteam), [Galactic waves](https://www.gamepur.com/guides/nba-2k23-how-to-complete-galactic-conquerors-spotlight-challenges-and-get-98-ovr-kevin-garnett-in-myteam), [college challenges](https://www.gamepur.com/guides/nba-2k23-how-to-complete-bracket-busters-skill-challenges-and-get-98-ovr-pete-maravich), [holiday collection](https://www.gamepur.com/guides/nba-2k23-how-to-complete-happy-holidays-agenda-challenges-and-get-all-rewards-in-myteam), [Embiid objectives](https://www.gamepur.com/guides/nba-2k23-how-to-get-96-ovr-moments-joel-embiid-in-myteam), [Trophy Case](https://www.planetsport.com/basketball/news/nba-2k23-myteam-guide-every-trophy-case-agenda-30-teams), [Bird upgrade](https://www.reddit.com/r/MyTeam/comments/144jjz6) and [collector milestones](https://www.gamepur.com/guides/nba-2k23-all-collector-rewards-in-myteam).
 
@@ -240,7 +272,7 @@ Revival sets difficulty and quarter length in NBA 2K23 before every game.
 | Holo | A player with a holographic finish, from packs and rewards. 2% each, a Revival setting, as 2K never published its own. Worth more in the Marketplace and the auctions. |
 | Slab | A graded card with its grade on the label. |
 | Original Owner sticker | You were the first to own it. Cards you had before v1.12.0 count as well. |
-| Crossed out gavel | From a reward, tokens or a free pack. It cannot be auctioned. |
+| Crossed out gavel | From a reward, an agenda, tokens, a free pack or an option pack. It cannot be auctioned. Packs from Unlimited and other modes do not have it. |
 
 **Exhibitions** (Play → Exhibitions): send cards that are in none of your lineups on missions around the world. Every mission asks for a number of players, a tier, a position, a team or Original Owner cards. The time runs in the real world, several missions can run at once, and each one can be done once. A card that is away cannot be used, sold, graded or upgraded.
 

@@ -9,7 +9,9 @@ The pictures in `app/look/real/` are cut from pictures that 2K published for NBA
 | HoopsGamers, season reward tracks (`hoopsgamers.com`) | Pack wrappers, season logos |
 | RealSport101 (`realsport101.com`) | Some set logos and wordmarks |
 
-`l_` files are logos, `p_` files are packs, `i_` files are icons.
+`l_` files are logos, `p_` files are packs, `i_` files are icons. `k_` files are launch pictures of sets, seasons and events, cropped and resized only.
+
+`s_` and `w_` files make the whole picture of a set: `s_` is the background and `w_` its lettering. Both are drawn for Revival by `tools/set_art.js` after the colors and motifs of the original cards and packs, because most sets were only published with a banner. They contain no photo and no logo.
 
 ## Not found
 

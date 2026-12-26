@@ -112,15 +112,15 @@ const Fest = (() => {
     ...(e.sets[1] ? [{ id: 'pack2', c: 10, m: 5, n: `${packOf(e.sets[1]).n} pack`, pic: wrapArt(packOf(e.sets[1]), 'sm'), f: () => hold(e.sets[1]) }] : []),
     { id: 'badge', c: 16, m: 2, n: 'Hall of Fame badge', pic: `<span class="em">${CardView.emblem(24, 4)}</span>`, f: () => { const it = Gear.item('badge:4:' + rnd(64)); Gear.collect(it); return it; } },
     { id: 'shoe', c: 16, m: 1, n: 'Diamond shoe', pic: `<span class="em lv-diamond">${Gear.svg('shoe', 'diamond')}</span>`, f: () => { const it = Gear.item('shoe:4:' + (1 + rnd(8))); Gear.collect(it); return it; } },
-    { id: 'opt', c: 30, m: 2, n: `${packOf(e.sets[0]).n} option pack`, pic: '<img alt="" src="look/fx/prize.webp">', sub: 'See three, keep one', f: () => option(`${packOf(e.sets[0]).n} option pack`, some(packOf(e.sets[0]).c, 3)) },
+    { id: 'opt', c: 30, m: 2, n: `${packOf(e.sets[0]).n} option pack`, pic: '<img alt="" src="look/fx/prize.webp">', sub: 'Five cards, keep one', f: () => option(`${packOf(e.sets[0]).n} Option Pack`, some(packOf(e.sets[0]).c, 5)) },
     // "Takeover Players Everywhere" of 2022: on these days the captains were in special packs. The only shelf with reward cards on it.
-    ...(['tip', 'turkey'].includes(e.k) ? [{ id: 'take', c: 45, m: 1, n: 'Takeover option pack', pic: `<img alt="" src="${Real.logo('Takeover')}">`, sub: 'Contains reward cards. See three captains, keep one', f: () => option('Takeover option pack', some(Take.list(), 3)) }] : [])
+    ...(['tip', 'turkey'].includes(e.k) ? [{ id: 'take', c: 45, m: 1, n: 'Takeover option pack', pic: `<img alt="" src="${Real.logo('Takeover')}">`, sub: 'Contains reward cards. See three captains, keep one', f: () => option('Takeover Option Pack', some(Take.list(), 3)) }] : [])
   ];
-  const hold = id => { S.held = S.held || {}; S.held[id] = (S.held[id] || 0) + 1; }, option = (t, L) => { optS().push({ t, ids: L.map(c => c.id) }); };
+  const hold = holdPack, option = (t, L) => { optS().push({ t, ids: L.map(c => c.id) }); };
   const some = (L, n) => { const one = L.filter((c, i) => L.findIndex(y => y.n === c.n) === i), fresh = one.filter(c => !S.own[c.id]); return pickBy(rnd(1e9), fresh.length >= n ? fresh : one, n); };
   const prizeSet = e => e.pickOf === 'pd' ? PDS.map(n => ALL.find(c => c.n === n && c.g === 'pink' && SN(c).startsWith('Season 1') && !RewardCards[c.id])).filter(Boolean) : packOf(e.pickOf).c;
   const grandText = e => e.grand ? 'an End Game Pack, 40 tokens and 3 Ascension picks' : `your choice of ${e.pickOf === 'pd' ? 'five Season 1 Pink Diamonds' : `five ${packOf(e.pickOf).n} cards`}, an End Game Pack and 40 tokens`;
-  function finale(e) { hold(3); S.tok += 40; if (e.grand) ascS().p += 3; else option(`${e.n}: choose a card`, some(prizeSet(e), 5)); st(e).grand = 1; }
+  function finale(e) { hold(3, 1); S.tok += 40; if (e.grand) ascS().p += 3; else option(`${e.n}: choose a card`, some(prizeSet(e), 5)); st(e).grand = 1; }
 
   // ---------- pictures ----------
   // Every event has a poster of its own: its colours, its weather and three of its players.
@@ -142,11 +142,11 @@ const Fest = (() => {
   function heroes(e) { const g = e.grand && BY[e.grand], L = packOf(e.sets[0]).c.concat(packOf(e.sets[1] || e.sets[0]).c), r = g ? [g] : []; for (const c of L) { if (r.length > 5) break; if (!r.some(y => y.n === c.n)) r.push(c); } return r; }
   async function paint(e) {
     const W = 1280, H = 720, cv = document.createElement('canvas'), x = cv.getContext('2d'), r = rand(e.k.length * 7919 + e.from[1]); cv.width = W; cv.height = H;
-    const [tex, court] = await Promise.all([image(`look/fx/${e.tex}.webp`), image('look/fx/court_night.webp')]);
+    const [tex, court, scene] = await Promise.all([image(`look/fx/${e.tex}.webp`), image('look/fx/court_night.webp'), image(Real.scene(Real.event(e.k)))]);
     const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, `color-mix(in srgb,${e.b} 80%,#07060f)`); g.addColorStop(.6, `color-mix(in srgb,${e.b} 60%,${e.a})`); g.addColorStop(1, `color-mix(in srgb,${e.a} 50%,#0b0917)`); x.fillStyle = g; x.fillRect(0, 0, W, H);
     const cover = (i, a, m) => { if (!i) return; const s = Math.max(W / i.width, H / i.height); x.globalAlpha = a; x.globalCompositeOperation = m; x.drawImage(i, (W - i.width * s) / 2, (H - i.height * s) / 2, i.width * s, i.height * s); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; };
-    cover(court, .5, 'overlay'); cover(tex, .5, 'screen');
-    x.save(); if (!FRONT.includes(e.deco)) DECO[e.deco](x, W, H, r, e); x.restore();
+    if (scene) cover(scene, 1, 'source-over'); else { cover(court, .5, 'overlay'); cover(tex, .5, 'screen'); }
+    x.save(); if (!scene && !FRONT.includes(e.deco)) DECO[e.deco](x, W, H, r, e); x.restore();
     const lit = x.createRadialGradient(W * .68, H * .55, 20, W * .68, H * .55, W * .42); lit.addColorStop(0, `color-mix(in srgb,${e.a} 60%,transparent)`); lit.addColorStop(1, 'transparent'); x.fillStyle = lit; x.fillRect(0, 0, W, H);
     const art = []; for (const c of heroes(e)) { if (art.length === 3) break; const a = await GameArt.of(c, 512); if (a) art.push(a); }
     art.map((a, i) => [a, i]).reverse().forEach(([a, i]) => { const h = H * (i ? .8 : .98), s = h / a.h * (a.k === 'g' ? .86 : 1), cx = W * [.68, .47, .89][i], y = H - a.h * s * (a.k === 'g' ? 1 : .9); x.save(); x.shadowColor = `color-mix(in srgb,${e.a} 70%,#000)`; x.shadowBlur = 40; if (i) x.filter = 'brightness(.72)'; x.drawImage(a.cv, cx - (a.mid) * s, y - a.y0 * s, a.cv.width * s, a.cv.height * s); x.restore(); });
@@ -166,20 +166,21 @@ const Fest = (() => {
   const shown = () => by(open) || live()[0] || E.slice().sort((a, b) => when(a).from - when(b).from)[0];
   const status = e => { const w = run(e); return w.live ? `<span class="live">${w.ticket ? 'Replay' : 'Live'}</span>${clock(w.end)}` : `<span class="fsoon">${day(w.from)}</span>${clock(w.from, 'Starts in')}`; };
   // The event's own logo from NBA 2K23, else the logos of the sets it brings back.
-  const sign = (e, small) => { const r = Real.event(e.k); return r ? `<span class="fsign">${Real.pic(r, e.n)}</span>` : small ? '' : `<span class="fsets">${e.sets.map(packOf).filter(Boolean).map(p => Real.logo(p.n)).filter(Boolean).slice(0, 3).map(u => `<span class="fsign s">${Real.pic(u)}</span>`).join('')}</span>`; };
+  const sign = (e, small) => { const r = Real.event(e.k); return r ? `<span class="fsign w"><i class="rb" style="background-image:url(${Real.scene(r)})"></i><img class="rl" src="${Real.word(r)}" alt="${esc(e.n)}"></span>` : small ? '' : `<span class="fsets">${e.sets.map(packOf).filter(Boolean).map(p => Real.logo(p.n)).filter(Boolean).slice(0, 3).map(u => `<span class="fsign s">${Real.pic(u)}</span>`).join('')}</span>`; };
   function banner(e, o = {}) {
     const w = run(e), n = due(e).length;
-    return `<section class="fban ${o.big ? 'big' : ''} ${w.live ? '' : 'off'}" ${look(e)}><div class="fb-t"><div class="row">${status(e)}</div>${sign(e)}<h2>${esc(e.n)}</h2><p>${esc(e.d)}</p>${w.live ? `<div class="fb-n"><span><b>${claimed(e)} of ${e.t.length}</b>agendas</span><span>${chip(e, st(e).cur)}${esc(e.cur[1].toLowerCase())}</span></div>` : ''}${o.big ? '' : `<div class="row"><button class="go" data-a="fest" data-k="${e.k}">${n ? `Claim ${n} piece${n > 1 ? 's' : ''}` : w.live ? 'Open event' : 'Look inside'}</button></div>`}</div></section>`;
+    return `<section class="fban ${o.big ? 'big' : ''} ${w.live ? '' : 'off'}" ${look(e)}><div class="fb-t"><div class="row">${status(e)}</div>${sign(e)}<h2>${esc(e.n)}</h2><p>${esc(e.d)}</p>${w.live ? `<div class="fb-n"><span><b>${claimed(e)} of ${e.t.length}</b>pieces</span>${Life.festDue(e) ? `<span><b>${Life.festDue(e)}</b>to claim</span>` : ''}<span>${chip(e, st(e).cur)}${esc(e.cur[1].toLowerCase())}</span></div>` : ''}${o.big ? '' : `<div class="row"><button class="go" data-a="fest" data-k="${e.k}">${n ? `Claim ${n} piece${n > 1 ? 's' : ''}` : w.live ? 'Open event' : 'Look inside'}</button></div>`}</div></section>`;
   }
   // The year at a glance, next event first.
   const year = () => `<div class="fyear">${E.slice().sort((a, b) => run(b).live - run(a).live || when(a).from - when(b).from).map(e => { const w = run(e); return `<button class="fy ${w.live ? 'on' : ''}" data-a="fest" data-k="${e.k}" ${look(e)}><small>${w.live ? 'Live now' : span(e)}</small>${sign(e, 1)}<b>${esc(e.n)}</b><span>${w.live ? left(w.end) + ' left' : `in ${Math.ceil((w.from - Date.now()) / DAY)} days`}</span></button>`; }).join('')}</div>`;
-  const cardsOf = e => Object.keys(RewardCards).filter(i => RewardCards[i].event === e.k && i !== e.grand);
+  const cardsOf = e => Object.keys(RewardCards).filter(i => RewardCards[i].event === e.k && i !== e.grand && !['pick', 'mural'].includes(RewardCards[i].kind));
   const TABS = {
     tasks: ['Agendas', e => {
       const p = st(e), w = run(e), k = e.t.length, cols = k === 16 ? 4 : k === 6 ? 3 : 3, rows = k / cols, got = claimed(e);
       return `<div class="fgrid"><div class="mural ${got === k ? 'whole' : ''}" ${look(e)} data-c="${cols}">${e.t.map((t, i) => `<i class="${p.got[i] ? 'on' : full(e, i) && w.live ? 'due' : ''}" style="--x:${cols > 1 ? i % cols / (cols - 1) * 100 : 0}%;--y:${rows > 1 ? (i / cols | 0) / (rows - 1) * 100 : 0}%;--c:${cols};--r:${rows}"><span>${i + 1}</span></i>`).join('')}</div>
       <div class="ftasks ${k > 9 ? 'many' : ''}">${e.t.map((t, i) => { const v = have(e, i), ok = p.got[i], f = v >= t[1]; return `<article class="${ok ? 'got' : f && w.live ? 'due' : ''}"><em>${ok ? '✓' : i + 1}</em><div><b>${esc(t[0])}</b>${t[4] ? `<small>${esc(t[4])}</small>` : ''}<div class="bar"><i style="width:${ok ? 100 : v / t[1] * 100}%"></i></div></div>${ok ? '' : f && w.live ? `<button class="go" data-a="festtask" data-k="${e.k}" data-i="${i}">Claim</button>` : w.live ? `<button data-a="go" data-k="${t[3]}" aria-label="Go and play: ${esc(t[0])}">${fmt(v)} / ${fmt(t[1])}</button>` : `<span class="dim">${fmt(t[1])}</span>`}</article>`; }).join('')}</div></div>
       <div class="fprize ${got === k && !p.grand && w.live ? 'due' : ''}"><img alt="" src="look/fx/prize.webp"><div><h3>The whole picture</h3><p>Every agenda adds a piece and ${amount(e, BONUS)}. The last piece brings ${esc(grandText(e))}.</p></div>${p.grand ? '<b class="ok">Claimed</b>' : `<button class="go" data-a="festgrand" data-k="${e.k}" ${got === k && w.live ? '' : 'disabled'}>${got} of ${k} pieces</button>`}</div>`; }],
+    more: ['More agendas', e => Life.festPage(e)],
     cards: ['Event cards', e => {
       const L = e.k === 'xmas' ? doors().map(c => c.id) : cardsOf(e), g = e.grand && Missions.status(e.grand), n = L.filter(i => S.own[i]).length, w = run(e);
       const head = g ? `<div class="fgrand">${card(BY[e.grand], { n: 1, cls: S.own[e.grand] ? '' : 'no' })}<div><small>Collect them all</small><h2>${BY[e.grand].o} ${esc(BY[e.grand].n)}</h2><p>${esc(g.r.text)}</p><div class="bar big"><i style="width:${g.value / g.goal * 100}%"></i></div><div class="row"><b>${g.value} of ${g.goal}</b>${g.done ? '<b class="ok">Owned</b>' : g.ready ? `<button class="go" data-a="missionClaim" data-id="${e.grand}">Claim ${esc(BY[e.grand].n)}</button>` : ''}</div></div></div>` : '';
@@ -190,6 +191,7 @@ const Fest = (() => {
     shop: ['Exchange', e => { const p = st(e), w = run(e); return `<p>Every game played during the event pays ${esc(e.cur[1].toLowerCase())}: 1 for a loss, 3 for a win, twice that in NBA 2K23. Agendas pay ${BONUS} each.</p><div class="fshop">${SHELF(e).map(x => { const leftN = x.m - (p.buy[x.id] || 0); return `<article><div class="fs-pic">${x.pic}</div><h3>${esc(x.n)}</h3><small>${x.sub ? x.sub + ', ' : ''}${leftN ? `${leftN} left` : 'Sold out'}</small><button class="${leftN && p.cur >= x.c && w.live ? 'go' : ''}" data-a="festbuy" data-k="${e.k}" data-i="${x.id}" ${leftN && p.cur >= x.c && w.live ? '' : 'disabled'}>${chip(e, x.c)}</button></article>`; }).join('')}</div>`; }],
     packs: ['Packs', e => shelf(e)]
   };
+  const tabsOf = e => e.k === 'bracket' ? { tasks: TABS.tasks, more: TABS.more, ...Star.tabs, cards: ['35 alumni', TABS.cards[1]], shop: TABS.shop, packs: TABS.packs } : TABS;
   const shelf = e => { const w = run(e), T = sale().filter(x => x.fest === e.k); return w.live ? `<div class="pks mt">${T.map(packCard).join('')}</div>` : `<div class="cal mt">${e.sets.map(packOf).filter(Boolean).map(p => `<button data-a="pkset" data-k="${esc(p.id)}">${wrapArt(p, 'xs')}<span><b>${esc(p.n)}</b>Season ${p.se}<br>${p.c.length} cards</span></button>`).join('')}</div>`; };
   const pager = (...a) => Shell.pager(...a);
   // Packs of the running events, three of them a day.
@@ -199,11 +201,11 @@ const Fest = (() => {
   let page = 0;
   V.fest = () => {
     tick0(); const e = shown(), w = run(e); open = e.k;
-    return `<div class="festp" ${look(e)}>${banner(e, { big: 1 })}<div class="row sp ftabs"><div class="row tabs" role="tablist">${Object.entries(TABS).filter(([k]) => k !== 'cards' || e.grand || cardsOf(e).length).map(([k, [n]]) => `<button role="tab" aria-selected="${tab === k}" data-a="festtab" data-k="${k}">${n}${k === 'tasks' && due(e).length ? `<em class="dot">${due(e).length}</em>` : ''}</button>`).join('')}</div>${w.live ? '' : `<button data-a="festopen" data-k="${e.k}" ${S.tok < TICKET ? 'disabled' : ''}>Open it for a week, ${TICKET} tokens</button>`}</div>${(TABS[tab] || TABS.tasks)[1](e)}<p class="fnote">${e.src ? 'Dates, cards and most agendas follow the 2022 and 2023 event. Offline play replaces its online games.' : 'The cards and their season are those of NBA 2K23. The agendas are made for MyTEAM Revival.'}</p></div>`;
+    return `<div class="festp" ${look(e)}>${banner(e, { big: 1 })}<div class="row sp ftabs"><div class="row tabs" role="tablist">${Object.entries(tabsOf(e)).filter(([k]) => k !== 'cards' || e.grand || cardsOf(e).length).map(([k, [n]]) => `<button role="tab" aria-selected="${tab === k}" data-a="festtab" data-k="${k}">${n}${(d => d ? `<em class="dot">${d}</em>` : '')(k === 'tasks' ? due(e).length : k === 'more' ? Life.festDue(e) : 0)}</button>`).join('')}</div>${w.live ? '' : `<button data-a="festopen" data-k="${e.k}" ${S.tok < TICKET ? 'disabled' : ''}>Open it for a week, ${TICKET} tokens</button>`}</div>${(tabsOf(e)[tab] || TABS.tasks)[1](e)}<p class="fnote">${e.src ? 'Dates, cards and most agendas follow the 2022 and 2023 event. Offline play replaces its online games.' : 'The cards and their season are those of NBA 2K23. The agendas are made for MyTEAM Revival.'}</p></div>`;
   };
   SUB.fest = 'events'; After.fest = hang;
   Object.assign(A, {
-    fest: e => { open = e.dataset.k; tab = 'tasks'; page = 0; go('fest'); if (!$('#modal').hidden) $('#modal').hidden = true; },
+    fest: e => { open = e.dataset.k; tab = e.dataset.t || 'tasks'; page = 0; go('fest'); if (!$('#modal').hidden) $('#modal').hidden = true; },
     festtab: e => { tab = e.dataset.k; page = 0; again0(); }, festpage: e => { page = +e.dataset.i; again0(); },
     festtask: e => { const f = by(e.dataset.k), i = +e.dataset.i; if (!due(f).includes(i)) return; const b = snap(); st(f).got[i] = 1; st(f).cur += BONUS; Missions.xp(200); S.xp += 200; save(); again0(); Rw.show(gained(b), { title: 'Piece added', sub: `${f.t[i][4] || f.t[i][0]}, ${amount(f, BONUS)}`, quick: 1 }); },
     festgrand: e => { const f = by(e.dataset.k); if (st(f).grand || claimed(f) < f.t.length || !run(f).live) return; const b = snap(); finale(f); save(); again0(); Rw.show(gained(b), { title: f.n + ' complete', sub: 'The whole picture' }).then(() => { if (optS().length && !f.grand) A.opt(); }); },
@@ -211,7 +213,7 @@ const Fest = (() => {
     festopen: e => { const f = by(e.dataset.k); if (run(f).live) return; const other = S.replay && S.replay.end > Date.now() && by(S.replay.k); if (other) return toast(`${other.n} is still open. One replay at a time.`, 1); CourtUI.review(`Open ${f.n} for a week?`, `Costs ${TICKET} tokens. Its agendas start from zero, its packs go on sale and its cards can be earned for seven days.`, null, 'Open event', () => { if (!spend(TICKET)) return; S.replay = { k: f.k, end: Date.now() + 7 * DAY }; delete S.per[key(f)]; tick(); save(); hud(); again0(); Snd.play('universal-reward', { v: .5 }); }); }
   });
   const again0 = () => { const y = Shell.y(); go(view); Shell.to(y); };
-  const badge = () => live().reduce((n, e) => n + due(e).length + (claimed(e) === e.t.length && !st(e).grand ? 1 : 0), 0) + (live().some(e => e.k === 'xmas') ? doors().filter(c => Missions.status(c.id).ready).length : 0);
+  const badge = () => live().reduce((n, e) => n + due(e).length + Life.festDue(e) + (claimed(e) === e.t.length && !st(e).grand ? 1 : 0), 0) + (live().some(e => e.k === 'xmas') ? doors().filter(c => Missions.status(c.id).ready).length : 0);
   const next = () => E.slice().sort((a, b) => when(a).from - when(b).from)[0];
   return { next, list: E, live, run, tick, shut, count, box, finish, goals, banner, year, sale, hang, badge, status, due, doors, st, pager, by };
 })();

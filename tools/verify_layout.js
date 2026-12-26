@@ -35,7 +35,7 @@ function look(sel){
  for(const e of root.querySelectorAll('*')){
   if(!e.getClientRects().length||e.closest('.sr,svg,select,canvas,.track,.lad,.wrp,.sea,.num,.ovl'))continue;
   const pic=e.tagName==='IMG'&&!e.matches('.art,.await-art,.floor,.cpic'),own=[...e.childNodes].some(n=>n.nodeType===3&&n.data.trim());if(!own&&!pic)continue;
-  if(own&&getComputedStyle(e).overflowX!=='visible'&&e.scrollWidth>e.clientWidth+1)say('t'+e.className+e.parentElement.className,`text cut ${e.scrollWidth-e.clientWidth}px: ${name(e)} in .${e.parentElement.className}`);
+  if(own&&e.clientWidth>1&&getComputedStyle(e).overflowX!=='visible'&&e.scrollWidth>e.clientWidth+1)say('t'+e.className+e.parentElement.className,`text cut ${e.scrollWidth-e.clientWidth}px: ${name(e)} in .${e.parentElement.className}`);
   let q=e;if(own){q=document.createRange();q.selectNodeContents(e);}q=q.getBoundingClientRect();
   for(let a=e.parentElement;a&&a!==root.parentElement;a=a.parentElement){
    const t=getComputedStyle(a);if(t.overflowX==='visible'||t.display==='contents')continue;if(/auto|scroll/.test(t.overflowX)&&a.scrollWidth>a.clientWidth+1)break;

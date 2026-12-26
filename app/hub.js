@@ -50,6 +50,7 @@ const Hub = (() => {
     const L = [], add = (n, t, a) => n && L.push([n, t, a]), c = claimable().length + seasonDue().length + Drop.count();
     add(+(S.daily !== today()), 'Daily free pack', 'data-a="free"'); add(c, `${c} reward${c > 1 ? 's' : ''} to claim`, 'data-a="go" data-k="agenda"'); add(+!S.log.got, 'Login reward and a spin', 'data-a="hublog"'); add(Wheel.n(), 'Spin the wheel', 'data-a="wheel"'); add(Roof.balls(), 'Drop the ball', 'data-a="drop"'); add(Exhib.ready(), 'Exhibitions back', 'data-a="xhnext"'); add(+vltS().wait, 'Open the Vault', 'data-a="vault"'); add(limS().doors, 'Choose a Limited door', 'data-a="doors"'); add(ascS().p, 'Ascension picks', 'data-a="asc"'); add(BadgeLab.ready(), 'Badge cards that fit', 'data-a="go" data-k="badges"'); add(S.dt || 0, 'Draft ticket', 'data-a="go" data-k="draft"'); return L;
   }
+  A.goag = e => { agTab = e.dataset.k; if (!$('#modal').hidden) A.close(); go('agenda'); };
   A.hublog = () => { agTab = 'l'; go('agenda'); };
   A.hub = () => {
     if (!S?.started) return; const D = due(), G = [['Play', K.map(k => [M[k].n, 'pmgo', k, M[k].c])], ['Team and cards', [['Lineup', 'go', 'lineup'], ['Collection', 'go', 'sets'], ['Badge Lab', 'go', 'badges'], ['Shoe Lab', 'go', 'gear'], ['Evolutions', 'go', 'evo'], ['Head coach', 'go', 'coach']]], ['Store and progress', [['Packs', 'go', 'packs'], ['Marketplace', 'go', 'market'], ['Auction House', 'go', 'auction'], ['Tokens', 'go', 'tokens'], ['Agendas', 'go', 'agenda'], ['Rewards', 'go', 'prizes'], ['Events', 'go', 'events'], ['Settings', 'go', 'set']]]];

@@ -37,7 +37,7 @@ const BadgeLab = (() => {
   // Pays, raises the badge and saves first. The scene only shows what has happened already.
   function apply(id, i, to, how) {
     const c = BY[id], from = lvl(c, i); if (how.card ? !(Gear.bag().stock[how.card] > 0) : !spend(bCost(from))) return false; if (how.card) Gear.use(how.card);
-    const up = (S.up ??= {})[id] ??= { a: {}, b: {} }; up.b[i] = to - Number(c.b[i]); num('up'); save(); hud(); scene(c, +i, from, to, how.card && Gear.item(how.card)); return true;
+    const up = (S.up ??= {})[id] ??= { a: {}, b: {} }; up.b[i] = to - Number(c.b[i]); num('up'); num('badge'); if (to > 3) num('hof'); save(); hud(); scene(c, +i, from, to, how.card && Gear.item(how.card)); return true;
   }
   A.badge = e => pick(e.dataset.id, e.dataset.badge);
   A.badgeup = e => { const { id, badge, k } = e.dataset, c = BY[id], b = k && Gear.item(k); if (!c || !Gear.can(c, +badge) || b && !Gear.allowed(c, b)) return; $('#modal').hidden = true; apply(id, +badge, b ? b.r : lvl(c, +badge) + 1, k ? { card: k } : {}); };

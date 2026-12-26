@@ -151,6 +151,8 @@ const Missions = (() => {
         playable=true;break;
       case 'cross':case 'bracket':case 'wave':playable=true;break;
       case 'vault':{const k=Vault.when(id);details=Vault.has(id)?'In the Vault this week':k===1?'In the Vault next week':'In the Vault in '+k+' weeks';break;}
+      case 'pick':case 'mural':details=Star.hint(id);break;
+      case 'starter':details=Begin.is(id)?'Fully evolve a starter to choose the next one':'A Starter agenda opens this pack';break;
       case 'asc':details=ascGrand()?.id===id?'Current board prize':'Rotating board prize';break;
       default:value=p[r.kind]||S.n?.[r.kind]||0;
     }
@@ -174,6 +176,8 @@ const Missions = (() => {
       playable?button('missionGame',r.kind==='wave'?'Play wave '+(value+1):'Play challenge',id,'go'):
       !done&&locks.length?`<button data-a="lockin" data-id="${locks.join(',')}">Lock in ${locks.length} card${locks.length>1?'s':''}</button>`:
       r.club!==undefined&&!done?`<button data-a="take" data-id="${id}">See its goals</button>`:
+      r.kind==='starter'?`<button data-a="goag" data-k="b">Starter agendas</button>`:
+      ['pick','mural'].includes(r.kind)?`<button data-a="fest" data-k="bracket" data-t="${r.kind==='pick'?'brt':'mural'}">See the event</button>`:
       r.kind==='vault'||r.kind==='asc'?`<button data-a="go" data-k="${r.kind==='vault'?'tt':'asc'}">Open mode</button>`:'';
     return `<article class="mission-tile${ready?' ready':''}" style="--gem:${GEMS[c.g][1]}">
       <div>${card(c,{sm:1})}</div><div><small>${esc(r.group)} · ${r.adapted?'Revival rules':'Classic goal'}</small>
@@ -208,6 +212,8 @@ const Missions = (() => {
        `<section class="mission-note"><b>Season ${RewardCards[id].season} · ${BY[id].n} · +${fmt(bonus)} XP</b><p>${cumulative?'Record '+n+' '+k.toUpperCase()+' across games':'Get '+target+' '+k.toUpperCase()+' in '+n+' game'+(n===1?'':'s')} with this reward.</p>${bar(progress()['crew'+id]||0,n)}</section>`).join('')}</div>`;
     return '';
   }
+  // The launch picture that belongs to a group of rewards.
+  const GP={'Trophy Case':'trophycase','All-Time':'alltime','Takeover':'takeover','Crossover':'crossover','Bracket Busters':'bracketbusters'};
   function render(){
     const a=book(), data=counts(),s=a.season;
     const all=ids.map(i=>status(i,data)),ready=all.filter(x=>x.ready&&x.r.kind!=='tokens').length;
@@ -218,7 +224,7 @@ const Missions = (() => {
     page=Math.min(last,Math.max(0,page));
     const options=(l,v)=>l.map(x=>`<option ${v===x?'selected':''}>${esc(String(x))}</option>`).join('');
     return `<div class="mission-page">
-      <div class="mission-banner"><div><small>MYTEAM · REWARD ARCHIVE</small><h1>Missions</h1>
+      <div class="mission-banner">${Real.shot(GP[group])?`<img class="mb-a" alt="" src="${Real.shot(GP[group])}">`:""}<div><small>MYTEAM · REWARD ARCHIVE</small><h1>Missions</h1>
       <p>${all.filter(x=>x.owned).length} / ${ids.length} owned · Non-auctionable editions</p>
       <div class="row">${button('missionReady',ready+' ready to claim')}<button data-a="go" data-k="agenda">Agendas</button></div></div>
       <div><label>Active season <select id="mission-season">${options([1,2,3,4,5,6,7,8],s)}</select></label>

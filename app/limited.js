@@ -11,42 +11,35 @@ function modeLv(m) {
 }
 
 // ---------- prizes that the other modes do not have ----------
-const promoNow = () => onSale().find(x => !x.p.theme && !x.flash).p, heldP = k => /^\d+$/.test(k) ? PACKS[k] : /^g:/.test(k) ? Gear.held(k) : pk(k), heldArt = p => p.se || p.gear ? p : coreP(p), heldName = p => p.se ? `${p.n} Pack` : p.n;
+const promoNow = () => onSale().find(x => !x.p.theme && !x.flash).p, heldBase = k => /^x:/.test(k) ? Star.pack(k) : /^\d+$/.test(k) ? PACKS[k] : /^g:/.test(k) ? Gear.held(k) : pk(k),
+  // A pack from an agenda is kept with "!" behind its id: its players cannot be auctioned. Packs from modes and events are like bought ones.
+  heldP = k => /!$/.test(k) ? Object.assign({}, heldBase(String(k).slice(0, -1)), { na: 1 }) : heldBase(k), heldArt = p => p.se || p.gear ? p : Object.assign(coreP(p), { na: p.na }),
+  holdPack = (id, na, n = 1) => { const k = id + (na ? '!' : ''); S.held = S.held || {}; S.held[k] = (S.held[k] || 0) + n; }, heldName = p => p.se ? `${p.n} Pack` : p.n;
 const TAKE = ['Season 5 / Bracket Busters Takeover Rewards', 'Season 4 / S4 Takeover Rewards III', 'Season 4 / S4 Takeover Rewards II', 'Season 4 / S4 Takeover Rewards', 'Season 3 / S3 Takeover Rewards', 'Season 2 / S2 Takeover Rewards', 'Season 1 / Takeover Rewards'];
 const takeSet = (s = limWk().s) => ALL.filter(c => SN(c) === TAKE[modn(s, TAKE.length)] && !['collect','bracket'].includes(RewardCards[c.id]?.kind)).sort(better).slice(0, 12);
 const optS = () => S.opts = S.opts || [], cupS = () => S.cups = S.cups || { ring: 0, six: 0, unl: 0 };
-function payMore(r) {
-  if (r.pk) { S.held = S.held || {}; S.held[r.pk] = (S.held[r.pk] || 0) + 1; } if (r.promo) { const p = promoNow(); S.held = S.held || {}; S.held[p.id] = (S.held[p.id] || 0) + r.promo; }
-  if (r.ball) { const L = poolOf(r.ball); add(L[rnd(L.length)], 'n'); } if (r.gear) { S.held = S.held || {}; S.held[r.gear] = (S.held[r.gear] || 0) + 1; }
+function payMore(r, na) {
+  if (r.pk) holdPack(r.pk, na); if (r.promo) holdPack(promoNow().id, na, r.promo);
+  if (r.ball) { const L = poolOf(r.ball); add(L[rnd(L.length)], 'n'); } if (r.gear) holdPack(r.gear, na && !/^g:/.test(r.gear));
   if (r.take) { const c = Take.spare(); if (c) add(c, 'n'); else S.tok += 60; }
   if (r.item) Gear.collect(Gear.item(r.item)); (r.items || []).forEach(i => Gear.collect(Gear.item(i))); if (r.dt) S.dt = (S.dt || 0) + r.dt; if (r.spin) Wheel.add('ct', r.spin);
+  if (r.look) { const [k, i] = r.look.split(':'); Looks.collect(Looks.item(k, i)); }
+  if (r.moment) optS().push({ t: `${r.moment > 1 ? 'Legendary' : 'Elite'} Moment`, ids: moments(r.moment).map(c => c.id) });
+  if (r.hof) Opt.add(Opt.badges(r.hof)); if (r.trophy) Opt.add(Opt.trophy());
   if (r.opt) optS().push({ t: 'Limited Option Pack', ids: takeSet().map(c => c.id) });
 }
-const moreText = r => [r.pk && heldName(pk(r.pk)), r.spin && `${r.spin} wheel spin${r.spin > 1 ? 's' : ''}`, r.item && `${rtName({ k: 'gear', it: Gear.item(r.item) })} ${r.item.startsWith('badge') ? 'badge' : 'boost'}`, r.items && r.text, r.dt && `${r.dt > 1 ? r.dt + ' ' : ''}Draft ticket${r.dt > 1 ? 's' : ''}`, r.gear && Gear.held(r.gear).n, r.promo && `${r.promo > 1 ? r.promo + ' ' : ''}${promoNow().n} Pack${r.promo > 1 ? 's' : ''}`, r.ball && `${GEMS[r.ball][0]} Prize Ball`, r.opt && 'Limited Option Pack', r.take && 'a Takeover captain'];
-const prizeIcon = r => r.c || r.card ? card(r.c ? BY[r.c.id || r.c] : setCard(...r.card), { sm: 1 }) : r.opt ? `<div class="opf">${takeSet().slice(0, 3).map(c => card(c, { sm: 1, a: 'nop' })).join('')}</div>` : r.ball ? ballB(r.ball) : r.pk || r.promo ? wrapArt(r.pk ? pk(r.pk) : promoNow(), 'xs') : rtPic(asTile(r));
+// Three Moments players to choose from: the lower half for an Elite Moment, the best for a Legendary one.
+const moments = k => { const L = ALL.filter(c => RewardCards[c.id]?.group === 'Moments').sort((a, b) => a.o - b.o || a.id.localeCompare(b.id)), h = L.length >> 1, P = k > 1 ? L.slice(h) : L.slice(0, h), F = P.filter(c => !S.own[c.id]); return pickBy(k * 97 + owned().length, F.length > 2 ? F : P, 3); };
+const moreText = r => [r.look && (c => `the ${c.n} ${Looks.KIND[c.look][1]}`)(Looks.item(...r.look.split(':'))), r.moment && `${r.moment > 1 ? 'a Legendary' : 'an Elite'} Moment of your choice`, r.pk && heldName(pk(r.pk)), r.spin && `${r.spin} wheel spin${r.spin > 1 ? 's' : ''}`, r.item && `${rtName({ k: 'gear', it: Gear.item(r.item) })} ${r.item.startsWith('badge') ? 'badge' : 'boost'}`, r.items && r.text, r.dt && `${r.dt > 1 ? r.dt + ' ' : ''}Draft ticket${r.dt > 1 ? 's' : ''}`, r.gear && Gear.held(r.gear).n, r.promo && `${r.promo > 1 ? r.promo + ' ' : ''}${promoNow().n} Pack${r.promo > 1 ? 's' : ''}`, r.ball && `${GEMS[r.ball][0]} Prize Ball`, r.opt && 'Limited Option Pack', r.hof && `Hall of Fame Badge Option Pack${r.hof > 1 ? ` (pick ${r.hof})` : ''}`, r.trophy && 'Trophy Case Option Pack', r.take && 'a Takeover captain'];
+const prizeIcon = r => r.c || r.card ? card(r.c ? BY[r.c.id || r.c] : setCard(...r.card), { sm: 1 }) : r.moment ? `<div class="opf">${moments(r.moment).map(c => card(c, { sm: 1, a: 'nop' })).join('')}</div>` : r.opt ? `<div class="opf">${takeSet().slice(0, 3).map(c => card(c, { sm: 1, a: 'nop' })).join('')}</div>` : r.hof || r.trophy ? Opt.art(r.hof ? { t: 'Hall of Fame Badge Option Pack', ids: Array(({ 1: 8, 2: 10, 3: 12 })[r.hof] || 15).fill('badge:4:27'), n: r.hof } : Opt.trophy()) : r.ball ? ballB(r.ball) : r.pk || r.promo ? wrapArt(r.pk ? pk(r.pk) : promoNow(), 'xs') : rtPic(asTile(r));
 
-// Choose one of up to twelve cards. The pack waits until a card is chosen.
-const Opt = {
-  async open() {
-    const o = optS()[0]; if (!o || Show.on) return; Show.on = true; let pickd = null;
-    try {
-      Show.up(); Show.rearm = null; Show.theme({ w: ['#ffd24a', '#2a1a6a'] }); const L = o.ids.map(i => BY[i]).filter(Boolean);
-      Show.st.innerHTML = `<div class="opg"><h1>${esc(o.t)}</h1><p>Choose one card. It is yours for good.</p><div class="opl">${L.map((c, i) => `<div class="fc opc" data-i="${i}" tabindex="0" role="button" aria-label="${esc(c.o + ' ' + c.n)}" style="--c:${GEMS[gq(c)][1]};--d:${i * 60}ms"><div class="in"><div class="bk"></div><div class="ft">${card(c, { a: 'nop' })}${S.own[c.id] ? '' : '<em class="nw">New</em>'}</div></div></div>`).join('')}</div></div>`; wantArt(L); Show.play('option-pack-open-show', { len: 4 }); await nap(calm() ? 0 : 900);
-      for (const e of Show.st.querySelectorAll('.opc')) { e.classList.add('on'); Show.play('generic-card-flip', { v: .4 }); await nap(calm() ? 0 : 110); }
-      const bar = c => { Show.ui.innerHTML = c ? `<button class="go" data-k="ok" data-pad="t">Keep ${c.o} ${esc(c.n)}</button><button data-k="later" data-pad="o">Decide later</button>` : '<span class="dim">Select a card first.</span><button data-k="later" data-pad="o">Decide later</button>'; };
-      const c = await new Promise(r => { const wire = () => Show.ui.querySelectorAll('button').forEach(b => b.onclick = () => r(b.dataset.k === 'ok' ? pickd : null)); bar(); wire(); Show.click = e => { const f = e.target.closest('.opc'); if (!f) return; pickd = L[+f.dataset.i]; Show.st.querySelectorAll('.opc').forEach(x => x.classList.toggle('sel', x === f)); Show.play('option-pack-select-card', { v: .7 }); bar(pickd); wire(); }; });
-      if (c) { optS().shift(); const nw = !S.own[c.id]; add(c, 'n'); save(); Show.click = null; Show.ui.innerHTML = ''; Show.play('option-pack-card-redemption'); const e = Show.st.querySelector('.sel'); if (e) { const [x, y] = mid2(e); Fx.burst(x, y, pal(gq(c)), 120, { v: 1000, k: 1, s: 12 }); } await nap(calm() ? 0 : 700); if (isTop(c) && (S.cut || 'full') !== 'off') await Show.cut(c, nw, o.t); toast(`${c.o} ${c.n} added to your collection.`); }
-    } finally { Show.on = false; Show.down(); go(view); }
-  }
-};
-A.opt = () => Opt.open();
 
 // ---------- Limited: weekly rules ----------
 const isFA = c => c.g === 'fa' || SN(c) === 'Rewards / Free Agent', inches = c => { const m = /(\d)'(\d+)/.exec(c.h || ''); return m ? +m[1] * 12 + +m[2] : 0; }, S1 = c => SN(c).startsWith("'23 NBA: Series 1"), gi = g => GO.indexOf(g);
 // top: best tier everyone may have. caps: how many cards above it. need: at least n cards of a kind. all: every card. same: one franchise. ovr: lineup overall.
 const LRULE = [
   // Draft years, picks and countries come from app/history.js.
-  { n: 'Starter show', from: 'Season 1, week 2', top: 'ruby', caps: { amethyst: 2 }, need: [1, 'Starter card', c => SN(c) === 'Rewards / Starter'] },
+  { n: 'Starter show', from: 'Season 1, week 2', top: 'ruby', caps: { amethyst: 2 }, need: [1, 'Starter card', c => Begin.is(c.id)] },
   { n: 'Sapphire city', from: 'Season 1, week 4', top: 'sapphire', caps: { ruby: 3 } },
   { n: 'Nineties night', from: 'March 2023', top: 'sapphire', caps: { pink: 1, ruby: 5 }, all: ['drafted in the 90s', c => decade(c, 1990)] },
   { n: "Class of '23", from: 'Season 1, week 5', top: 'sapphire', caps: { amethyst: 1, ruby: 5 }, need: [5, "'23 NBA: Series 1 cards", S1] },

@@ -1,6 +1,6 @@
 # MyTEAM Revival 2K23: handoff
 
-Last updated 25 December 2026. Everything needed to continue this project with another AI or by hand.
+Last updated 26 December 2026. Everything needed to continue this project with another AI or by hand.
 
 ## Goal
 NBA 2K23's servers closed on 31 December 2024, which removed MyTEAM. The owner (PC, Steam, Windows 11) wants it back offline: their collection, sets, pack opening, playable modes, real cards playable in the game, and an earnable currency to buy packs. No real money anywhere.
@@ -24,6 +24,19 @@ NBA 2K23's servers closed on 31 December 2024, which removed MyTEAM. The owner (
 | Jersey, home court, ball, logo | Built (`look.js`, `look_ui.js`, `ball.js`). Checked in the files, **not yet seen in the game** |
 | Head coaches | 103 coaches, eight systems, bonuses by gem. Applied in the launcher and written into the ratings |
 | Batch add | Rebuild page: filter, then "Add all matching cards" |
+
+## Added 26 December 2026: first team, option packs, agendas, art (v1.13.0)
+Tested in a browser with a pretend launcher. Not yet seen in a real game.
+- **`app/start.js`** (`Begin`): the first minutes (`S.begin.step`, 9 = done) and the Starter agendas. `starter()` in `app/app.js` opens it. `A.start({dataset:{id}})` is the short way in for tests. `Begin.is(id)` is a starter, `choices()` how many more may be picked.
+- **`app/option.js`** (`Opt`): `S.opts = [{ t, ids, n, seen }]`. `ids` are card ids, `badge:4:<i>` or looks, `n` is how many are kept, `seen` skips the wrapper. New option pack: `Opt.add({ t, ids, n })`, then `Opt.open(index)`. Prize keys `hof: n` and `trophy: 1` make one. What is kept is not for auction.
+- **`app/life.js`** (`Life`): Lifetime groups (`GR`), season agendas (`SG`, `crew(season)`), more agendas for the events (`FX`). `Life.played(x)` counts a finished game. Steps are paid by `Life.take(key)`.
+- **`app/stars.js`** (`Star`): limited events and the Bracket Busters tabs. **`app/community.js`** (`Comm`): Locker Codes and the pack vote.
+- **Not for auction**: `holdPack(id, na)` keeps a pack from an agenda under its id with a trailing `!`; `payPrize(r, 1)` does the same for a prize. Prizes of modes call it without the 1.
+- **`app/real-art.js`** (`Real`): `s_` scene and `w_` lettering make the whole picture of a set (`Real.full`), `k_` are launch pictures (`Real.shots`, `Real.shot`). `tools/set_art.js` draws both; no photo or logo is in them. Lists `SC` and `KA` must name every file.
+- **A prize that names a card** (`{ card: 'K…' }`) may be an id or a card in `payPrize`.
+- **SQL**: `20261226_events_starters.sql` (made by `tools/build_rewards.py`) has the rules for the new reward cards. The owner runs it.
+- CSS class names are shared by all style sheets. `r3` of the badge scene once hid the badge symbols of the option packs: look for a name before you use it.
+- **Tests**: `node tools/verify_modes.js start life stars option`.
 
 ## Added 25 December 2026: Exhibitions (v1.12.0)
 Tested in a browser with a pretend launcher. No part of it needs the game.

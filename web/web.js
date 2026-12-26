@@ -49,10 +49,10 @@ window.MTWeb = (() => {
   const appBox = () => box('Play with these cards', `<p>Packs, games and rewards happen in the Windows app, next to your own copy of NBA 2K23. Everything you earn there shows up here.</p><a class="btn" target="_blank" rel="noopener noreferrer" href="${APP}">Get the Windows app</a>`, 'wb-app');
   const install$ = () => install ? '<button class="go" data-a="webInstall">Install on this device</button>' : '';
 
-  // A new account without a team yet: the same five starters as in the app.
+  // A new account without a team yet: the same five starters as in the app, with the same starter kit.
   function starters() {
     if (S.started) { S = fresh(); index(); } $('#modal').hidden = true;
-    modal(`<section class="wb-start"><h1>Pick your first star</h1><p>Twelve more cards and 5,000 MT come with your choice.</p><div class="row">${ALL.filter(c => c.s === 91).map(c => card(c, { a: 'webStarter' })).join('')}</div><button class="lnk" data-a="cloudSignout">Sign out</button></section>`, true);
+    modal(`<section class="wb-start"><h1>Pick your first star</h1><p>A 30-card starter kit and 5,000 MT come with your choice. The other four follow as Starter agendas in the Windows app.</p><div class="row">${Begin.five().map(c => card(c, { a: 'webStarter' })).join('')}</div><button class="lnk" data-a="cloudSignout">Sign out</button></section>`, true);
   }
 
   // ---------- start ----------
@@ -78,9 +78,8 @@ window.MTWeb = (() => {
     const anims0 = anims; anims = c => { const g = DB.st[c.id]?.g || {}; return Object.keys(g).length ? `<div class="attrs cv-stats">${CardView.moves.map(([t, L]) => `<div><h3>${t}</h3>${L.map(k => `<div class="at"><span>${esc(k)}</span><b>${esc(g[k] || '–')}</b></div>`).join('')}</div>`).join('')}</div><h3>Dunk packages</h3><p>${esc(g.Dunks?.join(' · ') || 'None')}</p>` : anims0(c); };
     A.webInstall = async () => { const p = install; if (!p) return; install = null; p.prompt(); await p.userChoice; go(view); };
     A.webStarter = async e => {
-      const c = BY[e.dataset.id]; if (S.started || c?.s !== 91) return; add(c); const got = [c];
-      for (let p = 0; p < 5; p++) for (let k = 0; k < (p < 2 ? 3 : 2); k++) { const q = ALL.filter(x => x.p === p && x.f && !RewardCards[x.id] && x.g !== 'fa' && x.o >= 74 && x.o <= (k ? 79 : 83) && !got.some(y => y.n === x.n)), z = q[rnd(q.length)]; got.push(z); add(z); }
-      S.line = bestFive(got, 13).map(x => x.id); S.tt = S.line.slice(0, 3); S.started = true; try { await MTCloud.create(); $('#modal').hidden = true; go('home'); toast('Your club is ready. It is waiting in the Windows app too.'); } catch (x) { S = fresh(); S.started = false; toast(x.message, 1); }
+      const c = BY[e.dataset.id]; if (S.started || !Begin.is(c?.id)) return; Begin.found(c); S.begin.step = 9;
+      try { await MTCloud.create(); $('#modal').hidden = true; go('home'); toast('Your club is ready. It is waiting in the Windows app too.'); } catch (x) { S = fresh(); S.started = false; toast(x.message, 1); }
     };
     new MutationObserver(L => { for (const r of L) for (const n of r.addedNodes) tidy(n); }).observe(document.body, { childList: true, subtree: true });
 

@@ -56,10 +56,10 @@ const Take = (() => {
   const done = id => jobs(BY[id]).filter((_, i) => full(id, i)).length, due = id => run(id) ? jobs(BY[id]).map((_, i) => i).filter(i => full(id, i) && !run(id).got[i]) : [];
   const count = () => live().reduce((n, id) => n + due(id).length + (!S.own[id] && done(id) === jobs(BY[id]).length ? 1 : 0), 0);
   let rows = []; const box = R => { rows = R; };
-  function finish(G, win) {
-    const x = { k: G.m.k, win, me: G.me.cards, rows: rows.map(r => ({ ...r, c: BY[r.id] })).filter(r => r.c) }, say = []; rows = []; own();
+  function finish(G, win, d = 0) {
+    const x = { k: G.m.k, m: G.m, win, d, me: G.me.cards, rows: rows.map(r => ({ ...r, c: BY[r.id] })).filter(r => r.c) }, say = []; rows = []; own();
     for (const id of live()) { const s = run(id), was = due(id).length; jobs(BY[id]).forEach((j, i) => { const n = j.f(x); if (n && !full(id, i)) s.n[i] = (s.n[i] || 0) + n; }); if (done(id) === jobs(BY[id]).length) Missions.progress()[id] = 1; const n = due(id).length - was; if (n > 0) say.push(`${BY[id].n} Takeover: ${n} goal${n > 1 ? 's' : ''} complete.`); }
-    const more = Drop.played(x); if (more) say.push(more); return say.length ? ' ' + say.join(' ') : '';
+    const more = [Drop.played(x), Star.played(x), Life.played(x)].filter(Boolean).join(' '); if (more) say.push(more); return say.length ? ' ' + say.join(' ') : '';
   }
   // A captain for the end of a Clutch Time run: this week's, or the next one still missing.
   const spare = () => { const L = list(), i = L.indexOf(cap()); for (let k = 0; k < L.length; k++) { const c = L[modn(i + k, L.length)]; if (!S.own[c.id]) return c; } return null; };
@@ -70,7 +70,7 @@ const Take = (() => {
   const hero = id => { const c = BY[id], n = jobs(c).length, d = done(id), st = Missions.status(id), o = old()?.id === id && cap().id !== id, hv = S.own[id]; return `<section class="tk-h" style="--c:${GEMS[c.g][1]}"><div class="tk-c"><i class="vw-r"></i>${card(c)}</div><div class="tk-t"><small>${o ? 'Agenda picked up again' : 'Takeover of the week'}</small><h2>${c.o} ${esc(c.n)}</h2><p>${hv ? 'This captain is yours. The goals still pay their packs.' : `Finish all ${n} goals and ${esc(c.n)} joins you.`}</p><div class="bar big"><i style="width:${d / n * 100}%"></i></div><div class="row"><b>${d} of ${n} goals</b>${clock(o ? old().end : nextWeek(), o ? 'Ends in' : 'Next captain in')}${st.ready ? `<button class="go" data-a="missionClaim" data-id="${id}">Claim ${esc(c.n)}</button>` : hv ? '<b class="ok">Owned</b>' : ''}</div></div></section>${goals(id)}`; };
   function page() {
     const c = cap(), r = S.ct.run || 0, q = Vault.has(c.id), o = old(), L = list(), opt = takeSet(), next = [1, 2, 3].map(k => of(weekNo() + k)), S0 = [...new Set(L.map(x => x.s))];
-    return `<div class="tk">${hero(c.id)}${o && o.id !== c.id ? hero(o.id) : ''}
+    return `<div class="tk"><section class="kbn slim"><img alt="" src="${Real.shot('takeover')}"><h2>Takeover</h2><p>A new captain every week, with goals of their own.</p></section>${hero(c.id)}${o && o.id !== c.id ? hero(o.id) : ''}
     <h2 class="mt">Other ways to a captain</h2><div class="tk-w">
       <button data-a="go" data-k="tt"><img alt="" src="look/fx/vault.webp"><span><b>The Vault</b>${S.own[c.id] ? 'The next captain you miss is one of its prizes' : `${esc(c.n)} is one of its six prizes this week`}. Every Triple Threat or Unlimited win is a try.</span></button>
       <button data-a="go" data-k="play"><img alt="" src="look/fx/m_clutchtime.webp"><span><b>Clutch Time</b>The tenth win of a run brings ${spare() ? esc(spare().n) : '60 tokens'}. ${r} of 10 now.</span></button>
@@ -87,7 +87,7 @@ const Take = (() => {
   const strip = () => { const c = cap(), n = jobs(c).length, d = done(c.id), k = count(); return `<button class="tk-s" data-a="take" style="--c:${GEMS[c.g][1]}">${flat(c)}<span><small>Takeover of the week</small><b>${c.o} ${esc(c.n)}</b></span><span class="tk-d">${Array.from({ length: n }, (_, i) => `<i class="${full(c.id, i) ? 'on' : ''}"></i>`).join('')}</span><span>${k ? `<b class="ok">${k} to claim</b>` : `${d} of ${n} goals`}</span>${clock(nextWeek())}</button>`; };
   Object.assign(A, {
     take: e => { const id = e?.dataset?.id; if (id && !live().includes(id)) return look(id); $('#modal').hidden = true; Prizes.open('takeover'); },
-    takegoal: e => { const id = e.dataset.id, i = +e.dataset.i; if (!run(id) || !due(id).includes(i)) return; const b = snap(), j = jobs(BY[id])[i]; if (cap().id === id) own(); run(id).got[i] = 1; payPrize(j.r); Missions.xp(150); S.xp += 150; save(); softGo(view); Rw.show(gained(b), { title: 'Takeover goal', sub: j.t, quick: 1 }); },
+    takegoal: e => { const id = e.dataset.id, i = +e.dataset.i; if (!run(id) || !due(id).includes(i)) return; const b = snap(), j = jobs(BY[id])[i]; if (cap().id === id) own(); run(id).got[i] = 1; payPrize(j.r, 1); Missions.xp(150); S.xp += 150; save(); softGo(view); Rw.show(gained(b), { title: 'Takeover goal', sub: j.t, quick: 1 }); },
     takepick: e => { const id = e.dataset.id; if (old() || run(id) || S.own[id] || !BY[id]) return; CourtUI.review(`Pick up the agenda of ${BY[id].n}?`, `Costs ${TICKET} tokens. You have seven days for its goals.`, null, 'Pick it up', () => { if (old() || !spend(TICKET)) return; own().o = { id, end: Date.now() + 7 * DAY, n: {}, got: {} }; save(); hud(); $('#modal').hidden = true; Prizes.open('takeover'); }); }
   });
   return { G: { game, sum, wins, mode, dbl }, list, of, cap, jobs, teamOf, box, finish, run, have, full, done, due, count, live, spare, page, strip, status: id => ({ v: done(id), n: jobs(BY[id]).length, live: !!run(id) }) };

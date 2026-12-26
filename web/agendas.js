@@ -57,10 +57,10 @@ const Drop = (() => {
   const st = key => S.drop?.[key] || blank, have = (key, i) => { const j = def(key).jobs[i]; return Math.min(j.g, j.s ? Math.max(j.s(), st(key).n[i] || 0) : st(key).n[i] || 0); }, full = (key, i) => have(key, i) >= def(key).jobs[i].g;
   const done = key => def(key).jobs.filter((_, i) => full(key, i)).length, due = key => { const s = st(key), J = def(key).jobs, L = J.map((_, i) => i).filter(i => full(key, i) && !s.got[i]); if (done(key) === J.length && !s.got.all) L.push('all'); return L; };
   const count = () => live().reduce((n, x) => n + due(x.key).length, 0), own = (key, end) => D()[key] = D()[key] || { n: {}, got: {}, end };
-  const claim = (key, i) => { const x = live().find(q => q.key === key), s = own(key, x?.end), d = def(key); if (!due(key).includes(i)) return 0; s.got[i] = 1; const r = i === 'all' ? d.last : d.jobs[i].r, xp = i === 'all' ? 400 : d.jobs[i].xp; payPrize(r); Missions.xp(xp); S.xp += xp; return 1; };
+  const claim = (key, i) => { const x = live().find(q => q.key === key), s = own(key, x?.end), d = def(key); if (!due(key).includes(i)) return 0; s.got[i] = 1; const r = i === 'all' ? d.last : d.jobs[i].r, xp = i === 'all' ? 400 : d.jobs[i].xp; payPrize(r, 1); Missions.xp(xp); S.xp += xp; return 1; };
   // Agendas that ran out: what was finished and not collected is paid now.
   function tidy() {
-    let n = 0; const L = new Set(live().map(x => x.key)); for (const key of Object.keys(D())) if (!L.has(key) && !((S.drop[key].end || 0) > Date.now())) { let ok = true; try { def(key); } catch { ok = false; } if (ok) { const s = S.drop[key]; def(key).jobs.forEach((j, i) => { if (!s.got[i] && (s.n[i] || 0) >= j.g) { s.got[i] = 1; payPrize(j.r); n++; } }); if (!s.got.all && def(key).jobs.every((_, i) => s.got[i])) { payPrize(def(key).last); n++; } } delete S.drop[key]; }
+    let n = 0; const L = new Set(live().map(x => x.key)); for (const key of Object.keys(D())) if (!L.has(key) && !((S.drop[key].end || 0) > Date.now())) { let ok = true; try { def(key); } catch { ok = false; } if (ok) { const s = S.drop[key]; def(key).jobs.forEach((j, i) => { if (!s.got[i] && (s.n[i] || 0) >= j.g) { s.got[i] = 1; payPrize(j.r, 1); n++; } }); if (!s.got.all && def(key).jobs.every((_, i) => s.got[i])) { payPrize(def(key).last, 1); n++; } } delete S.drop[key]; }
     return n;
   }
   // One finished game. x comes from the Takeover agendas: {k, win, me, rows: [{c, pts, ...}]}.
