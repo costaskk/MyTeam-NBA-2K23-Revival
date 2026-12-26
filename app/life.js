@@ -15,7 +15,7 @@ const Life = (() => {
     ['first', 'First steps', 'The first days of a new club.', 'season1', () => [
       ['f_play', 'Play your first game', [1], () => N('play'), [{ mt: 1500 }], 100, 'play'], ['f_ct', 'Win a Clutch Time game', [1], () => N('ct'), [{ pack: 1 }], 150, 'play', 1], ['f_evo', 'Complete your first evolution', [1], () => N('evolve'), [{ tok: 10 }], 150, 'evo', 1],
       ['f_tt', 'Win a Triple Threat game', [1], () => N('tt'), [{ pick: 1 }], 100, 'tt'], ['f_pack', 'Open 3 packs', [3], () => N('pack'), [{ mt: 2500 }], 100, 'packs'], ['f_buy', 'Buy a card from the market', [1], () => N('buy'), [{ tok: 6 }], 100, 'market'], ['f_dom', 'Beat a Domination team', [1], () => N('dom'), [{ pick: 2 }], 150, 'play'],
-      ['f_lvl', 'Reach level 1 of a season', [1], () => +(season().l > 0 || Object.keys(S.per.s.got).some(k => k[0] === 'l') || N('lvl1') > 0), [{ c: 'K2361226' }], 200, 'agenda', 1], ['f_ten', 'Play 10 games in any mode', [10], () => N('play'), [{ c: 'K2361231' }], 200, 'play', 1]]],
+      ['f_lvl', 'Claim the first level of a season', [1], () => +(season().l > 1 || S.per.s.got.v1 || Object.keys(S.per.s.got).some(k => k[0] === 'l') || N('lvl1') > 0), [{ tok: 10 }], 200, 'agenda', 1], ['f_ten', 'Play 10 games in any mode', [10], () => N('play'), [{ c: 'K2361231' }], 200, 'play', 1]]],
     ['modes', 'Modes', 'Every mode has a climb of its own.', 'season4', () => [
       ['m_win', 'Win games in any mode', [5, 25, 75, 150, 300, 500], () => N('win'), [{ tok: 10 }, { pack: 1 }, { pack: 2 }, { ball: 'pink' }, { pack: 3, tok: 40 }, { ball: 'opal', tok: 100 }], 100, 'play', 1], ['m_dom', 'Win Domination games', [10, 33, 90], () => N('dom'), [{ promo: 1 }, { ball: 'diamond', tok: 25 }, { ball: 'pink', tok: 60 }], 150, 'play', 1],
       ['m_tt', 'Win Triple Threat games', [10, 35, 100, 250], () => N('tt'), [{ pack: 1 }, { spin: 1, mt: 5000 }, { ball: 'pink' }, { ball: 'opal' }], 125, 'tt', 1], ['m_ct', 'Win Clutch Time games', [10, 35, 100], () => N('ct'), [{ spin: 1 }, { promo: 2 }, { ball: 'pink' }], 125, 'play', 1], ['m_unl', 'Win Unlimited games', [5, 15, 50], () => N('unlw'), [{ promo: 1 }, { ball: 'diamond' }, { pack: 3, tok: 40 }], 150, 'unl', 1],
@@ -30,10 +30,10 @@ const Life = (() => {
     ['create', 'Team creation', 'Jerseys, courts, balls and logos nobody finds twice. They were the reason to open the Lifetime agendas in NBA 2K23.', 'season8', () => { const L = LOOK(), G = [['Win 3 games', 3, 'win', 'play'], ['Record 100 assists', 100, 'ast', 'play'], ['Make 40 threes', 40, 'tp', 'play'], ['Win 15 games', 15, 'win', 'play'], ['Score 2,500 points', 2500, 'pts', 'play'], ['Open 25 packs', 25, 'pack', 'packs'], ['Make 25 four-pointers', 25, 'fp', 'play'], ['Win 50 games', 50, 'win', 'play'], ['Win 20 Domination games', 20, 'dom', 'play'], ['Grab 1,000 rebounds', 1000, 'reb', 'play'], ['Win 25 games in NBA 2K23', 25, 'real', 'play'], ['Win 100 games', 100, 'win', 'play']]; return G.map(([t, g, k, go], i) => L[i] ? ['t_' + i, t, [g], () => N(k), [{ look: L[i] }], 150 + i * 20, go, 1] : null).filter(Boolean); }]
   ];
   const list = k => once('L' + k, () => GR.find(g => g[0] === k)[4]()), all = () => GR.flatMap(g => list(g[0]));
-  const at = a => { const i = a[2].findIndex((_, n) => !S.got['x_' + a[0] + n]), k = i < 0 ? a[2].length - 1 : i, g = a[2][k], v = Math.min(g, a[3]()); return { key: 'L:' + a[0], t: a[1], g, v, step: k, steps: a[2].length, r: a[4][k], xp: a[5] * (k + 1), go: a[6], src: a[7], got: i < 0, ready: i >= 0 && v >= g }; };
+  const at = a => { const i = a[2].findIndex((_, n) => !S.got['x_' + a[0] + n]), k = i < 0 ? a[2].length - 1 : i, g = a[2][k], v = Math.min(g, a[3]()); return { key: 'L:' + a[0], t: a[1], g, v, step: k, steps: a[2].length, r: a[4][k], xp: a[5] * (k + 1) * XF, go: a[6], src: a[7], got: i < 0, ready: i >= 0 && v >= g }; };
   // Thirty wins, one for each franchise: three of its players in the lineup.
   const TMR = [[10, { promo: 1 }], [20, { ball: 'diamond' }], [30, { ball: 'opal', tok: 100 }]], tmN = () => TEAMS.filter((_, t) => N('tm' + t)).length;
-  const teams = () => TMR.map(([g, r], i) => ({ key: 'T:' + i, t: `${g} franchises`, g, v: Math.min(g, tmN()), r, xp: 300 * (i + 1), go: 'lineup', src: 1, got: !!S.got['x_tm' + i], ready: tmN() >= g && !S.got['x_tm' + i] }));
+  const teams = () => TMR.map(([g, r], i) => ({ key: 'T:' + i, t: `${g} franchises`, g, v: Math.min(g, tmN()), r, xp: 300 * (i + 1) * XF, go: 'lineup', src: 1, got: !!S.got['x_tm' + i], ready: tmN() >= g && !S.got['x_tm' + i] }));
 
   // ---------- season ----------
   // [text, goal, counter or function, where, prize, XP, on record]
@@ -86,7 +86,7 @@ const Life = (() => {
   const cnt = k => { const L = k === 's' ? [...seasonal(), ...crewL()] : [...all().map(at), ...teams()]; return L.filter(x => x.ready).length; };
   function take(key) {
     const x = every().find(q => q.key === key); if (!x?.ready) return null; const [k, a, b] = key.split(':'); if (k === 'L') S.got['x_' + a + x.step] = 1; else if (k === 'T') S.got['x_tm' + a] = 1; else if (k === 'S') S.per.s.got[a] = 1; else { const p = Fest.st(Fest.by(a)); (p.xg ||= {})[b] = 1; }
-    payPrize(x.r, 1); Missions.xp(x.xp); S.xp += x.xp; return x;
+    payPrize(x.r, 1); Missions.xp(x.xp); S.xp += Math.round(x.xp / XF); return x;
   }
   const claimAll = () => { let n = 0, L, k = 0; while ((L = due()).length && k++ < 30) L.forEach(x => { if (take(x.key)) n++; }); return n; };
   A.lifego = e => { const b = snap(), x = take(e.dataset.k); if (!x) return; save(); hud(); softGo(view); const L = gained(b); Rw.show(L, { title: 'Agenda complete', sub: x.t, quick: !L.some(y => ['pack', 'card', 'spin', 'gear'].includes(y.k)) }); };

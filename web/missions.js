@@ -16,7 +16,7 @@ const Missions = (() => {
   const inc = (key,n=1) => {const a=progress();a[key]=(a[key]||0)+n;};
   const has = id => Number(S.own[id])>0;
   const xp = n => {
-    S.per.s.xp+=n;
+    if(!n)return; S.per.s.xp+=n;
     const a=book(), s=a.season;
     a.xp[s]=Math.min(150000,(a.xp[s]||0)+n);
   };
@@ -156,7 +156,7 @@ const Missions = (() => {
       case 'asc':details=ascGrand()?.id===id?'Current board prize':'Rotating board prize';break;
       default:value=p[r.kind]||S.n?.[r.kind]||0;
     }
-    const owned=has(id),done=owned||!!a.claimed[id],shut=!done&&Fest.shut(id);
+    const owned=has(id),done=owned||!!a.claimed[id],shut=!done&&(Car.shut(id)||Fest.shut(id));
     return {id,r,value:Math.min(goal,value),goal,details,owned,done,shut,locks,ready:!done&&!shut&&value>=goal,playable:!shut&&playable&&value<goal};
   }
   const counts=()=>({players:ALL.reduce((n,c)=>n+Number(has(c.id)),0),stars:Object.values(S.dom).reduce((a,b)=>a+b,0)});
@@ -172,7 +172,7 @@ const Missions = (() => {
   const bar=(n,max)=>`<progress value="${n}" max="${max}"></progress><small>${fmt(n)} / ${fmt(max)}</small>`;
   function tile({id,r,value,goal,details,owned,done,shut,ready,playable,locks=[]}){
     const c=BY[id];
-    const action=shut?`<span class="shut">${esc(shut)}</span><button data-a="fest" data-k="${r.event}">See the event</button>`:ready?button('missionClaim',r.kind==='tokens'?'Redeem · '+goal+' tokens':'Claim player',id,'go'):
+    const action=shut?`<span class="shut">${esc(shut)}</span>${r.event&&!Car.shut(id)?`<button data-a="fest" data-k="${r.event}">See the event</button>`:''}`:ready?button('missionClaim',r.kind==='tokens'?'Redeem · '+goal+' tokens':'Claim player',id,'go'):
       playable?button('missionGame',r.kind==='wave'?'Play wave '+(value+1):'Play challenge',id,'go'):
       !done&&locks.length?`<button data-a="lockin" data-id="${locks.join(',')}">Lock in ${locks.length} card${locks.length>1?'s':''}</button>`:
       r.club!==undefined&&!done?`<button data-a="take" data-id="${id}">See its goals</button>`:

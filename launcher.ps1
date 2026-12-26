@@ -570,6 +570,21 @@ while ($true) {
         Move-Item -Force -LiteralPath $t -Destination $f
         Send-Json $ctx @{ ok = $true }
       }
+      # The club that is not playing: the main one while a career runs, the career while the main one plays.
+      'GET /api/club' {
+        $k = [string]$q.QueryString['k']; if ($k -notmatch '^(main|career)$') { throw 'unknown club' }
+        $f = Join-Path $Save "club_$k.json"
+        if (Test-Path -LiteralPath $f) { Send-Bytes $ctx ([IO.File]::ReadAllBytes($f)) 'application/json' } else { Send-Json $ctx @{ empty = $true } }
+      }
+      'POST /api/club' {
+        $k = [string]$q.QueryString['k']; if ($k -notmatch '^(main|career)$') { throw 'unknown club' }
+        $b = Read-Body $ctx; $f = Join-Path $Save "club_$k.json"
+        if ($b.Length -lt 10) { throw 'empty save refused' }
+        $t = "$f.tmp"; [IO.File]::WriteAllBytes($t, $b)
+        if (Test-Path -LiteralPath $f) { Copy-Item -Force -LiteralPath $f -Destination (Join-Path $Save "club_$k.old.json") }
+        Move-Item -Force -LiteralPath $t -Destination $f
+        Send-Json $ctx @{ ok = $true }
+      }
       'GET /api/cache' {
         $f = Join-Path $Save '2kdb_cache.json'
         if (Test-Path -LiteralPath $f) { Send-Bytes $ctx ([IO.File]::ReadAllBytes($f)) 'application/json' } else { Send-Json $ctx @{ empty = $true } }

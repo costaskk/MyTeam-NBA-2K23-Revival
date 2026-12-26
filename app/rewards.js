@@ -3,7 +3,7 @@
 // Pictures: look/fx/asc_*, vault, coins_*, prize, trophy (tools/art/fx2.py and fx3.py). Sounds: look/snd.
 
 const ascS = () => {
-  if (S.asc) return S.asc.v === 2 ? S.asc : ascMove(S.asc); tick0(); let old = 0; for (let i = 1; i <= 30; i++) if (S.per.s.got['l' + i]) old += reward(i).pick || 0;   // levels claimed before Ascension existed
+  if (S.asc) return S.asc.v === 2 ? S.asc : ascMove(S.asc); tick0(); let old = 0; for (let i = 1; i <= 30; i++) if (S.per.s.got['l' + i]) old += i % 10 === 0 ? 3 : i % 5 === 0 ? 2 : i % 4 === 2 ? 1 : 0;   // levels claimed before Ascension existed
   return S.asc = { v: 2, p: 5 + old, lv: 0, n: 0, x: 1, f: 0, op: [], b: null, won: [] };
 };
 const vltS = () => S.vault = S.vault || { m: 0, n: 0, wait: 0 };
@@ -168,7 +168,7 @@ function ttWin() {
   const t = TTD.findIndex((d, i) => i && d[1] === w); if (t > 0) { delete S.ttd; say.push(`You moved up to ${TTD[t][0]}. Opponents are tougher and pay ${Math.round((TTD[t][4] - 1) * 100)}% more.`); Rw.extra.push({ k: 'tier', n: 1, t: `${TTD[t][0]} difficulty reached` }); }
   say.push(Vault.win('tt')); return say.join(' ');
 }
-const MON = () => (new Date().getFullYear() - 2026) * 12 + new Date().getMonth() - 11;
+const MON = () => S?.career ? Car.per() : (nowD().getFullYear() - 2026) * 12 + nowD().getMonth() - 11;
 const asTile = r => r.look ? { k: 'gear', n: 1, it: Looks.item(...r.look.split(':')) } : r.pk ? { k: 'pack', n: 1, p: r.pk } : r.spin ? { k: 'spin', n: r.spin } : r.item ? { k: 'gear', n: 1, it: Gear.item(r.item) } : r.dt ? { k: 'dt', n: r.dt } : r.gear ? { k: 'pack', n: 1, p: r.gear } : r.promo ? { k: 'pack', n: r.promo, p: promoNow().id } : r.c ? (c => ({ k: 'card', n: 1, c, nw: !S.own[c.id] }))(BY[r.c.id || r.c]) : r.pack !== undefined ? { k: 'pack', n: 1, p: r.pack } : r.pick ? { k: 'pick', n: r.pick } : r.tok ? { k: 'tok', n: r.tok } : { k: 'mt', n: r.mt };
 const still = x => `<div class="rt vis k-${x.k}" style="--c:${x.k === 'card' ? GEMS[gq(x.c)][1] : RT[x.k][2][0]}"><div class="rti"><i class="rth"></i>${rtPic(x)}</div>${x.k === 'card' || x.k === 'tier' ? '' : `<b class="rtn">${x.k === 'pack' ? '' : '+'}${x.k === 'pack' ? '1' : fmt(x.n)}</b>`}<span>${esc(rtName(x))}</span></div>`;
 A.ttd = e => { const t = +e.dataset.k; if (t > ttMax()) return; if (t === ttMax()) delete S.ttd; else S.ttd = t; again(); };
@@ -177,7 +177,7 @@ V.tt = () => {
   return `<section class="tth"><div><img class="ml" src="look/fx/m_triplethreat.webp" alt="Triple Threat"><p>Three on three, first to 21. Your trio against ${esc(TTD[t][0])} opponents.</p><div class="row"><button class="go" data-a="mode" data-k="tt">Play Triple Threat</button><button data-a="lnt" data-k="tt">${full ? 'Change lineup' : 'Pick your three players'}</button></div><p class="ttw"><b>${w}</b> win${w === 1 ? '' : 's'} this season, ${S.ttw} in all</p></div><div class="fan">${T.filter(Boolean).map(c => card(c)).join('')}</div></section>
   <div class="row sp mt"><h2>Difficulty</h2><span class="dim">${nt ? `${nt[1] - w} more win${nt[1] - w === 1 ? '' : 's'} to ${nt[0]}` : 'Top level reached'}</span></div><div class="diff">${TTD.map((d, i) => `<button data-a="ttd" data-k="${i}" aria-pressed="${i === t}" class="${i <= mx ? 'ok' : ''}" ${i <= mx ? '' : 'disabled'}><b>${d[0]}</b><span>${i <= mx ? i ? `+${Math.round((d[4] - 1) * 100)}% MT` : 'Standard pay' : `At ${d[1]} wins`}</span></button>`).join('')}</div><p>Every 25 wins NBA 2K23 itself moves to the next difficulty, and the opponents bring better cards. A new season starts on Rookie again. You can step back to a lower level.</p>
   ${Vault.box('tt')}
-  <div class="row sp mt"><h2>Season ladder<small class="lsn">Season ${Rot.se()} rewards</small></h2>${clock(nextMonth(), 'New ladder in')}</div><p>${nx ? `Next reward at ${nx[0]} win${nx[0] > 1 ? 's' : ''}, ${nx[0] - w} to go. The further you climb, the longer the way to the next one, and the better it gets.` : 'You finished the whole ladder.'} ${esc(Rot.note())}</p><div class="lad">${TTL().map(([n, r]) => { const c = r.card ? setCard(...r.card) : r.c, g = S.per.s.got['t' + n]; return `<div class="ld ${n % 25 ? '' : 'mile'} ${g ? 'got' : nx && nx[0] === n ? 'nx' : ''}"><small>${n} win${n > 1 ? 's' : ''}</small><div class="ldi">${c ? card(c, { sm: 1 }) : rtPic(asTile(r))}</div><b>${esc(prizeText(r))}</b></div>`; }).join('')}</div>`;
+  <div class="row sp mt"><h2>Season ladder<small class="lsn">Season ${Rot.sn()} rewards</small></h2>${clock(nextMonth(), 'New ladder in')}</div><p>${nx ? `Next reward at ${nx[0]} win${nx[0] > 1 ? 's' : ''}, ${nx[0] - w} to go. The further you climb, the longer the way to the next one, and the better it gets.` : 'You finished the whole ladder.'} ${esc(Rot.note())}</p><div class="lad">${TTL().map(([n, r]) => { const c = r.card ? setCard(...r.card) : r.c, g = S.per.s.got['t' + n]; return `<div class="ld ${n % 25 ? '' : 'mile'} ${g ? 'got' : nx && nx[0] === n ? 'nx' : ''}"><small>${n} win${n > 1 ? 's' : ''}</small><div class="ldi">${c ? card(c, { sm: 1 }) : rtPic(asTile(r))}</div><b>${esc(prizeText(r))}</b></div>`; }).join('')}</div>`;
 };
 After.tt = () => { const e = document.querySelector('.ld.nx'), l = document.querySelector('.lad'); if (e) l.scrollLeft = e.offsetLeft - l.offsetLeft - 160; };
 

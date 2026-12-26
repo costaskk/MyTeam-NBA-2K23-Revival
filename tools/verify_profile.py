@@ -7,7 +7,7 @@ BIN = Path(os.environ.get('PGBIN', '/usr/lib/postgresql/16/bin'))
 ORDER = '''profiles_auction private_rpc auction_bidding auction_settlement_permissions auction_tie_break auction_public_columns
 auction_unlimited_bids auction_limits_and_private_policy auction_buyout_escrow auction_claim_queue auction_starting_bid_cap
 auction_live_bid_refunds auction_legacy_rpc_compat'''.split()
-FILES = ['20261219_%s.sql' % n for n in ORDER] + ['20261222_reward_cards.sql', '20261222_reward_claims.sql', '20261223_v14_profile.sql', '20261223_versus.sql', '20261224_collection_rewards.sql', '20261226_events_starters.sql']
+FILES = ['20261219_%s.sql' % n for n in ORDER] + ['20261222_reward_cards.sql', '20261222_reward_claims.sql', '20261223_v14_profile.sql', '20261223_versus.sql', '20261224_collection_rewards.sql', '20261226_events_starters.sql', '20261227_trophy_case.sql']
 missing = {p.name for p in (root / 'supabase/migrations').glob('*.sql')} ^ set(FILES)
 assert not missing, missing
 tmp = Path(tempfile.mkdtemp(prefix='mtpg')); port = '54399'
@@ -59,13 +59,16 @@ grant usage on schema auth to public;''')
     claim = lambda i, dm, own: {**s, 'dom': dm, 'own': {**own, reward: 1}, 'archive': {'claimed': {reward: 1}}, 'econ': {'id': i, 'mt': 0, 'own': {reward: 1}}}
     d = push(A, claim('sync-0003', dom, d['save']['own']), 5); ok('four of five teams: no division player', reward not in d['save']['own'])
     d = push(A, claim('sync-0004', {**dom, '21': 2}, d['save']['own']), 6); ok('the whole division: its player', d['save']['own'].get(reward) == 1 and d['save']['archive']['claimed'].get(reward) == 1)
-    d = push(A, {**s, 'econ': {'id': 'sync-0005', 'mt': 90000000, 'own': {v[0]: 60 for v in val}}}, 7); o = d['save']; ok('one day has a limit', o['mt'] == 3500 + 2500000 and sum(o['own'].values()) < 1520, f"{o['mt']} MT, {sum(o['own'].values())} cards")
-    d = push(A, {**s, 'econ': {'id': 'sync-0006', 'mt': -100, 'own': {c1: -1}}}, 8); ok('spending still works at the limit', d['save']['mt'] == o['mt'] - 100 and d['save']['own'][c1] == o['own'][c1] - 1)
-    n = d['save']['own'][c1]; e = rpc(A, f"public.quick_sell_card('{c1}',9)"); ok('quick sell', e['save']['own'][c1] == n - 1)
-    ok('a broken change list is refused', 'invalid_econ' in push(A, {**s, 'econ': {'id': "x'", 'mt': 1}}, 10, True))
+    tc = sql("select card_id from mtr_private.archive_rules where rule->>'kind'='tc6'"); full = lambda k, i, rev: push(A, {**s, 'n': {'tc6': k}, 'own': {**d['save']['own'], tc: 1}, 'archive': {'claimed': {tc: 1}}, 'econ': {'id': i, 'mt': 0, 'own': {tc: 1}}}, rev)
+    d = full(14, 'sync-0004b', 7); ok('fourteen trophies: no player', tc not in d['save']['own'])
+    d = full(15, 'sync-0004c', 8); ok('a full Trophy Case: its player', d['save']['own'].get(tc) == 1)
+    d = push(A, {**s, 'econ': {'id': 'sync-0005', 'mt': 90000000, 'own': {v[0]: 60 for v in val}}}, 9); o = d['save']; ok('one day has a limit', o['mt'] == 3500 + 2500000 and sum(o['own'].values()) < 1520, f"{o['mt']} MT, {sum(o['own'].values())} cards")
+    d = push(A, {**s, 'econ': {'id': 'sync-0006', 'mt': -100, 'own': {c1: -1}}}, 10); ok('spending still works at the limit', d['save']['mt'] == o['mt'] - 100 and d['save']['own'][c1] == o['own'][c1] - 1)
+    n = d['save']['own'][c1]; e = rpc(A, f"public.quick_sell_card('{c1}',11)"); ok('quick sell', e['save']['own'][c1] == n - 1)
+    ok('a broken change list is refused', 'invalid_econ' in push(A, {**s, 'econ': {'id': "x'", 'mt': 1}}, 12, True))
     ok('no direct writes', 'permission denied' in sql(f"set test.uid='{A}'; set role authenticated; update public.player_profiles set save='{{}}'", True) and 'permission denied' in sql(f"set role authenticated; select mtr_private.apply_econ('{A}','{{}}','{{}}')", True) and 'permission denied' in sql("set role authenticated; select * from mtr_private.progress_meter", True))
     push(B, {'mt': 100000, 'own': {}, 'started': True}, 0, imp='true')
-    l = rpc(A, f"public.create_market_auction('{c1}',500,1000,4,10)"); r = rpc(B, f"public.buy_market_auction('{l['listing']['id']}')"); a = rpc(B, f"public.accept_market_result('{l['listing']['id']}')"); ok('an auction from one player to another', a['save']['own'] == {c1: 1} and r['save']['mt'] == 99000)
+    l = rpc(A, f"public.create_market_auction('{c1}',500,1000,4,12)"); r = rpc(B, f"public.buy_market_auction('{l['listing']['id']}')"); a = rpc(B, f"public.accept_market_result('{l['listing']['id']}')"); ok('an auction from one player to another', a['save']['own'] == {c1: 1} and r['save']['mt'] == 99000)
     # ---------- Head to Head ----------
     ids = [v[0] for v in val[5:18]]; C, D = B[:-1] + 'c', B[:-1] + 'd'
     for u, h in ((C, 'player_c'), (D, 'player_d')): sql(f"""insert into auth.users values('{u}','{{"handle":"{h}"}}')""")

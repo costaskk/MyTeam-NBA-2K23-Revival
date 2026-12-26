@@ -12,7 +12,7 @@ const Begin = (() => {
   // ---------- the first team ----------
   // Twelve players around the starter: two or three for every position, one good one at each, one from the starter's own franchise when there is one.
   function squad(star) {
-    const got = [star], L = ALL.filter(x => x.f && !RewardCards[x.id] && x.g !== 'fa'), take = (p, lo, hi) => { const q = L.filter(x => x.p === p && x.o >= lo && x.o <= hi && !got.some(y => y.n === x.n)), home = hi > 80 && !got.slice(1).some(x => x.t === star.t) ? q.filter(x => x.t === star.t) : [], z = (home.length ? home : q)[rnd((home.length ? home : q).length)]; if (z) got.push(z); };
+    const got = [star], L = AV().filter(x => x.f && !RewardCards[x.id] && x.g !== 'fa'), take = (p, lo, hi) => { const q = L.filter(x => x.p === p && x.o >= lo && x.o <= hi && !got.some(y => y.n === x.n)), home = hi > 80 && !got.slice(1).some(x => x.t === star.t) ? q.filter(x => x.t === star.t) : [], z = (home.length ? home : q)[rnd((home.length ? home : q).length)]; if (z) got.push(z); };
     for (let p = 0; p < 5; p++) { if (p !== star.p) take(p, 79, 83); take(p, 75, 79); } take(star.p, 74, 78); while (got.length < 13) take(rnd(5), 74, 79); return got.slice(1, 13);
   }
   // 12 players, 8 pieces of customization, 10 enhancements: 30 cards.
@@ -34,7 +34,7 @@ const Begin = (() => {
   const frame = (cls, i, h, amb) => { modal(`<section class="bg ${cls}" style="--a:${amb?.[0] || '#7b5cff'};--b:${amb?.[1] || '#140c33'}"><i class="bg-l" aria-hidden="true"></i>${i < 0 ? '' : dots(i)}${h}</section>`, true); $('#modal').classList.add('bgm'); };
   const steps = {
     0() {
-      frame('w', -1, `<div class="bg-w"><img class="bg-mt" alt="MyTEAM" src="art/myteam.png"><h1>Begin your legacy</h1><p>Collect yesterday's legends and today's stars, and build the team you always wanted. It starts with one player.</p><div class="row"><button class="go big" data-a="bgnext" data-k="1">Choose your starter</button></div><small>Your old cards can come back too: later, under Collection, Add cards I had.</small></div><div class="bg-fan">${five().map((c, i) => `<div style="--i:${i - 2}">${card(c, { a: 'nop' })}</div>`).join('')}</div>`);
+      frame('w', -1, `<div class="bg-w"><img class="bg-mt" alt="MyTEAM" src="art/myteam.png"><h1>${S.career ? 'Season 1 begins' : 'Begin your legacy'}</h1><p>${S.career ? 'It is Friday, 9 September 2022. Nobody has a card yet, and the first packs are in the store.' : 'Collect yesterday\'s legends and today\'s stars, and build the team you always wanted.'} It starts with one player.</p><div class="row"><button class="go big" data-a="bgnext" data-k="1">Choose your starter</button>${S.career || window.MTWeb ? '' : '<button class="big" data-a="bgcareer">Start in Season 1, 2022</button>'}</div>${S.career || window.MTWeb ? '' : '<p class="bg-n">With <b>Choose your starter</b> every card of the year is out from the first day. <b>Start in Season 1</b> releases packs and rewards over nine seasons, as they came.</p>'}<small>Your old cards can come back too: later, under Collection, Add cards I had.</small></div><div class="bg-fan">${five().map((c, i) => `<div style="--i:${i - 2}">${card(c, { a: 'nop' })}</div>`).join('')}</div>`);
     },
     1() {
       const c = pick || (pick = BY[B().first] || five()[0]), s = evoSteps(c) || [], top = SHOW.map(i => [c.a[i], ATT[i]]).sort((a, b) => b[0] - a[0]).slice(0, 5), tried = B().tried;
@@ -52,7 +52,7 @@ const Begin = (() => {
     },
     3() {
       const L = mine(13), S5 = L.slice(0, 5);
-      frame('f', 3, `<header><h1>${esc(S.name)}</h1><p>${lineOvr(L)} overall. This is where it starts.</p></header><div class="bg-floor">${S5.map((c, i) => `<div style="--i:${i}">${flat(c)}<b>${POS[i]}</b></div>`).join('')}</div><div class="bg-bench">${L.slice(5).map(c => card(c, { sm: 1, a: 'nop' })).join('')}</div><div class="bg-b row"><button class="go big" data-a="bgplay">Play your first Clutch Time game</button><button data-a="bgdone">Look around first</button></div>`, AMB[B().first]);
+      frame('f', 3, `<header><h1>${esc(S.name)}</h1><p>${lineOvr(L)} overall. This is where it starts.</p></header><div class="bg-floor">${S5.map((c, i) => `<div style="--i:${i}">${flat(c)}<b>${POS[i]}</b></div>`).join('')}</div><div class="bg-bench">${L.slice(5).map(c => card(c, { sm: 1, a: 'nop' })).join('')}</div><div class="bg-b row"><button class="go big" data-a="bgplay">Play your first Clutch Time game</button><button data-a="bgres">Everything you start with</button><button data-a="bgdone">Look around first</button></div>`, AMB[B().first]);
     }
   };
   const flat = c => card(c, { a: 'nop' }).replace('<button', '<div').replace(/<\/button>$/, '</div>'), POSL = ['Point guard', 'Shooting guard', 'Small forward', 'Power forward', 'Center'];
@@ -70,6 +70,22 @@ const Begin = (() => {
   function open() {
     if (S.pend && resume()) return; view = 'home'; hud(); $('#main').innerHTML = ''; const n = S.started ? 3 : Math.min(2, B().step || 0); show(n === 2 && !B().first ? 1 : n);
   }
+  // Everything a new club holds, next to what NBA 2K23 gave.
+  const RES = () => [
+    ['Players', '13', 'Your starter, 80 to 84 overall, and 12 players from 74 to 83. None of them can be auctioned.', 'One starter of your choice and the players of the starter kit', 'coll'],
+    ['MT', '5,000', 'Enough for three Base Packs. A win pays about 900 MT, and more against stronger teams.', 'No MT at the start, 1,000 MT for the first win in each of the four main modes', 'sets'],
+    ['Tokens', '0', 'They come from agendas, season levels and the login calendar.', '0', 'tokens'],
+    ['Free pack', '1 a day', 'Opens under Packs, every day.', 'The daily spin gave a prize for each login', 'wheel'],
+    ['Jerseys, courts, balls, logos', '8', '2 jerseys, a court, a ball, a logo and 3 more of any kind, Emerald at best most of the time.', 'Jerseys, a court, a ball and a logo in the starter kit', 'lineup'],
+    ['Shoes', '2', 'A Sapphire and an Emerald pair, each lifts the ratings of the player who wears it.', 'Shoes in the starter kit', 'gear'],
+    ['Boosts', '4', 'One Gold, two Silver, one Bronze level, for a few games each.', 'Consumables in the starter kit', 'gear'],
+    ['Badges', '4', 'One Gold, two Silver, one Bronze, for good on a player with an open slot.', 'Badge cards in the starter kit', 'gear'],
+    ['Coach', '1', 'Phil Jackson runs your bench from the first game.', 'A head coach', 'lineup'],
+    ['Ascension', '5 picks', 'Your first board. Season levels and games bring more.', 'Picks came with season levels', 'asc'],
+    ['Season level 1', '1 reward', 'Level 1 of the season is open at once: in Season 1 it is the 90 overall free agent Giannis Antetokounmpo.', 'The same', 'agenda'],
+    ['Agendas', `First steps`, 'First game, first Clutch Time win, first evolution, 10 games for Fred Jones, and the Starter agendas for the other starters.', 'The same goals led to Fred Jones and the starters', 'agenda']];
+  A.bgres = () => modal(`<div class="bg-res"><h2>What a new club starts with</h2><p>On the left what you get here, on the right what is known of NBA 2K23. The extras of the paid editions (packs, a Diamond shoe, boosts) were bought and are not part of it.</p><table><thead><tr><th>Resource</th><th>You get</th><th>What it is</th><th>NBA 2K23</th></tr></thead><tbody>${RES().map(([n, v, t, r, go]) => `<tr><th>${n}</th><td><b>${v}</b></td><td>${t}</td><td>${r}</td></tr>`).join('')}</tbody></table><div class="row mt"><button class="go" data-a="${S.begin?.step === 3 ? 'bgback' : 'close'}">Back</button></div></div>`);
+  A.bgback = () => show(3);
   function leave(v) { B().step = 9; save(); $('#modal').hidden = true; go(v); }
   // Closing a try-out game leads back to the choice.
   new MutationObserver(() => setTimeout(() => { const m = $('#modal'); if (m.hidden) { m.classList.remove('bgm'); if (!window.MTWeb && S && !S.started && S.begin?.tried && !S.pend && !Show.on) { hud(); show(1); } } else if (!m.querySelector('.bg')) m.classList.remove('bgm'); }, 60)).observe($('#modal'), { attributes: true, attributeFilter: ['hidden'], childList: true });
@@ -111,7 +127,7 @@ const Begin = (() => {
     saopen: async () => {
       if (!choices() || Show.on) return; const L = five().filter(c => !S.own[c.id]); optS().unshift({ t: 'Choose your next starter', ids: L.map(c => c.id) }); save(); const had = L.map(c => c.id); await Opt.open(); if (optS()[0]?.t === 'Choose your next starter') optS().shift(); else if (had.some(i => S.own[i])) { num('starter'); Missions.xp(300); S.xp += 300; } save(); hud(); softGo('agenda');
     },
-    sajob: e => { const j = five().flatMap(jobs).find(x => x.id === e.dataset.k); if (!j?.ready) return; const b = snap(); mark(j.id); payPrize(j.r, 1); Missions.xp(150); S.xp += 150; save(); hud(); softGo('agenda'); Rw.show(gained(b), { title: 'Starter agenda', sub: j.t, quick: !j.r.pack }); },
+    sajob: e => { const j = five().flatMap(jobs).find(x => x.id === e.dataset.k); if (!j?.ready) return; const b = snap(); mark(j.id); payPrize(j.r, 1); Missions.xp(150 * XF); S.xp += 150; save(); hud(); softGo('agenda'); Rw.show(gained(b), { title: 'Starter agenda', sub: j.t, quick: !j.r.pack }); },
     saleg: e => { const x = legs()[+e.dataset.i]; if (!x?.ready) return; const c = BY[x.id], w = ['#ffd24a', '#241052']; mark('l' + x.i); num('starter'); save(); openPack({ id: 'st:' + x.i, n: `${c.n.split(' ').pop()} Starter Pack`, k: 1, w, gear: 1, c: [c] }, [c], { pack: 1, market: false }); },
     saall: () => { if (!allDone() || got().all) return; const b = snap(); mark('all'); payPrize(ALLR, 1); save(); hud(); softGo('agenda'); Rw.show(gained(b), { title: 'All five starters', sub: 'Every one fully evolved' }); }
   });

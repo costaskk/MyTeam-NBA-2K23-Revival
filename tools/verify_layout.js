@@ -33,7 +33,7 @@ function look(sel){
  }
  if(document.activeElement)document.activeElement.blur();document.querySelector('#main').scrollTop=0;
  for(const e of root.querySelectorAll('*')){
-  if(!e.getClientRects().length||e.closest('.sr,svg,select,canvas,.track,.lad,.wrp,.sea,.num,.ovl'))continue;
+  if(!e.getClientRects().length||e.closest('.sr,svg,select,canvas,.track,.lad,.wrp,.sea,.num,.ovl,.tc-a'))continue;
   const pic=e.tagName==='IMG'&&!e.matches('.art,.await-art,.floor,.cpic'),own=[...e.childNodes].some(n=>n.nodeType===3&&n.data.trim());if(!own&&!pic)continue;
   if(own&&e.clientWidth>1&&getComputedStyle(e).overflowX!=='visible'&&e.scrollWidth>e.clientWidth+1)say('t'+e.className+e.parentElement.className,`text cut ${e.scrollWidth-e.clientWidth}px: ${name(e)} in .${e.parentElement.className}`);
   let q=e;if(own){q=document.createRange();q.selectNodeContents(e);}q=q.getBoundingClientRect();

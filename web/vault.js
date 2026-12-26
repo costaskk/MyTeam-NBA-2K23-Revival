@@ -12,13 +12,13 @@ const Vault = (() => {
 
   // ---------- the row of prizes ----------
   // Two groups of players are only in the Vault or mostly there: its own stars, a different one per mode, and the Takeover captain of the week.
-  let starC; const stars = () => starC || (starC = Object.keys(RewardCards).filter(id => RewardCards[id].kind === 'vault').sort().map(id => BY[id]).filter(Boolean));
+  let starC; const stars = () => starC || (starC = Object.keys(RewardCards).filter(id => RewardCards[id].kind === 'vault').sort().map(id => BY[id]).filter(Boolean)); const starsOut = () => S.career ? stars().filter(Car.out) : stars();
   const miss = c => c && !S.own[c.id], next = (L, i) => { for (let k = 0; k < L.length; k++) { const c = L[modn(i + k, L.length)]; if (miss(c)) return c; } };
   const turn = (mode, w) => now(w) + (mode === 'unl' ? 3 : 0);
-  const starOf = (mode, w) => stars()[modn(turn(mode, w), stars().length)];
+  const starOf = (mode, w) => (L => L[modn(turn(mode, w), L.length)])(starsOut());
   const GEAR = ['g:shoe:3', 'g:badge:3', 'g:arena:3', 'g:shoe:2'], POOL = ['diamond', 'pink', 'amethyst', 'opal'];
   function row(mode = 'tt', w) {
-    const n = now(w), t = turn(mode, w), seed = n * 7907 + (mode === 'unl' ? 17 : 5), star = next(stars(), t), cap = next(Take.list(), n), P = pickBy(seed, poolOf(POOL[modn(t, 4)]).concat(poolOf(POOL[modn(t, 4)]).filter(miss)), 6), man = P.find(miss) || P[0];
+    const n = now(w), t = turn(mode, w), seed = n * 7907 + (mode === 'unl' ? 17 : 5), star = next(starsOut(), t), cap = S.career && miss(Take.of(w === undefined ? weekNo() : w)) ? Take.of(w === undefined ? weekNo() : w) : next(Take.list(), n), P = pickBy(seed, poolOf(POOL[modn(t, 4)]).concat(poolOf(POOL[modn(t, 4)]).filter(miss)), 6), man = P.find(miss) || P[0];
     return [
       { w: 22, r: modn(t, 2) ? { promo: 1 } : { gear: GEAR[modn(t >> 1, 4)] } },
       { w: 6, r: star ? { c: star.id } : { pack: 3 }, tag: star && 'Vault only' },

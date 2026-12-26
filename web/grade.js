@@ -12,12 +12,12 @@ const Grade = (() => {
   const fee = c => Math.round(scale(c.o, 1) / 10) * 10, OFF = { 1: 1, 3: .9, 10: .85 }, SLOW = { 1: 1, 3: 1.3, 10: 1.8 };
   const of = id => S.own[id] > 0 && S.grade?.[id] || 0, bonusFor = (c, g) => { const L = BONUS[c.g]; return g && L ? L[GR.indexOf(g)] : 0; }, bonusOf = c => bonusFor(c, of(c.id)), bonus = L => L.reduce((a, c) => a + bonusOf(c), 0), pct = v => (v * 100).toFixed(v < .01 ? 1 : 0).replace(/\.0$/, '') + '%';
   // Orders: { ids, at, end }. Up to v1.11 they counted games ("left").
-  const Q = () => { const L = S.gradeq || []; for (const o of L) if (o.end === undefined) { o.at = Date.now(); o.end = o.at + Math.max(0, o.left || 0) * GAME * MINUTE; delete o.left; } return L; };
-  const sent = id => Q().some(o => o.ids.includes(id)), ready = () => Q().filter(o => o.end <= Date.now()), can = c => !isFA(c) && c.g !== 'fa' && !of(c.id) && !sent(c.id) && S.own[c.id] > 0 && !Exhib.away(c.id);
+  const Q = () => { const L = S.gradeq || []; for (const o of L) if (o.end === undefined) { o.at = NOW(); o.end = o.at + Math.max(0, o.left || 0) * GAME * MINUTE; delete o.left; } return L; };
+  const sent = id => Q().some(o => o.ids.includes(id)), ready = () => Q().filter(o => o.end <= NOW()), can = c => !isFA(c) && c.g !== 'fa' && !of(c.id) && !sent(c.id) && S.own[c.id] > 0 && !Exhib.away(c.id);
   let size = 1, sel = [], show = 24; const cost = L => Math.round(L.reduce((a, i) => a + fee(BY[i]), 0) * (OFF[L.length] || 1) / 10) * 10, time = L => Math.round(Math.max(0, ...L.map(i => scale(BY[i].o, 2))) * (SLOW[L.length] || 1) / 5) * 5;
   const span = m => m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}` : `${m} min`;
   // Every finished game takes some of the wait off. Returns what to say.
-  function played() { let n = 0; Q().forEach(o => { if (o.end > Date.now()) o.end -= GAME * MINUTE; if (o.end <= Date.now() && !o.told) { o.told = 1; n += o.ids.length; } }); return n ? ` ${n} graded card${n > 1 ? 's are' : ' is'} back.` : ''; }
+  function played() { let n = 0; Q().forEach(o => { if (o.end > NOW()) o.end -= GAME * MINUTE; if (o.end <= NOW() && !o.told) { o.told = 1; n += o.ids.length; } }); return n ? ` ${n} graded card${n > 1 ? 's are' : ' is'} back.` : ''; }
   const roll = () => { let x = Math.random() * 100, i = 0; while (i < ODDS.length - 1 && (x -= ODDS[i]) >= 0) i++; return GR[i]; };
 
   // ---------- the look: logo, sleeve, order boxes. With the game installed its own pictures lie on top ----------
@@ -49,7 +49,7 @@ const Grade = (() => {
   // ---------- the page ----------
   SUB.grade = 'sets';
   const best = () => owned().filter(can).sort((a, b) => S.line.includes(b.id) - S.line.includes(a.id) || better(a, b));
-  const orders = () => { const L = Q().slice().sort((a, b) => a.end - b.end); return L.length ? `<section class="gr-w"><h2>At the service</h2><div>${L.map(o => { const k = o.end <= Date.now(), p = Math.min(100, (Date.now() - o.at) / Math.max(1, o.end - o.at) * 100); return `<article class="${k ? 'due' : ''}">${box(o.ids.length)}<div><b>${o.ids.length > 1 ? `${o.ids.length} cards` : esc(BY[o.ids[0]]?.n || 'Card')}</b><span class="gr-m">${o.ids.slice(0, 10).map(i => mini(BY[i])).join('')}</span>${k ? `<button class="go" data-a="gropen">Open the box</button>` : `${clock(o.end, 'Back in')}<div class="bar"><i style="width:${p.toFixed(0)}%"></i></div>`}</div></article>`; }).join('')}</div></section>` : ''; };
+  const orders = () => { const L = Q().slice().sort((a, b) => a.end - b.end); return L.length ? `<section class="gr-w"><h2>At the service</h2><div>${L.map(o => { const k = o.end <= NOW(), p = Math.min(100, (NOW() - o.at) / Math.max(1, o.end - o.at) * 100); return `<article class="${k ? 'due' : ''}">${box(o.ids.length)}<div><b>${o.ids.length > 1 ? `${o.ids.length} cards` : esc(BY[o.ids[0]]?.n || 'Card')}</b><span class="gr-m">${o.ids.slice(0, 10).map(i => mini(BY[i])).join('')}</span>${k ? `<button class="go" data-a="gropen">Open the box</button>` : `${clock(o.end, 'Back in')}<div class="bar"><i style="width:${p.toFixed(0)}%"></i></div>`}</div></article>`; }).join('')}</div></section>` : ''; };
   V.grade = () => {
     Unbox.wantBox();
     const L = best(), G = owned().filter(c => of(c.id)).sort((a, b) => of(b.id) - of(a.id) || better(a, b)), R = ready().reduce((n, o) => n + o.ids.length, 0), five = mine(13), b = bonus(five), tens = G.filter(c => of(c.id) === 10).length; sel = sel.filter(i => can(BY[i])).slice(0, size);
@@ -70,7 +70,7 @@ const Grade = (() => {
     grpick: e => { const id = e.dataset.id; sel = sel.includes(id) ? sel.filter(i => i !== id) : [...sel, id].slice(-size); Snd.play('option-pack-select-card', { v: .5 }); again(); },
     grone: e => { size = 1; sel = [e.dataset.id]; A.close(); go('grade'); setTimeout(() => $('.gr-n')?.scrollIntoView({ block: 'start', behavior: calm() ? 'auto' : 'smooth' }), 80); },
     grfill: () => { sel = []; for (const c of best()) if (sel.length < size && cost([...sel, c.id]) <= S.mt) sel.push(c.id); if (sel.length < size) toast('Not enough MT for a full order of your best cards.', 1); again(); },
-    grsend: () => { const c = cost(sel); if (sending || sel.length !== size || S.mt < c || !sel.every(i => can(BY[i]))) return; sending = 1; const m = time(sel), at = Date.now(); S.mt -= c; S.gradeq = [...Q(), { ids: sel, at, end: at + m * MINUTE }]; sel = []; save(); hud(); Snd.play('sell-card', { v: .5 }); bump(() => { sending = 0; toast(`Order sent. Back in ${span(m)}, sooner if you play.`); if (view === 'grade') again(); }); }
+    grsend: () => { const c = cost(sel); if (sending || sel.length !== size || S.mt < c || !sel.every(i => can(BY[i]))) return; sending = 1; const m = time(sel), at = NOW(); S.mt -= c; S.gradeq = [...Q(), { ids: sel, at, end: at + m * MINUTE }]; sel = []; save(); hud(); Snd.play('sell-card', { v: .5 }); bump(() => { sending = 0; toast(`Order sent. Back in ${span(m)}, sooner if you play.`); if (view === 'grade') again(); }); }
   });
   return { of, bonus, bonusOf, bonusFor, pct, played, ready, can, sent, open, cost, time, fee, roll, slab, logo, sleeve, NAME, COL, BONUS, GR, ODDS, GAME };
 })();

@@ -81,6 +81,7 @@ const Binder = (() => {
       }
       return out.join('');
     }
+    if (S.career && !Car.out(c)) return way(`Arrives ${Car.short(Car.relDay(c))}`, `Season ${Math.min(9, Math.floor(Car.relDay(c) / Car.LEN) + 1)} of your career. Until then nobody has it.`, `<button class="go" data-a="crjump" data-k="${Car.relDay(c)}">Go to that day</button><button data-a="go" data-k="career">Open the calendar</button>`);
     const p = realPacks().find(q => q.c.includes(c)), now = p && onSale().filter(x => x.p === p || x.p.id === p.id);
     if (p) {
       const t = p.c.reduce((a, y) => a + wt(p, y), 0), ch = wt(p, c) / t * 100, d = dropDay(p), f = now.length ? [...new Set(now.flatMap(x => x.f))] : [];

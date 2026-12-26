@@ -28,7 +28,7 @@ const Versus = (() => {
   }
   // Thirteen players on each side. Short lineups are filled the same way everywhere: by name order from cards no better than their worst.
   function squad(T, other) {
-    const L = T.cards.map(i => BY[i]).map(asBase).filter((c, i, a) => a.findIndex(x => x.n === c.n) === i); if (L.length < 13) { const o = Math.min(...L.map(c => c.o)), names = new Set(L.concat(other).map(c => c.n)); for (const c of ALL.map(asBase).filter(c => c.o <= o && c.o >= o - 6 && c.r >= 0).sort((a, b) => b.o - a.o || (a.id < b.id ? -1 : 1))) { if (L.length >= 13) break; if (!names.has(c.n)) { names.add(c.n); L.push(c); } } } return L;
+    const L = T.cards.map(i => BY[i]).map(asBase).filter((c, i, a) => a.findIndex(x => x.n === c.n) === i); if (L.length < 13) { const o = Math.min(...L.map(c => c.o)), names = new Set(L.concat(other).map(c => c.n)); for (const c of AV().map(asBase).filter(c => c.o <= o && c.o >= o - 6 && c.r >= 0).sort((a, b) => b.o - a.o || (a.id < b.id ? -1 : 1))) { if (L.length >= 13) break; if (!names.has(c.n)) { names.add(c.n); L.push(c); } } } return L;
   }
   const squads = m => { const h = squad(m.home, []), a = squad(m.away, h); return [h, a]; };
   const pairs = L => L.map(c => paired(c, L) ? boosted(c) : c);

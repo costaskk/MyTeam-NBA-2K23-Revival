@@ -97,10 +97,14 @@ const Gear=(()=>{
     shoe:['Shoe Pack','1 colorway, 4 boosts',r=>'<span class="em one lv-'+LVN[r]+'">'+metalSvg('shoe',LVN[r])+'</span>',r=>[draw('shoe',r),...Array.from({length:4},()=>draw('boost'))]],
     boost:['Shoe Boost Pack','5 attribute boosts',r=>'<span class="em one lv-'+LVN[r]+'">'+metalSvg('boost',LVN[r])+'</span>',r=>[draw('boost',r),...Array.from({length:4},()=>draw('boost'))]],
     five:['Shoe Boost Pack','5 boosts of one level',r=>'<span class="em one lv-'+LVN[r]+'">'+metalSvg('boost',LVN[r])+'</span>',r=>Array.from({length:5},()=>draw('boost',r))],
+    fa:['Free Agent Pack','1 free agent, 5 games',()=>svgI(ICO.card?'card':'badge'),()=>{const L=ALL.filter(c=>c.g==='fa'&&(!S.career||Car.out(c))&&c.id!=='K2361226');return [L[rnd(L.length)]];}],
     arena:['Arena Pack','Courts, jerseys, balls',()=>svgI('arena'),r=>[Looks.draw(LKM[r]),...Array.from({length:4},()=>Looks.draw())]]
   };
+  // Skill packs: badges of one trade only.
+  const SKN={fin:['Finisher',0],shot:['Shot Creator',1],sharp:['Sharpshooter',1],play:['Playmaker',2],rim:['Rim Protector',3],reb:['Rebounding',3],post:['Post Scorer',0]};
+  for(const [k,[n,cat]] of Object.entries(SKN)){const i=()=>k==='reb'?60+rnd(3):cat*16+rnd(16),b=r=>item('badge:'+r+':'+i());GK['sk-'+k]=[n+' Pack','3 '+['finishing','shooting','playmaking','defense'][cat]+' badges',()=>svgI('badge'),r=>[b(r),b(Math.random()<.5?2:1),b(Math.random()<.35?r:1)]];}
   const held=k=>{const [,kind,lv]=k.split(':'),[n,top,art,roll]=GK[kind]||GK.badge,r=Math.min(3,Math.max(1,+lv||1));
-    return {id:'gear',gear:1,kind,lv:r,count:kind==='badge'?3:5,se:0,c:null,n:tiers[r]+' '+n,short:n,top,w:[['','#b3743c','#aeb6c4','#e3b03a'][r],['','#3a2110','#23262f','#5b3a0c'][r],'planks'+r],art:'<span class="solo">'+art(r)+'</span>',roll:()=>roll(r)};};
+    return {id:'gear',gear:1,kind,lv:r,count:kind==='fa'?1:kind==='badge'||/^sk-/.test(kind)?3:5,se:0,c:null,n:kind==='fa'?n:/^sk-/.test(kind)?(r>2?'Deluxe ':'')+n:tiers[r]+' '+n,short:n,top,w:[['','#b3743c','#aeb6c4','#e3b03a'][r],['','#3a2110','#23262f','#5b3a0c'][r],'planks'+r],art:'<span class="solo">'+art(r)+'</span>',roll:()=>roll(r)};};
   const packs=()=>'<div class="row sp mt"><h2>Locker packs</h2><button data-a="go" data-k="gear">My consumables</button></div><div class="pks mt locker">'+
     Object.entries(bundles).filter(([k])=>!free[k]||!bag()[free[k]]).map(([k,[title,cost,desc]])=>'<article class="pk core" style="--a:'+WR[k].w[0]+';--b:'+WR[k].w[1]+'"><div class="pkw">'+wrapArt(wrap(k))+'</div><div class="pkt"><h3>'+title+'</h3><p>'+desc+'</p><button class="go" data-a="gearPack" data-k="'+k+'" '+(cost>S.mt?'disabled':'')+'>'+(cost?fmt(cost)+' MT':'Claim free')+'</button></div></article>').join('')+'</div>';
   A.gearPack=e=>{
@@ -219,5 +223,5 @@ const Gear=(()=>{
       BadgeLab.apply(id,b.i,b.r,{card:k});
     });
   };
-  return {stock,allowed,use,bag,note,compatible,rack,GRADE:badge,svg:metalSvg,wrap,gameShoe,pack,collect,face,packs,afterGame,addShoe,equipped,can,item,held};
+  return {attrs:()=>attrs,stock,allowed,use,bag,note,compatible,rack,GRADE:badge,svg:metalSvg,wrap,gameShoe,pack,collect,face,packs,afterGame,addShoe,equipped,can,item,held};
 })();

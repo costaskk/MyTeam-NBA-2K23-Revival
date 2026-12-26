@@ -25,6 +25,19 @@ NBA 2K23's servers closed on 31 December 2024, which removed MyTEAM. The owner (
 | Head coaches | 103 coaches, eight systems, bonuses by gem. Applied in the launcher and written into the ratings |
 | Batch add | Rebuild page: filter, then "Add all matching cards" |
 
+## Added 26 December 2026: career, Trophy Case, Exchange, 40 levels (v1.14.0)
+Tested in a browser with a pretend launcher. Not yet seen in a real game.
+- **The clock**: every page asks `nowD()`/`NOW()` (`app/app.js`), never `Date` itself. `S.career = { s: club day on r, r: real day number, pace, seen }` moves it. `carD()` is the day since 9 September 2022. `AV()` are the cards that are out: use it wherever cards are drawn, sold or shown as opponents.
+- **`app/career.js`** (`Car`): release day of every card (`REL`, `PO`, `EXTRA`, `EDGE`, `ATS`), the shelf of the store, jumps, season opening, the page. `Car.shut(id)` hides rewards of a later season.
+- **Two clubs**: `GET/POST /api/club?k=main|career` in the launcher keeps `save/club_main.json` and `club_career.json`, with the one before as `.old.json`. `Car.start` and `Car.turn` park the club that plays, save the other as the state and reload. `off()` in `app/cloud.js` stops every sync during a career.
+- **`app/levels.js`** (`Lv`): 40 rewards for nine seasons in one line each (`L`), claimed as `S.per.s.got.v<n>`. Season XP has the scale of 2K (`XF = 8` for goals made before). `S.per.s.v = 2` marks a season already moved over. The club level (`S.xp`) kept the small scale.
+- **`app/trophy.js`** (`Tc`): `S.tc = { own, n, ex, pk, opt, ws }`. `S.n.tc<team>` counts the trophies and is what the reward rule (`kind: tc<team>`) reads. `Tc.played(x)` counts a game. Prize keys `tx` (ticket) and `tp` (pack).
+- **`app/exchange.js`** (`Xch`): `S.xch = { in, n, v }`. `list()` builds what is open now, `drop(card)` finds a slot for a card.
+- **Evolutions** (`app/live.js`): `S.evo[id].p` has the chosen bonuses by level (`PATH`). A level may have two goals, one is enough. Counter `two` is two-pointers.
+- **Collector levels**: `Prizes.TRK`, claimed in `S.colv`.
+- **SQL**: `20261227_trophy_case.sql`. The owner runs it.
+- **Tests**: `node tools/verify_career.js [career pages levels trophy exchange evolution collector]`.
+
 ## Added 26 December 2026: first team, option packs, agendas, art (v1.13.0)
 Tested in a browser with a pretend launcher. Not yet seen in a real game.
 - **`app/start.js`** (`Begin`): the first minutes (`S.begin.step`, 9 = done) and the Starter agendas. `starter()` in `app/app.js` opens it. `A.start({dataset:{id}})` is the short way in for tests. `Begin.is(id)` is a starter, `choices()` how many more may be picked.

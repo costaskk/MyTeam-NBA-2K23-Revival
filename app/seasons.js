@@ -54,10 +54,10 @@ const Fest = (() => {
   const at = (y, [m, d], add = 0) => new Date(y, m - 1, d + add).getTime();
   // The running edition of an event, or its next one.
   function when(e) {
-    const now = Date.now(), y = new Date().getFullYear(), over = e.to[0] < e.from[0] ? 1 : 0;
+    const now = NOW(), y = nowD().getFullYear(), over = e.to[0] < e.from[0] ? 1 : 0;
     for (const s of [y - 1, y, y + 1]) { const from = at(s, e.from), end = at(s + over, e.to, 1); if (now < end) return { id: e.k + s, from, end, live: now >= from }; }
   }
-  const again = e => S.replay && S.replay.k === e.k && S.replay.end > Date.now() ? { id: 'r' + S.replay.end, from: S.replay.end - 7 * DAY, end: S.replay.end, live: true, ticket: 1 } : null;
+  const again = e => S.replay && S.replay.k === e.k && S.replay.end > NOW() ? { id: 'r' + S.replay.end, from: S.replay.end - 7 * DAY, end: S.replay.end, live: true, ticket: 1 } : null;
   const run = e => { const w = when(e); return w.live ? w : again(e) || w; };
   const live = () => E.filter(e => run(e).live);
   const day = t => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
@@ -81,7 +81,7 @@ const Fest = (() => {
   function shut(id) {
     const r = RewardCards[id], e = r && r.event && by(r.event); if (!e) return '';
     const w = run(e); if (!w.live) return `Back on ${day(w.from)}`;
-    if (e.k === 'xmas' && !w.ticket) { const i = doors().findIndex(c => c.id === id), t = w.from + i * DAY; if (i > 0 && Date.now() < at(new Date(w.from).getFullYear(), [new Date(w.from).getMonth() + 1, new Date(w.from).getDate()], i)) return `Opens on ${day(t + HOUR * 2)}`; }
+    if (e.k === 'xmas' && !w.ticket) { const i = doors().findIndex(c => c.id === id), t = w.from + i * DAY; if (i > 0 && NOW() < at(new Date(w.from).getFullYear(), [new Date(w.from).getMonth() + 1, new Date(w.from).getDate()], i)) return `Opens on ${day(t + HOUR * 2)}`; }
     return '';
   }
 
@@ -172,7 +172,7 @@ const Fest = (() => {
     return `<section class="fban ${o.big ? 'big' : ''} ${w.live ? '' : 'off'}" ${look(e)}><div class="fb-t"><div class="row">${status(e)}</div>${sign(e)}<h2>${esc(e.n)}</h2><p>${esc(e.d)}</p>${w.live ? `<div class="fb-n"><span><b>${claimed(e)} of ${e.t.length}</b>pieces</span>${Life.festDue(e) ? `<span><b>${Life.festDue(e)}</b>to claim</span>` : ''}<span>${chip(e, st(e).cur)}${esc(e.cur[1].toLowerCase())}</span></div>` : ''}${o.big ? '' : `<div class="row"><button class="go" data-a="fest" data-k="${e.k}">${n ? `Claim ${n} piece${n > 1 ? 's' : ''}` : w.live ? 'Open event' : 'Look inside'}</button></div>`}</div></section>`;
   }
   // The year at a glance, next event first.
-  const year = () => `<div class="fyear">${E.slice().sort((a, b) => run(b).live - run(a).live || when(a).from - when(b).from).map(e => { const w = run(e); return `<button class="fy ${w.live ? 'on' : ''}" data-a="fest" data-k="${e.k}" ${look(e)}><small>${w.live ? 'Live now' : span(e)}</small>${sign(e, 1)}<b>${esc(e.n)}</b><span>${w.live ? left(w.end) + ' left' : `in ${Math.ceil((w.from - Date.now()) / DAY)} days`}</span></button>`; }).join('')}</div>`;
+  const year = () => `<div class="fyear">${E.slice().sort((a, b) => run(b).live - run(a).live || when(a).from - when(b).from).map(e => { const w = run(e); return `<button class="fy ${w.live ? 'on' : ''}" data-a="fest" data-k="${e.k}" ${look(e)}><small>${w.live ? 'Live now' : span(e)}</small>${sign(e, 1)}<b>${esc(e.n)}</b><span>${w.live ? left(w.end) + ' left' : `in ${Math.ceil((w.from - NOW()) / DAY)} days`}</span></button>`; }).join('')}</div>`;
   const cardsOf = e => Object.keys(RewardCards).filter(i => RewardCards[i].event === e.k && i !== e.grand && !['pick', 'mural'].includes(RewardCards[i].kind));
   const TABS = {
     tasks: ['Agendas', e => {
@@ -207,10 +207,10 @@ const Fest = (() => {
   Object.assign(A, {
     fest: e => { open = e.dataset.k; tab = e.dataset.t || 'tasks'; page = 0; go('fest'); if (!$('#modal').hidden) $('#modal').hidden = true; },
     festtab: e => { tab = e.dataset.k; page = 0; again0(); }, festpage: e => { page = +e.dataset.i; again0(); },
-    festtask: e => { const f = by(e.dataset.k), i = +e.dataset.i; if (!due(f).includes(i)) return; const b = snap(); st(f).got[i] = 1; st(f).cur += BONUS; Missions.xp(200); S.xp += 200; save(); again0(); Rw.show(gained(b), { title: 'Piece added', sub: `${f.t[i][4] || f.t[i][0]}, ${amount(f, BONUS)}`, quick: 1 }); },
+    festtask: e => { const f = by(e.dataset.k), i = +e.dataset.i; if (!due(f).includes(i)) return; const b = snap(); st(f).got[i] = 1; st(f).cur += BONUS; Missions.xp(200 * XF); S.xp += 200; save(); again0(); Rw.show(gained(b), { title: 'Piece added', sub: `${f.t[i][4] || f.t[i][0]}, ${amount(f, BONUS)}`, quick: 1 }); },
     festgrand: e => { const f = by(e.dataset.k); if (st(f).grand || claimed(f) < f.t.length || !run(f).live) return; const b = snap(); finale(f); save(); again0(); Rw.show(gained(b), { title: f.n + ' complete', sub: 'The whole picture' }).then(() => { if (optS().length && !f.grand) A.opt(); }); },
     festbuy: e => { const f = by(e.dataset.k), x = SHELF(f).find(y => y.id === e.dataset.i), p = st(f); if (!x || !run(f).live || p.cur < x.c || (p.buy[x.id] || 0) >= x.m) return; CourtUI.review(`Trade for ${x.n}?`, `${amount(f, x.c)} of your ${amount(f, p.cur)}.`, null, 'Trade', () => { if (p.cur < x.c) return; const b = snap(); p.cur -= x.c; p.buy[x.id] = (p.buy[x.id] || 0) + 1; const it = x.f(); save(); hud(); again0(); if (it) openPack(Object.assign(Gear.wrap(it.type === 'badge' ? 'elite' : 'shoes'), { n: x.n }), [it], { pack: 1 }); else if (['opt', 'take'].includes(x.id)) A.opt(); else Rw.show(gained(b), { title: x.n, sub: f.n, quick: 1 }); }); },
-    festopen: e => { const f = by(e.dataset.k); if (run(f).live) return; const other = S.replay && S.replay.end > Date.now() && by(S.replay.k); if (other) return toast(`${other.n} is still open. One replay at a time.`, 1); CourtUI.review(`Open ${f.n} for a week?`, `Costs ${TICKET} tokens. Its agendas start from zero, its packs go on sale and its cards can be earned for seven days.`, null, 'Open event', () => { if (!spend(TICKET)) return; S.replay = { k: f.k, end: Date.now() + 7 * DAY }; delete S.per[key(f)]; tick(); save(); hud(); again0(); Snd.play('universal-reward', { v: .5 }); }); }
+    festopen: e => { const f = by(e.dataset.k); if (run(f).live) return; const other = S.replay && S.replay.end > NOW() && by(S.replay.k); if (other) return toast(`${other.n} is still open. One replay at a time.`, 1); CourtUI.review(`Open ${f.n} for a week?`, `Costs ${TICKET} tokens. Its agendas start from zero, its packs go on sale and its cards can be earned for seven days.`, null, 'Open event', () => { if (!spend(TICKET)) return; S.replay = { k: f.k, end: NOW() + 7 * DAY }; delete S.per[key(f)]; tick(); save(); hud(); again0(); Snd.play('universal-reward', { v: .5 }); }); }
   });
   const again0 = () => { const y = Shell.y(); go(view); Shell.to(y); };
   const badge = () => live().reduce((n, e) => n + due(e).length + Life.festDue(e) + (claimed(e) === e.t.length && !st(e).grand ? 1 : 0), 0) + (live().some(e => e.k === 'xmas') ? doors().filter(c => Missions.status(c.id).ready).length : 0);

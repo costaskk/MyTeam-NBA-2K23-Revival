@@ -194,6 +194,7 @@ with sync_playwright() as pw:
  S.archive.season=6;
  for(const i of list)if(RewardCards[i].kind==='domTeam')S.dom[RewardCards[i].team]=3;
  for(const i of list)if(RewardCards[i].kind==='tokens')add(BY[i]);
+ for(let t=0;t<30;t++)for(let i=0;i<15;i++)Tc.give(t,i);
  const trophy=list.filter(i=>RewardCards[i].group==='Trophy Case'),lock=()=>Keep.lockIn(trophy.flatMap(i=>RewardCards[i].ids||[]));lock();
  for(let j=0;j<4;j++,lock())for(const i of trophy)if(Missions.status(i).ready)add(BY[i]);
  check(trophy.every(i=>S.own[i]),'trophy path');

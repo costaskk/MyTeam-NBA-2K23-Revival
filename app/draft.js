@@ -8,17 +8,17 @@ const Draft = (() => {
   const dS = () => { S.draft = S.draft || { run: null, best: 0, n: 0 }; const id = monthKey(); if (S.draft.id !== id) { S.draft.id = id; S.draft.sw = 0; } if (S.dtw !== week()) { S.dtw = week(); if (!S.dt) S.dt = 1; } return S.draft; };
   const run = () => dS().run, ready = () => run()?.line?.length === 13, any = L => L[rnd(L.length)];
   const some = (L, n, not = []) => { const r = []; for (let i = 0; i < 400 && r.length < n; i++) { const c = any(L); if (!r.some(x => x.n === c.n) && !not.includes(c.n)) r.push(c); } return r; };
-  const pool = (g, p) => ALL.filter(c => c.g === g && c.p === p && !RewardCards[c.id]);
+  const pool = (g, p) => (L => L.length > 4 ? L : AV().filter(c => c.o >= 80 && c.p === p && !RewardCards[c.id]))(AV().filter(c => c.g === g && c.p === p && !RewardCards[c.id]));
   // The whole kit is drawn once and saved, so leaving the draft does not bring other cards.
   function kit() {
     const G = GEM5.map(g => [Math.random(), g]).sort((a, b) => a[0] - b[0]).map(x => x[1]), used = [], K = G.map((g, p) => { const L = some(pool(g, p), 5, used); used.push(...L.map(c => c.n)); return { p, g, ids: L.map(c => c.id) }; });
-    const promo = onSale().find(x => !x.p.theme && !x.flash).p, L = (promo.c || []).filter(c => c && !c.item && !RewardCards[c.id]).sort(better).slice(0, 8), f = some(L.length > 2 ? L : ALL.filter(c => c.g === 'dark' && !RewardCards[c.id]), 3, used);
+    const promo = onSale().find(x => !x.p.theme && !x.flash).p, L = (promo.c || []).filter(c => c && !c.item && !RewardCards[c.id]).sort(better).slice(0, 8), f = some(L.length > 2 ? L : poolOf('dark'), 3, used);
     const C = pickBy(rnd(1e9), COL.filter(c => ['diamond', 'pink', 'opal', 'dark', 'amethyst'].includes(c.g)), 3);
     return { K, F: { n: promo.n, ids: f.map(c => c.id) }, C: C.map(c => c.id) };
   }
   const top2 = L => L.map(i => BY[i]).sort(better).slice(0, 2);
   // Two more from the bench of the league complete the thirteen.
-  const fill = L => { const names = L.map(c => c.n); return bestFive(L.concat(some(ALL.filter(c => c.g === 'sapphire' && !RewardCards[c.id]), 2, names)), 13); };
+  const fill = L => { const names = L.map(c => c.n); return bestFive(L.concat(some(poolOf('sapphire'), 2, names)), 13); };
   function rival() { const k = kit(), L = k.K.flatMap(x => top2(x.ids)); const f = BY[k.F.ids[0]]; if (!L.some(c => c.n === f.n)) L.push(f); return full13(fill(L)); }
   const lv = () => Math.min(5, 1 + Math.floor((run()?.w || 0) / 3));
   // Its own coach leads the drafted team, not the one of the club.

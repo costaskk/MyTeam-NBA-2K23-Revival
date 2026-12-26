@@ -38,25 +38,30 @@ const WRAP = {   // two colours and a texture from look/fx
   'En Fuego': ['#ff5a1a', '#3d0505', 'flame3'], Rush: ['#ff3b5c', '#16163f', 'rays'], 'Splash Zone': ['#4fd8ff', '#0a4a8a', 'burst'], Heatwave: ['#ffb02e', '#a01f4a', 'flame3'], Glorious: ['#ffe28a', '#6a3fc0', 'gold'], Encore: ['#ff7bd5', '#2b0f55', 'arena_lights'], NEXT: ['#7dffb0', '#0c2c4a', 'tx_holo'], 'Pioneers of the Game': ['#e2c08a', '#3a2413', 'dom_alltime'], Invincible: ['#d9f6ff', '#22106a', 'tx_diamond'], 'End Game': ['#b25cff', '#07020f', 'tx_nerve'], 'Season 8': ['#5fd04f', '#171036', 'galaxy']
 };
 const THEME = /Vol\. \d|Select|Eerie|New Frontier|World Showcase|Fire and Ice|Deck the Hall|Resolution|Lunar New Year|Out of Orbit|All-Star Showcase/;
-let rpC; function realPacks() {
-  if (rpC) return rpC; const by = {};
-  ALL.forEach(c => {
+// everyPack: all of them. realPacks: those that are out, in a career with the cards that have come out so far.
+let rpC, epC; const everyPack = () => epC || (epC = packsOf(ALL)), realPacks = () => { if (!S?.career || Car.over()) return everyPack(); const n = AV().length; if (rpC?.n !== n) rpC = { n, L: packsOf(AV()) }; return rpC.L; };
+function packsOf(all) {
+  const by = {};
+  all.forEach(c => {
     if (RewardCards[c.id] || typeof c.s !== 'number') return; let n = SETN[c.s]; if (n.startsWith('Playoffs')) n = 'Season 6 / Playoffs'; if (n === 'Season 6 / Invincible') n = 'Season 7 / Invincible'; if (n === 'Season 7 / End Game') n = 'Season 7 / Encore';   // the first End Game card came with Encore
     if (/^Season \d/.test(n) && !/Reward|Completion|Special Edition/.test(n)) (by[n] = by[n] || []).push(c);
   });
-  rpC = Object.entries(by).map(([key, c]) => {
+  return Object.entries(by).map(([key, c]) => {
     const [se, n] = key.split(' / '), m = c.map(x => +x.id.slice(1)).sort((a, b) => a - b), w = WRAP[n] || WRAP[n.replace(/ \d$/, '')] || ['#8a6cf0', '#1b1440', 'tx_gem']; c.sort((a, b) => b.o - a.o || sum(b) - sum(a));
     return { id: key, n, se: +se.slice(7), c, at: m[m.length >> 1], theme: THEME.test(n), w };
-  }).filter(p => p.c.length > 2).sort((a, b) => a.se - b.se || a.at - b.at); return rpC;
+  }).filter(p => p.c.length > 2).sort((a, b) => a.se - b.se || a.at - b.at);
 }
 const promos = () => realPacks().filter(p => !p.theme), themes = () => realPacks().filter(p => p.theme);
 // Super packs of NBA 2K23: a whole season or the best inserts in one pack.
-let spC; const supers = () => spC || (spC = [
+let spC; const supers = () => { if (!S?.career || Car.over()) return supersOf(everyPack()); const n = AV().length; if (spC?.n !== n) spC = { n, L: supersOf(realPacks()).filter(p => p.c.length > 2) }; return spC.L; };
+const supersOf = L => L.sup || (L.sup = [
   ['super:6', 'Season 6 Super Pack', 6, p => p.se === 6 && !/Playoffs/.test(p.n), ['#4be0a0', '#0a2a5a', 'lightning']], ['super:promo', 'Promo Super Pack', 7, p => /^(Invincible|Rush|En Fuego|Splash Zone)$/.test(p.n), ['#6fc3ff', '#123a2c', 'tx_diamond']], ['super:playoffs', 'Playoffs Super Pack', 6, p => p.n === 'Playoffs', ['#f0c040', '#12275e', 'arena_lights']]
-].map(([id, n, se, f, w]) => ({ id, n, se, sup: 1, theme: false, w, c: promos().filter(f).flatMap(p => p.c).sort((a, b) => b.o - a.o || sum(b) - sum(a)) })));
+].map(([id, n, se, f, w]) => ({ id, n, se, sup: 1, theme: false, w, c: L.filter(p => !p.theme).filter(f).flatMap(p => p.c).sort((a, b) => b.o - a.o || sum(b) - sum(a)) })));
+// The two base packs that joined later: Series 2 with Season 5, All-Time with Season 7.
+let bsC; const bases = () => bsC || (bsC = [['base:s2', "'23 NBA: Series 2", 5, "'23 NBA: Series 2", ['#4fa8ff', '#1a1f5c', 'arena_lights']], ['base:at', 'All-Time', 7, 'All-Time', ['#e2c08a', '#3a2413', 'dom_alltime']]].map(([id, n, se, g, w]) => ({ id, n, se, theme: true, w, c: ALL.filter(c => SN(c).startsWith(g + ' / ') && !RewardCards[c.id]).sort((a, b) => b.o - a.o || sum(b) - sum(a)) })));
 const wt = (p, c) => Math.pow(2, (p.c[p.c.length - 1].o - c.o) / (p.theme ? 4 : 1.3)), drawFrom = (p, L = p.c) => { let t = L.reduce((a, c) => a + wt(p, c), 0) * Math.random(); for (const c of L) if ((t -= wt(p, c)) <= 0) return c; return L[L.length - 1]; };
 const HIT = p => p.theme ? .5 : .16, sellV = c => price(c) * QS;
-let leagueC; const league = g => (leagueC = leagueC || {})[g] || (leagueC[g] = ALL.filter(c => c.g === g && !RewardCards[c.id] && SN(c).startsWith("'23 NBA")));
+let leagueC; const league = g => (leagueC?.n === AV().length ? leagueC : leagueC = { n: AV().length })[g] || (leagueC[g] = AV().filter(c => c.g === g && !RewardCards[c.id] && SN(c).startsWith("'23 NBA")));
 const filler = () => { const g = roll(PACKS[0].odds), L = league(g).length ? league(g) : poolOf(g); return L[rnd(L.length)]; };
 let fillEV; function costs(p) {   // what a pack is worth on average, times 1.35
   if (p.cost) return p.cost; fillEV = fillEV || Object.entries(PACKS[0].odds).reduce((a, [g, w]) => a + w / 100 * (league(g).reduce((s, c) => s + sellV(c), 0) / (league(g).length || 1)), 0);
@@ -70,15 +75,16 @@ const ripReal = (p, sure) => { const r = sure||Math.random()<.28?[filler()]:[]; 
 // One promo a day in release order, each stays three days. A season pack every week, a flash option pack every six hours, End Game class on weekends.
 const CY0 = 351, modn = (a, n) => ((a % n) + n) % n;
 function onSale() {
-  const P = promos(), T = themes(), d = dayNo() - CY0, h = new Date().getHours(), slot = Math.floor(h / 6), dw = new Date().getDay(), L = [0, 1, 2].map(k => ({ p: P[modn(d - k, P.length)], end: mid() + (3 - k) * DAY, tag: k ? `Day ${k + 1} of 3` : 'New today', fresh: !k, f: ['one', 'dlx', 'b10', 'b20'] }));
+  if (S.career && !Car.over()) return Car.shelf();
+  const P = promos(), T = themes(), d = dayNo() - CY0, h = nowD().getHours(), slot = Math.floor(h / 6), dw = nowD().getDay(), L = [0, 1, 2].map(k => ({ p: P[modn(d - k, P.length)], end: mid() + (3 - k) * DAY, tag: k ? `Day ${k + 1} of 3` : 'New today', fresh: !k, f: ['one', 'dlx', 'b10', 'b20'] }));
   const nt = T.length, th = T[modn(weekNo() - Math.floor(Date.UTC(2026, 11, 14) / 6048e5), nt)], live = new Set(L.map(x => x.p.id)); L.push({ p: th, end: nextWeek(), tag: 'Season pack of the week', f: ['one', 'dlx', 'b10'] });
   if (dw === 5 || dw === 6 || !dw) { const p = pickBy(weekNo() * 77 + 9, P.filter(p => p.se >= 7 && !live.has(p.id)), 1)[0]; live.add(p.id); L.push({ p, end: nextWeek(), tag: 'Weekend throwback', f: ['one', 'dlx', 'b10', 'b20'] }); }
   if (dw === 5 || dw === 6 || !dw) L.push({ p: supers()[modn(weekNo(), 3)], end: nextWeek(), tag: 'Super Pack of the weekend', f: ['one', 'dlx', 'b10', 'b20'], flash: 1 });
   const vote = Comm.won(); if (vote && !live.has(vote.id)) { live.add(vote.id); L.push({ p: vote, end: nextDay(), tag: 'You voted for it', f: ['one', 'dlx', 'b10', 'b20'], flash: 1 }); }
-  const fe = new Date(); fe.setHours((slot + 1) * 6, 0, 0, 0); L.push({ p: pickBy(dayNo() * 4 + slot + 4242, P.filter(p => !live.has(p.id)), 1)[0], end: fe.getTime(), tag: 'Flash option pack', f: ['opt'], flash: 1 });
+  const fe = nowD(); fe.setHours((slot + 1) * 6, 0, 0, 0); L.push({ p: pickBy(dayNo() * 4 + slot + 4242, P.filter(p => !live.has(p.id)), 1)[0], end: fe.getTime(), tag: 'Flash option pack', f: ['opt'], flash: 1 });
   return L.concat(Fest.sale().filter(x => !L.some(y => y.p === x.p && !y.flash)));
 }
-const dropDay = p => { const P = promos(), i = P.indexOf(p), d = modn(i - modn(dayNo() - CY0, P.length), P.length); return d; };
+const dropDay = p => { if (S.career && !Car.over()) return Math.max(0, Math.min(...p.c.map(Car.relDay)) - Car.D()); const P = promos(), i = P.indexOf(p), d = modn(i - modn(dayNo() - CY0, P.length), P.length); return d; };
 const FORM = { one: ['Pack', p => `5 cards, ${Math.round(HIT(p) * 100)}% to hold a ${p.n} card`], dlx: ['Deluxe', p => `5 cards, one ${p.n} card guaranteed`], b10: ['10 packs', p => `10 packs and a guaranteed ${p.n} topper`], b20: ['20 packs', p => `20 packs and a topper from the best half of ${p.n}`], opt: ['Option pack', p => `Five ${p.n} cards lie open, keep one`] };
 // A wrapper: the real one where there is a picture of it, else one built the same way with the set's logo, its best player, the number of cards and the MT mark.
 const wrapArt = (p, cls = '') => {
@@ -97,7 +103,7 @@ const coreP = p => ({ id: p.id, n: p.n, k: p.k, w: COREW[p.id] || COREW.free, se
 
 // Players that only come from locking in the pack's whole set.
 const packPrize = p => p.sup ? '' : (Binder.prizes(p.c[0].s) || []).map(id => `<button class="pkz" data-a="view" data-id="${id}">${Studio.flat(card(BY[id], { cls: 'mini', a: 'nop' }))}<span>Collection reward, never in a pack: lock in ${RewardCards[id].ids.length} cards for <b>${BY[id].o} ${esc(BY[id].n)}</b></span></button>`).join('');
-const pk = id => realPacks().find(p => p.id === id) || supers().find(p => p.id === id);
+const anyPack = id => /^super:s\d/.test(id) ? Car.superOf(+id.slice(7)) || everyPack().find(p => p.se === +id.slice(7)) : [...everyPack(), ...supersOf(everyPack()), ...bases()].find(p => p.id === id), pk = id => realPacks().find(p => p.id === id) || supers().find(p => p.id === id) || anyPack(id);
 function packCard(x) {
   const p = x.p, c = costs(p), own = p.c.filter(y => S.own[y.id]).length;
   return `<article class="pk" style="--a:${p.w[0]};--b:${p.w[1]}"><div class="pkw">${Real.has(p.n, 'Season ' + p.se) ? `<img class="pkbg" loading="lazy" alt="" src="${Real.shots(p.n, 'Season ' + p.se)[0] || Real.scene(p.n, 'Season ' + p.se)}">` : ''}${wrapArt(p)}${x.f.includes('b10') ? boxArt(p, 10, 'mini') : ''}${x.f.includes('b20') ? boxArt(p, 20, 'mini') : ''}</div><div class="pkt"><div class="row"><span class="live ${x.fresh ? 'new' : ''}">${x.tag}</span>${clock(x.end)}</div><h2>${esc(p.n)}</h2><p>Season ${p.se}, ${p.c.length} cards, ${p.c[p.c.length - 1].o === p.c[0].o ? p.c[0].o : `${p.c[p.c.length - 1].o} to ${p.c[0].o}`} overall. You own ${own}.</p>
@@ -111,8 +117,8 @@ V.packs = () => {
   const core = p => `<article class="pk core" style="--a:${COREW[p.id][0]};--b:${COREW[p.id][1]}"><div class="pkw">${wrapArt(coreP(p))}</div><div class="pkt"><h3>${p.n}</h3><p>${p.k} cards · ${p.min?(p.k===3?"2":"2–3"):"1–2"} players plus consumables${p.min ? `, at least one ${GEMS[p.min][0]} or better` : ''}</p><div class="odds" role="img" aria-label="Pack odds">${Object.entries(p.odds).map(([g, w]) => `<i style="width:${w}%;background:${GEMS[g][1]}"></i>`).join('')}</div><details class="odl"><summary>Odds per standard player</summary>${Object.entries(p.odds).reverse().map(([g, w]) => `${GEMS[g][0]} ${w}%`).join('<br>')}</details><button class="go" data-a="buy" data-k="${p.id}" ${S.mt < p.c ? 'disabled' : ''}>${fmt(p.c)} MT</button></div></article>`;
   return `<div class="row sp pk-head"><h1 class="sr">Pack market</h1>${wait ? `<div class="wait">${S.daily !== today() ? `<button class="wtb" data-a="free">${wrapArt(coreP(FREE), 'xs')}<span><b>Daily free pack</b>Open it</span></button>` : ''}${S.free ? `<button class="wtb" data-a="freeD">${wrapArt(coreP(PACKS[1]), 'xs')}<span><b>${S.free} free Deluxe Pack${S.free > 1 ? 's' : ''}</b>Open one</span></button>` : ''}${Opt.waiting().join('')}${(held.length > 4 ? held.slice(0, 3) : held).map(heldBtn).join('')}${held.length > 4 ? `<button class="wtb" data-a="heldall"><span><b>${fmt(held.slice(3).reduce((a, [, n]) => a + n, 0))} more earned packs</b>See all</span></button>` : ''}</div>` : ''}<span class="row pk-set"><label class="row dim" style="gap:8px">Cutscenes <select id="cutm" aria-label="Cutscenes">${[['full', 'full'], ['short', 'short'], ['off', 'off']].map(([k, n]) => `<option value="${k}" ${(S.cut || 'full') === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label><label class="row dim" style="gap:8px">Sound <input id="vol" type="range" min="0" max="1" step=".05" value="${Snd.vol()}" aria-label="Sound volume" style="width:110px;padding:0"></label></span></div>
   <section data-pane="On sale"><div class="pks">${Opt.sale().filter(x => x.k === 'week').map(Opt.shelf).join('')}${L.filter(x => !x.f.includes('opt')).sort((a, b) => !!b.fest - !!a.fest).map(packCard).join('')}${Opt.sale().filter(x => x.k !== 'week').map(Opt.shelf).join('')}</div></section>
-  <section data-pane="Always available"><div class="pks three mt">${PACKS.map(core).join('')}</div>
-  </section><section data-pane="Badges and shoes">${Gear.packs()}</section><section data-pane="Release calendar"><div class="row sp"><h2>Release calendar</h2><button data-a="cal">${calOpen ? 'Show the next ones' : `Show all ${promos().length}`}</button></div><div class="cal mt">${promos().map(p => [p, dropDay(p)]).filter(([, d]) => d > 0).sort((a, b) => a[1] - b[1]).slice(0, calOpen ? 999 : 18).map(([p, d]) => `<button data-a="pkset" data-k="${esc(p.id)}">${wrapArt(p, 'xs')}<span><b>${esc(p.n)}</b>Season ${p.se}<br>${d === 1 ? 'Tomorrow' : new Date(mid() + d * DAY + HOUR * 2).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}</span></button>`).join('')}</div></section>`;
+  <section data-pane="Always available"><div class="pks three mt">${packsNow().map(core).join('')}</div>
+  </section><section data-pane="Badges and shoes">${Gear.packs()}</section>${S.career && !Car.over() ? `<section data-pane="Release calendar"><div class="row sp"><h2>What comes next</h2><button data-a="go" data-k="career">Whole calendar</button></div><div class="cal mt">${Car.timeline().filter(x => x.d > Car.D()).flatMap(x => x.L.map(q => ({ ...q, d: x.d }))).slice(0, 18).map(q => `<button data-a="crpeek" data-k="${esc(q.p.id)}">${wrapArt(q.p, 'xs')}<span><b>${esc(q.p.n)}</b>Season ${Car.season(q.d)}${q.part > 1 ? `, part ${q.part}` : ''}<br>${q.d - Car.D() === 1 ? 'Tomorrow' : Car.short(q.d)}</span></button>`).join('')}</div></section>` : `<section data-pane="Release calendar"><div class="row sp"><h2>Release calendar</h2><button data-a="cal">${calOpen ? 'Show the next ones' : `Show all ${promos().length}`}</button></div><div class="cal mt">${promos().map(p => [p, dropDay(p)]).filter(([, d]) => d > 0).sort((a, b) => a[1] - b[1]).slice(0, calOpen ? 999 : 18).map(([p, d]) => `<button data-a="pkset" data-k="${esc(p.id)}">${wrapArt(p, 'xs')}<span><b>${esc(p.n)}</b>Season ${p.se}<br>${d === 1 ? 'Tomorrow' : new Date(mid() + d * DAY + HOUR * 2).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}</span></button>`).join('')}</div></section>`}`;
 };
 After.packs = () => { $('#cutm').onchange = e => { S.cut = e.target.value; save(); }; $('#vol').onchange = e => { S.snd = +e.target.value; save(); Snd.play('packpreview-gold'); }; ['open-special-pack', 'open-pack'].forEach(n => Snd.vol() && Snd.load(n)); };
 Object.assign(A, {
@@ -120,7 +126,7 @@ Object.assign(A, {
   cal: () => { calOpen = !calOpen; again(); }, sndoff: () => { S.snd = Snd.vol() ? 0 : .6; save(); },
   pkset: e => {
     const p = pk(e.dataset.k), own = p.c.filter(c => S.own[c.id]).length, x = onSale().find(y => y.p === p), c = costs(p), F = p.theme ? ['one', 'dlx', 'b10'] : ['one', 'dlx', 'b10', 'b20'], d = dropDay(p);
-    modal(`<div class="row sp"><h2>${esc(p.n)}, Season ${p.se}</h2><span class="dim">${own} of ${p.c.length} collected${x ? '' : p.theme ? ', comes back as a season pack' : `, on sale ${d === 1 ? 'tomorrow' : `in ${d} days`}`}</span></div>${Real.strip(Real.shots(p.n, 'Season ' + p.se))}<div class="pkf">${F.map(f => `<div>${f === 'b10' || f === 'b20' ? boxArt(p, f === 'b10' ? 10 : 20) : wrapArt(p, f)}<b>${FORM[f][0]}</b><small>${esc(FORM[f][1](p))}</small>${x && x.f.includes(f) ? `<button class="${f === 'one' ? 'go' : ''}" data-a="buyreal" data-k="${esc(p.id)}" data-f="${f}" ${S.mt < c[f] ? 'disabled' : ''}>${fmt(c[f])} MT</button>` : `<span class="dim">${fmt(c[f])} MT</span>`}</div>`).join('')}</div>
+    modal(`<div class="row sp"><h2>${esc(p.n)}, Season ${p.se}</h2><span class="dim">${own} of ${p.c.length} collected${x ? '' : p.theme ? ', comes back as a season pack' : `, ${!d ? 'comes back on weekends' : `on sale ${d === 1 ? 'tomorrow' : `in ${d} days`}`}`}</span></div>${Real.strip(Real.shots(p.n, 'Season ' + p.se))}<div class="pkf">${F.map(f => `<div>${f === 'b10' || f === 'b20' ? boxArt(p, f === 'b10' ? 10 : 20) : wrapArt(p, f)}<b>${FORM[f][0]}</b><small>${esc(FORM[f][1](p))}</small>${x && x.f.includes(f) ? `<button class="${f === 'one' ? 'go' : ''}" data-a="buyreal" data-k="${esc(p.id)}" data-f="${f}" ${S.mt < c[f] ? 'disabled' : ''}>${fmt(c[f])} MT</button>` : `<span class="dim">${fmt(c[f])} MT</span>`}</div>`).join('')}</div>
     <div class="pko">${oddsTable(p)}<div>${packPrize(p)}<p class="dim">A pack holds five cards: one or two players, the rest shoes, badges, boosts, jerseys, courts, balls and logos. For the boxes the table shows the chance of at least one.</p><p class="holo-odds"><i></i><span>Every player in it can come out as a <b>Holo</b>: ${Mark.HOLO}% each, our number, as NBA 2K23 never told its own. Cards you pull are Original Owner cards and can be auctioned.</span></p></div></div><div class="cards mt">${p.c.map(c => card(c, { n: 1, cls: S.own[c.id] ? '' : 'no' })).join('')}</div>`);
   },
   buyreal: e => {

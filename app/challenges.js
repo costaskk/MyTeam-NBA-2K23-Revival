@@ -47,13 +47,13 @@ const Chal = (() => {
 
   function foe(x) {
     const f = x.foe, own = new Set(mine(5).map(c => c.n));
-    if (f.squad) { const [t, names] = SQ[f.squad], cap = f.cap || 99, L = names.map(n => ALL.filter(c => c.n === n && c.o <= cap && !RewardCards[c.id]).sort(better)[0] || ALL.filter(c => c.n === n && c.o <= cap).sort(better)[0]).filter(Boolean), more = ALL.filter(c => c.t === t && c.s < 90 && c.o >= 78 && c.o <= Math.min(cap, 90) && !L.some(y => y.n === c.n)).sort(better); return { name: f.name, logo: t, cards: full13(bestFive(L.concat(more.slice(0, 13)), 13)) }; }
+    if (f.squad) { const [t, names] = SQ[f.squad], cap = f.cap || 99, L = names.map(n => AV().filter(c => c.n === n && c.o <= cap && !RewardCards[c.id]).sort(better)[0] || ALL.filter(c => c.n === n && c.o <= cap).sort(better)[0]).filter(Boolean), more = AV().filter(c => c.t === t && c.s < 90 && c.o >= 78 && c.o <= Math.min(cap, 90) && !L.some(y => y.n === c.n)).sort(better); return { name: f.name, logo: t, cards: full13(bestFive(L.concat(more.slice(0, 13)), 13)) }; }
     if (f.team !== undefined) return squad(f.team, 0);
-    if (f.g) { const L = pickBy(+x.id.slice(1) * 991 + dayNo(), ALL.filter(c => c.g === f.g && !RewardCards[c.id] && !own.has(c.n)), 60); return { name: `${GEMS[f.g][0]} ${x.size === 3 ? 'trio' : 'squad'}`, cards: x.size === 3 ? L.filter((c, i, A) => A.findIndex(y => y.n === c.n) === i).slice(0, 3) : full13(bestFive(L, 13)) }; }
+    if (f.g) { const L = pickBy(+x.id.slice(1) * 991 + dayNo(), poolOf(f.g).filter(c => !RewardCards[c.id] && !own.has(c.n)), 60); return { name: `${GEMS[f.g][0]} ${x.size === 3 ? 'trio' : 'squad'}`, cards: x.size === 3 ? L.filter((c, i, A) => A.findIndex(y => y.n === c.n) === i).slice(0, 3) : full13(bestFive(L, 13)) }; }
     return { name: f.name || x.n, cards: rivals(f.o - 2, f.o + 2, 13) };
   }
   // A featured player has to be in the starting five. Whoever does not own one gets a card lent for the game.
-  const lent = who => ALL.filter(c => c.n === who && c.g !== 'fa' && !RewardCards[c.id]).sort((a, b) => Math.abs(a.o - 90) - Math.abs(b.o - 90))[0] || ALL.find(c => c.n === who);
+  const lent = who => AV().filter(c => c.n === who && c.g !== 'fa' && !RewardCards[c.id]).sort((a, b) => Math.abs(a.o - 90) - Math.abs(b.o - 90))[0] || ALL.find(c => c.n === who);
   const star = who => owned().filter(c => c.n === who).sort(better)[0];
   function team(m) {
     const x = get(m.c), L = mine(13).slice(); if (!x || x.set !== 'spot') return L.map(tuned); const at = L.findIndex(c => c.n === x.who); if (at >= 0 && at < 5) return L.map(tuned);
@@ -111,6 +111,6 @@ const Chal = (() => {
     <div data-pane="Jordan">${head('Jordan challenges', 'jordan', 'One for each season of NBA 2K23, once only on PlayStation 5. Beat one to open the next. Where no source names the opponent, it is ours.')}<div class="chls">${J.map(tile).join('')}</div></div>
     <div data-pane="Moments"><div class="chl-h"><div><h2>Moments</h2><p>Repeat a big night of a player and earn that card. The goals count in every mode.</p></div><div class="row"><button class="go" data-a="missionGroup" data-k="Moments">Open Moments</button><button data-a="missionGroup" data-k="Crossover">J. Cole and Jack Harlow</button></div></div><div class="cards">${Missions.all().filter(x => x.r.kind === 'moments').sort((a, b) => a.done - b.done).slice(0, 12).map(x => `<div>${card(BY[x.id], { cls: x.done ? '' : 'no' })}<p class="chl-m">${x.done ? 'Earned' : esc(x.details)}</p></div>`).join('')}</div></div>`;
   };
-  const left0 = t => { const d = Math.ceil((t - Date.now()) / DAY); return `${d} day${d === 1 ? '' : 's'}`; };
+  const left0 = t => { const d = Math.ceil((t - NOW()) / DAY); return `${d} day${d === 1 ? '' : 's'}`; };
   return { all, get, text, count, say, left, isDone, rowsOf, state: cS, tidy, live: (G, s) => { const x = get(G.m.c); if (!x) return []; const rows = Object.values(s.players || {}).map(r => ({ ...r, fgm: parseInt(r.fg) || 0 })); return x.goals.map(q => { const r = count(q, rows, s.home || 0, s.away || 0), low = q[0] === 'foe' || q[1] === 'to'; return { t: say(q), pin: 1, v: low ? r.ok ? 1 : 0 : Math.min(1, r.v / q[2]), h: r.ok ? 1 : low ? 0 : r.v / q[2], note: `${r.v}${low ? '' : ` of ${q[2]}`}` }; }); } };
 })();

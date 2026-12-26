@@ -27,6 +27,8 @@
 | 🪜 **Ascension** | Three boards, one above the other, with a grand prize at the top. |
 | 📅 **Events and agendas** | Eleven seasonal events on their own dates, an agenda for every week and every new pack, plus daily, weekly and career goals. |
 | 🌟 **A real start** | Choose one of five starters, open a 30-card kit, and evolve your way through the Starter agendas. |
+| ⏳ **A career from Season 1** | Start on 9 September 2022 and get packs, rewards and events season after season, at your own speed. |
+| 🏆 **Trophy Case and Exchange** | 450 trophies of 30 franchises, and a place to trade spare cards for better ones. |
 | 🎴 **Option packs** | All cards lie open and you keep the ones you want: players, Hall of Fame badges, Trophy Case. |
 | 📺 **Live tracker** | Score, clock, player stats and goals over the game, with real four-pointers in Clutch Time. |
 | 👕 **Your own club** | Name, logo, jerseys, courts, balls and shoes that show up in the game. |
@@ -45,6 +47,10 @@
 <tr>
 <td><img src="docs/images/events.jpg" alt="Seasonal events"><br><sub><b>Events</b> through the year</sub></td>
 <td><img src="docs/images/agendas.jpg" alt="Agendas and season rewards"><br><sub><b>Agendas</b> and the season ladder</sub></td>
+</tr>
+<tr>
+<td><img src="docs/images/trophycase.jpg" alt="Trophy Case of the Mavericks"><br><sub><b>Trophy Case</b> with 15 trophies for every franchise</sub></td>
+<td><img src="docs/images/career.jpg" alt="Career page with the release calendar"><br><sub><b>Career</b> from Season 1</sub></td>
 </tr>
 </table>
 
@@ -160,7 +166,58 @@ A new club chooses one of five starters, tries them in a Triple Threat game if i
 | Kit | 30 cards with players, customization and enhancements | Which cards are in it |
 | Agendas | Evolving starters | The other goals and prizes, and the five Starter packs with players of an earlier NBA 2K |
 
-**Lifetime** has goals without an end date, by mode, players, club and team. **This season** runs for a month. Clubs from before v1.13.0 have all of them.
+**Lifetime** has goals without an end date, by mode, players, club and team. **This season** runs as long as the season. Clubs from before v1.13.0 have all of them.
+
+</details>
+
+<details>
+<summary><b>What a new club starts with</b></summary>
+
+| Resource | You get | NBA 2K23, as far as known |
+| --- | --- | --- |
+| Players | 13: your starter (80 to 84) and 12 players from 74 to 83, not for auction | One starter of your choice and the players of the starter kit |
+| MT | 5,000 | None. 1,000 MT for the first win in each of the four main modes |
+| Tokens | 0 | 0 |
+| Free pack | One a day | The daily spin gave a prize |
+| Jerseys, court, ball, logos | 8 | In the starter kit |
+| Shoes, boosts, badges | 2, 4 and 4 | In the starter kit |
+| Coach | Phil Jackson | A head coach |
+| Ascension | 5 picks | Picks came with season levels |
+| Season level 1 | Open at once, in Season 1 with 90 Giannis Antetokounmpo | The same |
+
+The app shows the same table after the starter kit, under **Everything you start with**. Extras of the paid editions are not part of it.
+
+</details>
+
+<details>
+<summary><b>A career from Season 1</b></summary>
+
+**Settings → Career → Start a new career** begins a second club on 9 September 2022. Nine seasons of 42 days follow, each from a Friday. New sets come on Fridays and Tuesdays in the order and week they had, and nothing that is not out yet can be found anywhere. Your first club waits in `save/club_main.json`; **Switch to the other club** changes between them.
+
+| Speed | A season lasts |
+| --- | --- |
+| As in real life | Six weeks |
+| Double | Three weeks |
+| Fast | Two weeks |
+| A week a day | Six days |
+
+The buttons on the **Career** page jump to the next release, a week ahead or to the next season. Reached levels are paid out before a season closes. Careers stay on the PC and are never sent to the online profile.
+
+**Season levels.** Every season has 40 levels with the MyTEAM rewards and XP of NBA 2K23, 150,000 XP in all. Outside a career, the track of the nine seasons changes each month.
+
+</details>
+
+<details>
+<summary><b>Trophy Case, Exchange, evolutions, collector levels</b></summary>
+
+| | From the original | Revival's own |
+| --- | --- | --- |
+| Trophy Case | 30 cases with 15 trophies, the agendas of all teams, tickets, packs, the Win Streaks event, all rewards up to Larry Bird | Which agenda gives which trophy. Dunks, layups and paint points count as two-pointers |
+| The Exchange | Slots, clocks, limits, texts, cards gone for good, Trophy Case tickets | What the other exchanges ask for and give |
+| Evolutions | Starters 80, 85, 88. Bolts, a choice of two upgrades, some single goals | Most goals, and what the two upgrades add |
+| Collector levels | Twelve players and how many cards they need, more than 75 levels, tracks for shoes, jerseys, courts and all types | The steps between the players and their prizes |
+
+**Rewards → Trophy Case** shows the cases. **Play → The Exchange** opens the exchanges.
 
 </details>
 
@@ -189,7 +246,7 @@ On record are the packs, that they could not be auctioned, most of their levels 
 | Crossover | Beat Cole and Harlow, claim their cards and use both for the finale. |
 | Galactic | Win five Triple Threat games per team. Collect both conferences for Kevin Garnett. |
 | Bracket Busters | Beat 35 featured opponents on All-Star and collect the rewards for Pete Maravich. |
-| Trophy Case | Redeem Series 1 players under Tokens, beat their teams in Domination and collect division and conference prizes. |
+| Trophy Case | Fill a team's case with 15 trophies, then collect division and conference prizes. |
 | Moments | Meet each single-game target with the eligible player. Different targets can be completed in separate games. |
 | All-Time | Finish the teams and choose a non-auctionable End Game player. |
 
@@ -389,7 +446,7 @@ Before a game starts, Revival reopens its prepared roster and checks players, ra
 
 Run `node tools/update-card-library.js` from the project root after new scans. It exports the shared card fields to the app's catalog. The companion runs the app's own pages: `python web/build_assets.py` copies scripts, styles, pictures and catalogs from `app/` to `web/` and writes `web/index.html` and `web/sw.js`. Run it after every change in `app/`. Only `web.js`, `web.css`, `sw.in.js`, `badge-links.js`, the manifest and the icon are written by hand in `web/`. Run `node tools/verify_web.js` and `node tools/verify_cloud.js` with Playwright and PostgreSQL 16 to check companion, app and database together. Run `python tools/verify_collection.py` with Python Playwright and Chromium for the offline UI and inventory checks. Write the player-facing changes in `packaging/notes/vX.Y.Z.md`. The workflow also includes the commit history since the preceding version. Review and commit both catalogs with the new `packaging/VERSION` on main. The release workflow builds the Windows installer and attaches it to the new tag. Local scans are private until the maintainer publishes a catalog update.
 
-Run `node tools/verify_modes.js` for the modes, the wheel and the Badge Lab. Run `node tools/verify_app.js` and `node tools/verify_events.js` and `node tools/verify_rewards.js` for a whole Clutch Time game and for the events, token market and rewards. `tools/simstats.ps1` checks the live stats reader.
+Run `node tools/verify_career.js` for the career, levels, Trophy Case, Exchange and evolutions. Run `node tools/verify_modes.js` for the modes, the wheel and the Badge Lab. Run `node tools/verify_app.js` and `node tools/verify_events.js` and `node tools/verify_rewards.js` for a whole Clutch Time game and for the events, token market and rewards. `tools/simstats.ps1` checks the live stats reader.
 
 Run `python tools/verify_matchups.py` with Playwright, Chromium and the launcher's original roster backup to exercise all modes offline.
 

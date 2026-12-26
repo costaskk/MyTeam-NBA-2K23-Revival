@@ -3,7 +3,7 @@
 // Board sizes, card faces and pack kinds follow stills of the original boards. What the stills do not show (how many
 // cards of a kind a board holds, what six fouls do) is this app's own choice, see HANDOFF.md.
 const ASCG = ['K2362495', 'K2362204', 'K2361222', 'K2361243', 'K2361562', 'K2361715', 'K2362995'];   // Isiah Thomas S6, Monta Ellis S5, B.J. Armstrong S1, Ben Wallace S2, Josh Smith S3, Grant Hill S4, Baron Davis S8
-const ascGrand = (n = ascS().n) => { const L = ASCG.map(i => BY[i]).filter(Boolean); return L[modn(MON() + n, L.length)]; };
+const ascGrand = (n = ascS().n) => { const L = ASCG.map(i => BY[i]).filter(Boolean); if (S.career && !Car.over()) return L.find(c => Car.season(Car.relDay(c)) === Car.season()) || BY.K2362995; return L[modn(MON() + n, L.length)]; };
 const ASCF = ['Street', 'Neon rooftop', 'Radio tower'], ASCN = [3, 6, 9], FOULS = 6;
 // The first version had five floors. Same height in the tower, and the picks spent on the half-finished floor come back.
 function ascMove(s) { s.p += (s.op || []).length; s.lv = [0, 1, 1, 2, 2][s.lv] || 0; s.b = null; s.op = []; s.f = 0; s.x = s.x || 1; s.won = s.won || []; s.v = 2; return s; }
@@ -101,7 +101,7 @@ const Asc = {
     Show.flash('#b49cff'); this.last = null; this.draw('land'); this.start();
   }
 };
-const ASCH = () => { const s = season(), nl = Array.from({ length: 30 }, (_, i) => i + 1).find(i => i > s.l && reward(i).pick), l = ttW(), nt = TTL().find(([n, r]) => r.pick && n > l); return [['First win of the day', ascS().d === today() ? 'Collected today' : 'Pays 3 picks', 'play'], ['Season levels', nl ? `Level ${nl} pays ${reward(nl).pick}` : 'All levels reached', 'agenda'], ['Login streak', 'Days 3 and 6 pay 1 each', 'agenda'], ['Triple Threat ladder', nt ? `${nt[0]} wins pay ${nt[1].pick}` : 'Ladder finished', 'tt'], ['Clutch Time run', '2, 5 and 8 wins pay 1, 1 and 2', 'play'], ['Events', 'Spotlight pays 2, Flash Challenge 1', 'events'], ['Limited doors', 'Some doors hold picks', 'lim'], ['Sets', 'Every completed set pays 2', 'sets'], ['The Vault', 'Some boxes hold picks', 'tt']]; };
+const ASCH = () => { const s = season(), nl = Array.from({ length: Lv.MAX }, (_, i) => i + 1).find(i => i > s.l && reward(i).pick), l = ttW(), nt = TTL().find(([n, r]) => r.pick && n > l); return [['First win of the day', ascS().d === today() ? 'Collected today' : 'Pays 3 picks', 'play'], ['Season levels', nl ? `Level ${nl} pays ${reward(nl).pick}` : 'All levels reached', 'agenda'], ['Login streak', 'Days 3 and 6 pay 1 each', 'agenda'], ['Triple Threat ladder', nt ? `${nt[0]} wins pay ${nt[1].pick}` : 'Ladder finished', 'tt'], ['Clutch Time run', '2, 5 and 8 wins pay 1, 1 and 2', 'play'], ['Events', 'Spotlight pays 2, Flash Challenge 1', 'events'], ['Limited doors', 'Some doors hold picks', 'lim'], ['Sets', 'Every completed set pays 2', 'sets'], ['The Vault', 'Some boxes hold picks', 'tt']]; };
 A.asc = () => Asc.open();
 V.asc = () => {
   const s = ascNow(), g = ascGrand(), left = s.b.length - s.op.length, up = s.b.filter((x, i) => ['up', 'top'].includes(x.k) && !s.op.includes(i)).length;

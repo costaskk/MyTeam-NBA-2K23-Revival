@@ -62,6 +62,10 @@ try {
     $k = Ask $port 'api/check' | ConvertFrom-Json; $h = @{}; foreach ($x in $k.checks) { $h[$x.k] = $x }
     Ok "$c`: checks this PC" (@($k.checks).Count -ge 9 -and $h.game.ok -eq 1 -and $h.version.ok -eq 1 -and $h.write.ok -eq 1 -and $h.language.ok -eq 1 -and $h.save.ok -eq 1) (($k.checks | ForEach-Object { "$($_.k)=$($_.ok)" }) -join ' ')
     Ok "$c`: keeps the save" ((Ask $port 'api/state' | ConvertFrom-Json).mt -eq 777)
+    # The two clubs of a career: a file each, the one before is kept, no other name is taken.
+    [void](Ask $port 'api/club?k=career' '{"mt":1,"career":{"s":3}}'); [void](Ask $port 'api/club?k=career' '{"mt":2,"career":{"s":9}}'); $o = Ask $port 'api/club?k=career' | ConvertFrom-Json
+    Ok "$c`: keeps a second club" ($o.mt -eq 2 -and $o.career.s -eq 9 -and (Ask $port 'api/club?k=main' | ConvertFrom-Json).empty -and (Ask $port 'api/state' | ConvertFrom-Json).mt -eq 777)
+    $no = $false; try { [void](Ask $port 'api/club?k=..%5Cstate' '{"mt":3,"x":"yyyy"}') } catch { $no = $true }; Ok "$c`: refuses another name for it" $no
     if ($c -eq 'tr-TR') {
       $r = Ask $port 'api/game' (@{ game = "$game\0A" } | ConvertTo-Json) | ConvertFrom-Json; Ok 'a picked file becomes its folder' ($r.ok -and $r.game -eq $game)
       $r = Ask $port 'api/game' (@{ game = $Temp } | ConvertTo-Json) | ConvertFrom-Json; Ok 'a wrong folder is refused in words' (-not $r.ok -and $r.error)

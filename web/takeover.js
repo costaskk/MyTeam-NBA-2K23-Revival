@@ -4,8 +4,9 @@
 // The captains of an event (Lunar New Year, Out of Orbit, All-Star Showcase, Dennis Rodman) stay with their event.
 const Take = (() => {
   const TICKET = 15;
-  let listC; const list = () => listC || (listC = Object.keys(RewardCards).filter(id => RewardCards[id].kind === 'takeover' && RewardCards[id].club !== undefined && BY[id]).map(id => BY[id]).sort((a, b) => a.s - b.s || a.id.localeCompare(b.id)));
-  const of = w => list()[modn(w - LS0, list().length)], cap = () => of(weekNo()), club = c => RewardCards[c.id].club;
+  let listC, avL; const every = () => listC || (listC = Object.keys(RewardCards).filter(id => RewardCards[id].kind === 'takeover' && RewardCards[id].club !== undefined && BY[id]).map(id => BY[id]).sort((a, b) => a.s - b.s || a.id.localeCompare(b.id))), list = () => { if (!S?.career) return every(); if (avL?.n !== AV().length) avL = { n: AV().length, L: every().filter(Car.out) }; return avL.L; };
+  // In a career the captains of the running season take turns, two weeks for none of them.
+  const of = w => { if (S?.career && !Car.over()) { const s = (Car.season() - 1) * Car.LEN, L = every().filter(c => Car.relDay(c) === s), P = L.length ? L : list(); return P[modn(w - weekNo() + Math.floor((Car.day() - 1) / 7), P.length)]; } return list()[modn(w - LS0, list().length)]; }, cap = () => of(weekNo()), club = c => RewardCards[c.id].club;
   // The franchise a card plays for: its team, or for retired players the team of its set or reward.
   const teamC = {}; const teamOf = c => teamC[c.id] ??= c.t < 30 ? c.t : ((r, n) => r?.club ?? r?.team ?? TEAMS.findIndex(t => n.endsWith(' ' + t)))(RewardCards[c.id], SN(c));
 
@@ -48,7 +49,7 @@ const Take = (() => {
   // ---------- progress ----------
   // S.take: wk, n, got = this week's agenda. o = an older one that was picked up for tokens: {id, end, n, got}. Written only when something happens.
   const week0 = () => { const x = S.take || {}; return x.wk === weekNo() ? x : { wk: weekNo(), n: {}, got: {}, o: x.o }; }, own = () => S.take = week0();
-  const old = () => { const o = (S.take || {}).o; return o && o.end > Date.now() && BY[o.id] ? o : null; };
+  const old = () => { const o = (S.take || {}).o; return o && o.end > NOW() && BY[o.id] ? o : null; };
   // The agenda of a captain that can be worked on now: this week's, or the one picked up.
   const run = id => cap().id === id ? week0() : old()?.id === id ? old() : null;
   const live = () => [cap().id, old()?.id].filter((id, i, L) => id && L.indexOf(id) === i);
@@ -59,7 +60,7 @@ const Take = (() => {
   function finish(G, win, d = 0) {
     const x = { k: G.m.k, m: G.m, win, d, me: G.me.cards, rows: rows.map(r => ({ ...r, c: BY[r.id] })).filter(r => r.c) }, say = []; rows = []; own();
     for (const id of live()) { const s = run(id), was = due(id).length; jobs(BY[id]).forEach((j, i) => { const n = j.f(x); if (n && !full(id, i)) s.n[i] = (s.n[i] || 0) + n; }); if (done(id) === jobs(BY[id]).length) Missions.progress()[id] = 1; const n = due(id).length - was; if (n > 0) say.push(`${BY[id].n} Takeover: ${n} goal${n > 1 ? 's' : ''} complete.`); }
-    const more = [Drop.played(x), Star.played(x), Life.played(x)].filter(Boolean).join(' '); if (more) say.push(more); return say.length ? ' ' + say.join(' ') : '';
+    const more = [Drop.played(x), Star.played(x), Life.played(x), Tc.played(x)].filter(Boolean).join(' '); if (more) say.push(more); return say.length ? ' ' + say.join(' ') : '';
   }
   // A captain for the end of a Clutch Time run: this week's, or the next one still missing.
   const spare = () => { const L = list(), i = L.indexOf(cap()); for (let k = 0; k < L.length; k++) { const c = L[modn(i + k, L.length)]; if (!S.own[c.id]) return c; } return null; };
@@ -87,8 +88,8 @@ const Take = (() => {
   const strip = () => { const c = cap(), n = jobs(c).length, d = done(c.id), k = count(); return `<button class="tk-s" data-a="take" style="--c:${GEMS[c.g][1]}">${flat(c)}<span><small>Takeover of the week</small><b>${c.o} ${esc(c.n)}</b></span><span class="tk-d">${Array.from({ length: n }, (_, i) => `<i class="${full(c.id, i) ? 'on' : ''}"></i>`).join('')}</span><span>${k ? `<b class="ok">${k} to claim</b>` : `${d} of ${n} goals`}</span>${clock(nextWeek())}</button>`; };
   Object.assign(A, {
     take: e => { const id = e?.dataset?.id; if (id && !live().includes(id)) return look(id); $('#modal').hidden = true; Prizes.open('takeover'); },
-    takegoal: e => { const id = e.dataset.id, i = +e.dataset.i; if (!run(id) || !due(id).includes(i)) return; const b = snap(), j = jobs(BY[id])[i]; if (cap().id === id) own(); run(id).got[i] = 1; payPrize(j.r, 1); Missions.xp(150); S.xp += 150; save(); softGo(view); Rw.show(gained(b), { title: 'Takeover goal', sub: j.t, quick: 1 }); },
-    takepick: e => { const id = e.dataset.id; if (old() || run(id) || S.own[id] || !BY[id]) return; CourtUI.review(`Pick up the agenda of ${BY[id].n}?`, `Costs ${TICKET} tokens. You have seven days for its goals.`, null, 'Pick it up', () => { if (old() || !spend(TICKET)) return; own().o = { id, end: Date.now() + 7 * DAY, n: {}, got: {} }; save(); hud(); $('#modal').hidden = true; Prizes.open('takeover'); }); }
+    takegoal: e => { const id = e.dataset.id, i = +e.dataset.i; if (!run(id) || !due(id).includes(i)) return; const b = snap(), j = jobs(BY[id])[i]; if (cap().id === id) own(); run(id).got[i] = 1; payPrize(j.r, 1); Missions.xp(150 * XF); S.xp += 150; save(); softGo(view); Rw.show(gained(b), { title: 'Takeover goal', sub: j.t, quick: 1 }); },
+    takepick: e => { const id = e.dataset.id; if (old() || run(id) || S.own[id] || !BY[id]) return; CourtUI.review(`Pick up the agenda of ${BY[id].n}?`, `Costs ${TICKET} tokens. You have seven days for its goals.`, null, 'Pick it up', () => { if (old() || !spend(TICKET)) return; own().o = { id, end: NOW() + 7 * DAY, n: {}, got: {} }; save(); hud(); $('#modal').hidden = true; Prizes.open('takeover'); }); }
   });
   return { G: { game, sum, wins, mode, dbl }, list, of, cap, jobs, teamOf, box, finish, run, have, full, done, due, count, live, spare, page, strip, status: id => ({ v: done(id), n: jobs(BY[id]).length, live: !!run(id) }) };
 })();

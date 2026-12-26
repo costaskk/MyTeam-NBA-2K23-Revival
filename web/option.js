@@ -9,9 +9,9 @@ const Opt = (() => {
   // Which badges lie in a pack goes by the season and by how many of these packs you have had.
   function badges(n) {
     const k = S.n.hofp || 0, all = [...Array(64).keys()].filter(i => Gear.item('badge:4:' + i)); num('hofp');
-    return { t: `Season ${Rot.se()} Hall of Fame Badge Option Pack`, ids: pickBy(Rot.se() * 131 + k * 17 + n, all, BADGES[n] || 15).map(i => 'badge:4:' + i), n };
+    return { t: `Season ${Rot.sn()} Hall of Fame Badge Option Pack`, ids: pickBy(Rot.se() * 131 + k * 17 + n, all, BADGES[n] || 15).map(i => 'badge:4:' + i), n };
   }
-  const trophy = () => { const L = ALL.filter(c => RewardCards[c.id]?.group === 'Trophy Case' && c.o === 96), F = L.filter(c => !S.own[c.id]); return { t: 'Trophy Case Option Pack', ids: pickBy(weekNo() * 7 + 3, F.length > 4 ? F : L, 5).map(c => c.id) }; };
+  const trophy = () => { const L = AV().filter(c => RewardCards[c.id]?.group === 'Trophy Case' && c.o === 96), F = L.filter(c => !S.own[c.id]); return { t: 'Trophy Case Option Pack', ids: pickBy(weekNo() * 7 + 3, F.length > 4 ? F : L, 5).map(c => c.id) }; };
   const add1 = o => { optS().push(o); return o; };
 
   // ---------- the wrapper ----------
@@ -58,13 +58,13 @@ const Opt = (() => {
   // ---------- on sale ----------
   // What is inside is on the wrapper, so you know what you choose from before you pay. One from a promo every six hours, a big one from Friday to Sunday.
   const cost = L => Math.ceil(L.reduce((a, c) => a + sellV(c), 0) / L.length * 1.5 / 250) * 250, one = L => L.filter((c, i) => L.findIndex(y => y.n === c.n) === i), five = (seed, L) => pickBy(seed, one(L), 5).sort((a, b) => b.o - a.o || sum(b) - sum(a));
-  const inv = () => ALL.filter(c => / \/ Invincible$/.test(SN(c)) && !RewardCards[c.id]), BIG = [
+  const inv = () => AV().filter(c => / \/ Invincible$/.test(SN(c)) && !RewardCards[c.id]), BIG = [
     ['Glorious Invincible Option Pack', () => ['Kobe Bryant', 'Michael Jordan', 'Kareem Abdul-Jabbar', 'Larry Bird'].map(n => inv().find(c => c.n === n)).filter(Boolean)],
-    ['Invincible Option Pack', w => five(w * 53 + 1, inv())], ['End Game Option Pack', w => five(w * 59 + 5, ALL.filter(c => / \/ End Game$/.test(SN(c)) && !RewardCards[c.id]))]];
+    ['Invincible Option Pack', w => five(w * 53 + 1, inv())], ['End Game Option Pack', w => five(w * 59 + 5, AV().filter(c => / \/ End Game$/.test(SN(c)) && !RewardCards[c.id]))]];
   function sale() {
-    const fl = onSale().find(x => x.f.includes('opt')), slot = Math.floor(new Date().getHours() / 6), out = [], dw = new Date().getDay(), top = L => L.slice(0, Math.max(5, Math.ceil(L.length * .7)));
+    const fl = onSale().find(x => x.f.includes('opt')), slot = Math.floor(nowD().getHours() / 6), out = [], dw = nowD().getDay(), top = L => L.slice(0, Math.max(5, Math.ceil(L.length * .7)));
     if (fl) out.push({ k: 'flash', t: `${fl.p.n} Option Pack`, L: five(dayNo() * 4 + slot + 99, one(top(fl.p.c)).length < 5 ? fl.p.c : top(fl.p.c)), end: fl.end, tag: 'Flash option pack', p: fl.p });
-    if (dw === 5 || dw === 6 || !dw) { const [t, f] = BIG[modn(weekNo(), 3)]; out.push({ k: 'week', t, L: f(weekNo()), end: nextWeek(), tag: 'Only until Sunday' }); }
+    if (dw === 5 || dw === 6 || !dw) { const [t, f] = BIG[modn(weekNo(), 3)]; if (f(weekNo()).length > 1) out.push({ k: 'week', t, L: f(weekNo()), end: weekEnd(), tag: 'Only until Sunday' }); }
     return out.filter(x => x.L.length > 1).map(x => ({ ...x, c: cost(x.L) }));
   }
   const shelf = x => { const o = { t: x.t, ids: x.L.map(c => c.id) }, w = wrap(o); return `<article class="pk ops" style="--a:${w.w[0]};--b:${w.w[1]}"><div class="pkw">${x.p && Real.has(x.p.n, 'Season ' + x.p.se) ? `<img class="pkbg" loading="lazy" alt="" src="${Real.shots(x.p.n, 'Season ' + x.p.se)[0] || Real.scene(x.p.n, 'Season ' + x.p.se)}">` : /End Game/.test(x.t) ? `<img class="pkbg" loading="lazy" alt="" src="${Real.shot('endgame')}">` : ''}${wrapArt(w)}</div><div class="pkt"><div class="row"><span class="live">${x.tag}</span>${clock(x.end)}</div><h2>${esc(x.t)}</h2><p>All ${x.L.length} cards lie open. Keep one, it cannot be auctioned.</p><div class="op-v">${x.L.map(c => card(c, { sm: 1, n: 1, a: 'view', cls: S.own[c.id] ? '' : 'no' })).join('')}</div><div class="pkb"><button class="go" data-a="optbuy" data-k="${x.k}" ${S.mt < x.c ? 'disabled' : ''}><b>Option pack</b><span>${fmt(x.c)} MT</span></button></div></div></article>`; };

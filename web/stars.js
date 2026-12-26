@@ -12,7 +12,7 @@ const Star = (() => {
     { k: 'lebron', n: 'LeBron James', s: 'LeBron', from: [7, 18], to: [7, 24], w: ['#ff5a5a', '#43101c', 'flame3'], ids: ['K2361754', 'K2361477', 'K2361476', 'K2361475', 'K2361766', 'K2351013', 'K2315621', 'K2362158', 'K2362883'] }];
   const BACK = [22, 28], starBy = k => ST.find(x => x.k === k), cardsOf = x => x.ids.map(i => BY[i]).filter(Boolean).sort((a, b) => b.o - a.o || a.id.localeCompare(b.id));
   // The original days in July, else the fourth week of the month with one player after the other.
-  function when(now = Date.now()) {
+  function when(now = NOW()) {
     const d = new Date(now), y = d.getFullYear(), L = [];
     for (let i = -1; i < 14; i++) { const b = new Date(y, d.getMonth() + i, 1), Y = b.getFullYear(), m = b.getMonth() + 1; if (m === 7) ST.forEach(x => L.push({ x, from: MD(Y, x.from), end: MD(Y, x.to, 1), real: 1 })); else L.push({ x: ST[modn(Y * 12 + m, 3)], from: MD(Y, [m, BACK[0]]), end: MD(Y, [m, BACK[1]], 1) }); }
     const w = L.find(e => now < e.end); return { ...w, id: w.x.k + new Date(w.from).toLocaleDateString('sv'), live: now >= w.from };
@@ -24,7 +24,7 @@ const Star = (() => {
 
   // ---------- a Dark Matter a day ----------
   const DM = { from: [6, 30], to: [8, 11] };
-  const pool = () => pool.c || (pool.c = ALL.filter(c => c.g === 'dark' && !RewardCards[c.id])), tot = (x, k) => x.rows.reduce((a, r) => a + (r[k] || 0), 0), two = r => Math.max(0, (r.fgm || 0) - (r.tp || 0) - (r.fpm || 0)), tt = k => k === 'tt', dbl = r => ['pts', 'reb', 'ast', 'stl', 'blk'].filter(k => r[k] >= 10).length;
+  const pool = () => poolOf('dark'), tot = (x, k) => x.rows.reduce((a, r) => a + (r[k] || 0), 0), two = r => Math.max(0, (r.fgm || 0) - (r.tp || 0) - (r.fpm || 0)), tt = k => k === 'tt', dbl = r => ['pts', 'reb', 'ast', 'stl', 'blk'].filter(k => r[k] >= 10).length;
   const one = f => x => +x.rows.some(f);
   const DG = [
     ['Make 7 threes with one player in 2 games', 2, one(r => r.tp >= 7), 'lineup'], ['Score 30 with one player in 2 games', 2, one(r => r.pts >= 30), 'play'], ['Record a double-double in 3 games', 3, one(r => dbl(r) > 1), 'play'], ['Block 8 shots', 8, x => tot(x, 'blk'), 'play'],
@@ -32,11 +32,11 @@ const Star = (() => {
     ['Win 2 Domination games by 10 or more', 2, x => +(x.win && x.d >= 10 && ['dom', 'leg'].includes(x.k)), 'play'], ['Get 10 steals', 10, x => tot(x, 'stl'), 'play'], ['Make 8 two-pointers with one player in 2 games', 2, one(r => two(r) >= 8), 'play'], ['Win 2 Unlimited games', 2, x => +(x.win && x.k === 'unl'), 'unl'], ['Record a triple-double', 1, one(r => dbl(r) > 2), 'play']];
   // With the new card in the lineup: more XP. J.R. Smith's threes and Tyrese Haliburton's double-double are on record.
   const FOLLOW = [['Get 10 assists in a game', r => r.ast >= 10], ['Make 7 threes in a game', r => r.tp >= 7], ['Score 30 in a game', r => r.pts >= 30], ['Grab 12 rebounds in a game', r => r.reb >= 12], ['Get a double-double', r => dbl(r) > 1]];
-  const dmLive = (t = Date.now()) => { const d = new Date(t), y = d.getFullYear(); return t >= MD(y, DM.from) && t < MD(y, DM.to, 1) ? 2 : [0, 6].includes(d.getDay()) ? 1 : 0; };
+  const dmLive = (t = NOW()) => { const d = new Date(t), y = d.getFullYear(); return t >= MD(y, DM.from) && t < MD(y, DM.to, 1) ? 2 : [0, 6].includes(d.getDay()) ? 1 : 0; };
   const dmNext = () => { let t = nextDay(); while (!dmLive(t + HOUR)) t += DAY; return t; };
   const dmCard = (n = dayNo()) => { const P = pool(); if (!P.length) return null; const r = Math.floor(n / P.length), L = pickBy(r * 7919 + 13, P, P.length); return L[modn(n, L.length)]; };
   const dmGoal = () => DG[modn(dayNo() * 5 + 2, DG.length)], dmS = () => { const s = X().dm; return s && s.d === today() ? s : { d: today(), n: 0, got: 0, xp: s?.xp || null }; };
-  const dmDue = () => !!dmLive() && !dmS().got && dmS().n >= dmGoal()[1], xpNow = () => { const q = X().dm?.xp; return q && q.end > Date.now() && BY[q.id] ? q : null; }, XPN = 2, XPR = 400;
+  const dmDue = () => !!dmLive() && !dmS().got && dmS().n >= dmGoal()[1], xpNow = () => { const q = X().dm?.xp; return q && q.end > NOW() && BY[q.id] ? q : null; }, XPN = 2, XPR = 400;
 
   // ---------- Bracket Busters: mural and Takeover agendas ----------
   const isPos = (...P) => r => P.includes(r.c.p) || P.includes(r.c.q), club = n => r => Take.teamOf(r.c) === TEAMS.indexOf(n), atLeast = g => c => GO.indexOf(c.g) >= GO.indexOf(g);
@@ -50,7 +50,7 @@ const Star = (() => {
     ['Record 150 assists', 150, x => tot(x, 'ast'), 'play', 'K2362408', 'K2362407'], ['Get 20 steals', 20, x => tot(x, 'stl'), 'play', 'K2362410', 'K2362409'], ['Score 400 points', 400, x => tot(x, 'pts'), 'play', 'K2362423', 'K2362424']];
   const GLEN = 'K2362425', KAREEM = () => Object.keys(RewardCards).find(i => BY[i]?.n === 'Kareem Abdul-Jabbar' && RewardCards[i].kind === 'collect' && BY[i].g === 'dark'), ev = () => Fest.by('bracket'), brun = () => Fest.run(ev());
   const brS = () => { const w = brun(), s = X().br; return s && s.id === w.id ? s : { id: w.id, n: {}, got: {}, m: 0, d: '' }; }, brOwn = () => X().br = brS();
-  const opened = i => { const w = brun(); return w.live && (w.ticket || Date.now() >= w.from + i * DAY - HOUR * 2); }, brHave = i => Math.min(BR[i][1], brS().n[i] || 0), brDue = i => opened(i) && brHave(i) >= BR[i][1] && !brS().got[i];
+  const opened = i => { const w = brun(); return w.live && (w.ticket || NOW() >= w.from + i * DAY - HOUR * 2); }, brHave = i => Math.min(BR[i][1], brS().n[i] || 0), brDue = i => opened(i) && brHave(i) >= BR[i][1] && !brS().got[i];
   const pieces = () => brun().ticket ? 3 : 1, mDue = () => brun().live && brS().m < 15 && brS().d !== today();
   const dayOf = id => BR.findIndex(b => b[4] === id || b[5] === id), hint = id => id === GLEN ? 'Put a piece into the mural every day of the event' : (i => i < 0 ? '' : `Takeover agenda ${i + 1}: ${BR[i][0]}`)(dayOf(id));
 
@@ -61,7 +61,7 @@ const Star = (() => {
     const say = [], w = when();
     if (w.live && x.win && counts(x)) { const s = X().st = X().st?.id === w.id ? X().st : { id: w.id, w: 0 }; s.w++; holdPack('x:' + w.x.k); say.push(`Player Takeover: a ${w.x.s} pack for the win.`); }
     if (dmLive()) { const s = dmS(), g = dmGoal(), n = s.got ? 0 : g[2](x); if (n) { const was = s.n >= g[1]; s.n = Math.min(g[1], s.n + n); X().dm = s; if (!was && s.n >= g[1]) say.push(`Today's Dark Matter agenda is complete.`); } }
-    const q = xpNow(); if (q && q.n < XPN) { const c = BY[q.id], r = x.rows.find(r => r.c.id === q.id); if (r && FOLLOW[c.p][1](r) && ++q.n === XPN) { Missions.xp(XPR); S.xp += XPR; say.push(`${c.n}: ${XPR} XP.`); } }
+    const q = xpNow(); if (q && q.n < XPN) { const c = BY[q.id], r = x.rows.find(r => r.c.id === q.id); if (r && FOLLOW[c.p][1](r) && ++q.n === XPN) { Missions.xp(XPR * XF); S.xp += XPR; say.push(`${c.n}: ${fmt(XPR * XF)} XP.`); } }
     if (brun().live) { let k = 0; BR.forEach((b, i) => { if (!opened(i) || brS().got[i] || brHave(i) >= b[1]) return; const n = b[2](x); if (!n) return; const s = brOwn(); s.n[i] = Math.min(b[1], (s.n[i] || 0) + n); if (s.n[i] >= b[1]) k++; }); if (k) say.push(`Bracket Busters Takeover: ${k} agenda${k > 1 ? 's' : ''} complete.`); }
     return say.join(' ');
   }
@@ -81,7 +81,7 @@ const Star = (() => {
   let tab = 'star';
   const PG = {
     star: ['Player Takeover', () => { const w = when(), L = cardsOf(w.x); return starBanner(1) + `<div class="cards mt">${L.map(c => `<div>${card(c, { n: 1, cls: S.own[c.id] ? '' : 'no' })}<p class="chl-m">${chance(L, c).toFixed(1)}% per pack</p></div>`).join('')}</div><h2 class="mt">The three takeovers</h2><div class="pto-l">${ST.map(x => { const C = cardsOf(x), h = S.held?.['x:' + x.k] || 0; return `<article style="--a:${x.w[0]};--b:${x.w[1]}">${wrapArt(pack('x:' + x.k), 'sm')}<div><h3>${esc(x.n)}</h3><p>${x.from[1]} to ${x.to[1]} July${x.k === 'lebron' ? '' : ', as in 2023'}</p>${bar(C.filter(c => S.own[c.id]).length, C.length)}<small>${C.filter(c => S.own[c.id]).length} of ${C.length} cards</small>${h ? `<button data-a="heldopen" data-k="x:${x.k}">Open, ${h} left</button>` : ''}</div></article>`; }).join('')}</div><p class="fnote">NBA 2K23 held them in July 2023, a pack after every win for a week. LeBron James had one too, its dates are not on record. The chances are ours, and so is the fourth week of every other month, when one of the three comes back.</p>`; }],
-    day: ['A Dark Matter a day', () => { const q = xpNow(), c = q && BY[q.id], L = pool().filter(c => S.own[c.id] && Mark.holo(c.id)).length; return dayBanner(1) + (q ? `<div class="kx">${card(c, { sm: 1, a: 'view' })}<div><h3>${esc(c.n)} at work</h3><p>${FOLLOW[c.p][0]} with ${esc(c.n)}, twice, for ${XPR} XP.</p>${bar(q.n, XPN)}<div class="row"><b>${q.n >= XPN ? 'Done' : `${q.n} of ${XPN}`}</b>${clock(q.end)}</div></div></div>` : '') + `<p class="fnote">All through Season 8 of NBA 2K23 an agenda a day brought a Holo version of an older Dark Matter that cannot be auctioned, and playing with it paid more XP. ${L ? `You have ${L} Holo Dark Matter${L > 1 ? 's' : ''}. ` : ''}The goals are ours, in the size of the ones on record.</p>`; }]
+    day: ['A Dark Matter a day', () => { const q = xpNow(), c = q && BY[q.id], L = pool().filter(c => S.own[c.id] && Mark.holo(c.id)).length; return dayBanner(1) + (q ? `<div class="kx">${card(c, { sm: 1, a: 'view' })}<div><h3>${esc(c.n)} at work</h3><p>${FOLLOW[c.p][0]} with ${esc(c.n)}, twice, for ${fmt(XPR * XF)} XP.</p>${bar(q.n, XPN)}<div class="row"><b>${q.n >= XPN ? 'Done' : `${q.n} of ${XPN}`}</b>${clock(q.end)}</div></div></div>` : '') + `<p class="fnote">All through Season 8 of NBA 2K23 an agenda a day brought a Holo version of an older Dark Matter that cannot be auctioned, and playing with it paid more XP. ${L ? `You have ${L} Holo Dark Matter${L > 1 ? 's' : ''}. ` : ''}The goals are ours, in the size of the ones on record.</p>`; }]
   };
   V.stars = () => `<div class="row tabs" role="tablist">${Object.entries(PG).map(([k, [n]]) => `<button role="tab" aria-selected="${tab === k}" data-a="starpage" data-k="${k}">${n}</button>`).join('')}</div>${PG[tab][1]()}`;
   SUB.stars = 'events'; After.stars = () => wantArt(tab === 'star' ? cardsOf(when().x) : [dmCard()]);
@@ -98,10 +98,10 @@ const Star = (() => {
   // Playing a challenge or opening the choice of an agenda.
   Object.assign(A, {
     starpage: e => { tab = e.dataset.k; go('stars'); },
-    dmgo: () => { if (!dmDue()) return; const c = dmCard(), s = dmS(), nw = !S.own[c.id]; X().dm = { ...s, got: 1, xp: { id: c.id, n: 0, end: Date.now() + 7 * DAY } }; add(c, 'nh', 1); num('holo'); num('dmday'); save(); hud(); softGo(view); Rw.show([{ k: 'card', n: 1, c, nw }], { title: `${c.o} ${c.n}`, sub: 'Holo, not for auction' }); },
+    dmgo: () => { if (!dmDue()) return; const c = dmCard(), s = dmS(), nw = !S.own[c.id]; X().dm = { ...s, got: 1, xp: { id: c.id, n: 0, end: NOW() + 7 * DAY } }; add(c, 'nh', 1); num('holo'); num('dmday'); save(); hud(); softGo(view); Rw.show([{ k: 'card', n: 1, c, nw }], { title: `${c.o} ${c.n}`, sub: 'Holo, not for auction' }); },
     brpiece: () => { if (!mDue()) return; const s = brOwn(), n = Math.min(15 - s.m, pieces()); s.d = today(); s.m += n; save(); softGo(view); hud(); Snd.play('universal-reward', { v: .5 }); document.querySelectorAll('.bmu-w i.on').forEach((e, i, L) => { if (i >= L.length - n) e.classList.add('new'); }); if (s.m >= 15) toast('The mural is complete.'); },
     brglen: () => { if (brS().m < 15 || S.own[GLEN]) return; const c = BY[GLEN]; add(c, 'n'); num('mural'); save(); hud(); softGo(view); Rw.show([{ k: 'card', n: 1, c, nw: 1 }], { title: c.n, sub: 'The mural is complete' }); },
-    brpick: e => { const i = +e.dataset.i; if (!brDue(i)) return; brOwn().got[i] = 1; num('pick'); Missions.xp(150); S.xp += 150; optS().unshift({ t: 'Bracket Busters: choose one', ids: [BR[i][4], BR[i][5]] }); save(); hud(); softGo(view); A.opt(); }
+    brpick: e => { const i = +e.dataset.i; if (!brDue(i)) return; brOwn().got[i] = 1; num('pick'); Missions.xp(150 * XF); S.xp += 150; optS().unshift({ t: 'Bracket Busters: choose one', ids: [BR[i][4], BR[i][5]] }); save(); hud(); softGo(view); A.opt(); }
   });
   return { list: ST, when, pack, cardsOf, chance, played, badge, starBanner, dayBanner, dmLive, dmCard, dmGoal, dmState: dmS, dmDue, tabs, BR, brHave, brDue, brState: brS, hint, counts, pool };
 })();

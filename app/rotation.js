@@ -3,10 +3,10 @@
 // On record: the Triple Threat ladder started again every season and ended at 250 wins, with Lamar Odom (Season 1), Chris Kaman (5), Jerry Lucas (6) and Elton Brand (8).
 // The difficulty steps are what the owner remembers. The other steps, prizes and last players are ours.
 const Rot = (() => {
-  const se = () => modn(MON(), 8) + 1, cyc = (n, ...L) => L[modn(n, L.length)], wk = () => weekNo() - LS0, memo = {}, once = (k, f) => memo[k] || (memo[k] = f());
-  const packs = s => realPacks().filter(p => p.se === s && !p.theme), badge = (lv, n) => `badge:${lv}:${pickBy(n * 31 + lv, [...Array(64).keys()], 1)[0]}`, boost = (lv, n) => `boost:${lv}:${pickBy(n * 17 + lv, [0, 5, 6, 7, 9, 12, 14, 15, 18, 19, 24, 26, 28], 1)[0]}`;
+  const sn = () => S.career ? Car.season() : modn(MON(), 9) + 1, se = () => Math.min(8, sn()), cyc = (n, ...L) => L[modn(n, L.length)], wk = () => weekNo() - LS0, memo = {}, once = (k, f) => memo[k] || (memo[k] = f());
+  const packs = s => everyPack().filter(p => p.se === s && !p.theme && (!S.career || Car.over() || Math.min(...p.c.map(Car.relDay)) <= (Car.season() - 1) * Car.LEN + 7)), badge = (lv, n) => `badge:${lv}:${pickBy(n * 31 + lv, [...Array(64).keys()], 1)[0]}`, boost = (lv, n) => `boost:${lv}:${pickBy(n * 17 + lv, [0, 5, 6, 7, 9, 12, 14, 15, 18, 19, 24, 26, 28], 1)[0]}`;
   const REAL = { 1: 'K2361171', 5: 'K2362202', 6: 'K2362493', 8: 'K2362993' };
-  const last = s => BY[REAL[s]] || once('last' + s, () => packs(s).flatMap(p => p.c).sort((a, b) => b.o - a.o || a.id.localeCompare(b.id))[0]);
+  const last = s => BY[REAL[s]] || once('last' + s, () => everyPack().filter(p => p.se === s && !p.theme).flatMap(p => p.c).sort((a, b) => b.o - a.o || a.id.localeCompare(b.id))[0]);
   // The way to the next reward never gets shorter: 1, 2, 3, 5, 7 ... 150, 200, 250.
   const AT = [1, 2, 3, 5, 7, 10, 13, 16, 20, 25, 30, 35, 40, 50, 60, 75, 100, 125, 150, 200, 250];
   const ladder = (s = se()) => once('lad' + s, () => {
@@ -46,7 +46,7 @@ const Rot = (() => {
   const LARGE = [[{ pack: 2 }, { promo: 1 }, { tok: 30 }, { ball: 'amethyst' }, { b: 2 }], [{ ball: 'diamond' }, { pack: 3 }, { b: 4 }, { promo: 2 }], [{ ball: 'opal' }, { promo: 2, tok: 60 }, { ball: 'pink', tok: 30 }, { b: 4, tok: 40 }]];
   const layout = () => modn(se() - 1, 3);
   const pach = (t, day = dayNo(), week = wk(), mon = MON()) => {
-    const v = layout(), B = Pach.build(t, v), O = Pach.ODDS[t][v], dw = new Date().getDay(), we = !(dw % 6), one = (n, L) => (r => { const { b, ...x } = name(r, n); return b ? { ...x, item: badge(b, n) } : x; })(pickBy(n * 13 + 5, L, 1)[0]);
+    const v = layout(), B = Pach.build(t, v), O = Pach.ODDS[t][v], dw = nowD().getDay(), we = !(dw % 6), one = (n, L) => (r => { const { b, ...x } = name(r, n); return b ? { ...x, item: badge(b, n) } : x; })(pickBy(n * 13 + 5, L, 1)[0]);
     const rank = [0, 1, 2, 3].sort((a, b) => O[a] - O[b]), p = [], D = day * 12 + t * 4; rank.forEach((k, i) => { p[k] = one(D + i, POOL[t][we && i === 1 ? 0 : i]); }); if (JSON.stringify(p[rank[0]]) === JSON.stringify(p[rank[1]])) p[rank[1]] = one(D + 1, POOL[t][1]);
     const big = B.wheels.filter(q => q.k === 'a').length; let a = 0; return { v, we, odds: O, best: rank[0], p, cup: B.cups.length ? one(D + 9, CUP[t]) : null, w: B.wheels.map((q, i) => q.k === 'b' ? one(week * 9 + t * 3 + i, SMALL[t]) : t === 2 && (big > 1 ? !a++ : week % 2) ? { take: 1 } : one(t === 0 ? week * 7 : mon * 5 + t, LARGE[t])) };
   };
@@ -55,5 +55,5 @@ const Rot = (() => {
   const wheel = () => { const w = wk(); return [[2, { take: 1 }], [16, { mt: 1000 }], [9, { tok: 5 }], [6, { item: 'boost' }], [12, { mt: 2000 }], [6, cyc(w, { pick: 1 }, { dt: 1 })], [5, cyc(w, { pack: 1 }, { promo: 1 }, { pack: 2 })], [15, { mt: 1500 }], [8, { tok: 10 }], [7, { item: 'badge' }], [10, { mt: 3000 }], [4, cyc(w, { tok: 25 }, { mt: 10000 }, { pick: 3 })]]; };
   const weekend = () => cyc(wk(), [{ pack: 1 }, { pack: 2 }, { pack: 3, tok: 60 }], [{ tok: 20 }, { promo: 1 }, { ball: 'diamond', pick: 4 }], [{ item: badge(2, wk()) }, { pack: 2, tok: 10 }, { promo: 2, tok: 50 }]);
   const flash = n => cyc(n, { mt: 3000, tok: 15, pick: 1 }, { pack: 1, tok: 10 }, { mt: 2000, spin: 1 }, { tok: 12, dt: 1 });
-  return { se, wk, ladder, last, note, ct, rings, unl, draft, boards, pach, layout, wheel, weekend, flash, badge, boost, packs, AT };
+  return { se, sn, wk, ladder, last, note, ct, rings, unl, draft, boards, pach, layout, wheel, weekend, flash, badge, boost, packs, AT };
 })();
